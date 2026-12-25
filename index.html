@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171323">
+  <meta name="description" content="龙娘捏捏：30 秒点击挑战，积累积分解锁奖励。">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>龙娘捏捏 · 点击挑战</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar"><a class="brand" href="./"><span class="brand-mark">✦</span> DRAGON SQUISH</a><span class="version">MOBILE EDITION</span></header>
+    <section class="hero"><div class="eyebrow"><span class="pulse-dot"></span> DAILY PLAY · REWARD TRACK</div><h1>龙娘<span>捏捏</span></h1><p class="subtitle">轻轻一点，收集快乐。每次点击 <strong>+2 分</strong></p></section>
+    <section class="game-panel" aria-label="点击游戏">
+      <div class="panel-head"><div><span class="micro-label">本回合得分</span><strong class="score" id="round-score" aria-live="polite">000</strong></div><div class="timer-wrap"><span class="micro-label">剩余时间</span><strong class="timer" id="timer">30<span>s</span></strong></div></div>
+      <div class="character-stage" id="character-stage"><div class="stage-glow"></div><div class="spark spark-one">✦</div><div class="spark spark-two">✧</div><div class="spark spark-three">✦</div>
+        <button class="squish-button" id="squish-button" type="button" aria-label="捏一下，获得 2 分" disabled>
+          <span class="character-placeholder" id="character" aria-hidden="true"><span class="ear ear-left"></span><span class="ear ear-right"></span><span class="horn horn-left"></span><span class="horn horn-right"></span><span class="face"><i class="eye eye-left"></i><i class="eye eye-right"></i><i class="blush blush-left"></i><i class="blush blush-right"></i><span class="mouth">⌣</span></span><span class="neck"></span></span>
+          <span class="tap-hint" id="tap-hint">点击开始挑战</span>
+        </button><div class="stage-caption">DRAGON GIRL · SQUISH MODE</div>
+      </div>
+      <div class="game-actions"><button class="primary-button" id="start-button" type="button">开始 30 秒挑战 <span>↗</span></button><p class="rule-note">倒计时结束后本回合结算，累计积分不会因新回合清零。</p></div>
+    </section>
+    <section class="progress-section"><div class="section-heading"><div><span class="micro-label">YOUR COLLECTION</span><h2>奖励解锁进度</h2></div><strong id="total-score">0 <small>PTS</small></strong></div>
+      <div class="progress-track" role="progressbar" aria-label="下一个奖励解锁进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="reward-list" id="reward-list">
+        <article class="reward-item" data-reward="encourage"><span class="reward-icon">✧</span><div><strong>500 分 · 再接再厉</strong><small>专属鼓励反馈</small></div><span class="reward-state">未解锁</span></article>
+        <article class="reward-item" data-reward="standard"><span class="reward-icon">♡</span><div><strong>1000 分 · 普通版龙娘</strong><small>普通版角色插画奖励</small></div><span class="reward-state">未解锁</span></article>
+        <article class="reward-item" data-reward="full"><span class="reward-icon">✦</span><div><strong>1500 分 · 丰满版龙娘</strong><small>特别版角色插画奖励</small></div><span class="reward-state">未解锁</span></article>
+      </div><p class="asset-notice" id="asset-notice">插画素材正在制作中。解锁资格会保存在本设备；正式图片接入后可在这里查看。</p>
+    </section>
+    <footer>进度保存在当前设备 <span>♥</span></footer>
+  </main><div class="toast" id="toast" role="status" aria-live="polite"></div><noscript>请启用 JavaScript 后开始游戏。</noscript><script type="module" src="./src/game.js"></script>
+</body></html>
