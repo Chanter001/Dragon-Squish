@@ -1,0 +1,8 @@
+import { SkeletonRig } from "./rig.js";
+export class CharacterAnimationController{
+constructor(root){this.root=root;this.state="idle";this.bones=new Map();this.rig=new SkeletonRig();this.reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches??false;this.motionTimer=null}
+registerBone(name,element,parent=null){if(!name||!element)return false;this.bones.set(name,{name,element,parent,children:[]});if(parent&&this.bones.has(parent))this.bones.get(parent).children.push(name);return true}
+play(state="idle"){if(!this.root)return;this.state=state;clearTimeout(this.motionTimer);this.root.classList.remove("bounce","squish","win");if(state==="tap"){this.root.classList.add("bounce","squish");if(!this.reducedMotion)this.motionTimer=setTimeout(()=>this.root?.classList.remove("bounce","squish"),380)}else if(state==="squish"){this.root.classList.add("squish");if(!this.reducedMotion)this.motionTimer=setTimeout(()=>this.root?.classList.remove("squish"),200)}else if(state==="win")this.root.classList.add("win")}
+setBoneTransform(name,transform={}){const bone=this.bones.get(name);if(!bone?.element)return false;const known=this.rig.bones.has(name);if(known)this.rig.setLocal(name,transform);const world=known?this.rig.getWorld(name):{x:transform.x??0,y:transform.y??0,rotation:transform.rotation??0,scaleX:transform.scaleX??1,scaleY:transform.scaleY??1};bone.element.style.transform=`translate(${world.x}px,${world.y}px) rotate(${world.rotation}deg) scale(${world.scaleX},${world.scaleY})`;return true}
+reset(){clearTimeout(this.motionTimer);this.state="idle";this.rig.reset();this.root?.classList.remove("bounce","squish","win");for(const bone of this.bones.values())if(bone.element)bone.element.style.transform=""}
+}
