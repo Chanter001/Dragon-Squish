@@ -1,0 +1,8 @@
+export const REWARDS=[
+{id:"encourage",threshold:500,title:"再接再厉",description:"专属鼓励反馈",asset:null},
+{id:"standard",threshold:1000,title:"普通版龙娘",description:"普通版角色插画奖励",asset:null},
+{id:"full",threshold:1500,title:"丰满版龙娘",description:"特别版角色插画奖励",asset:null}
+];
+export function getUnlockedRewards(score){return REWARDS.filter(reward=>score>=reward.threshold)}
+export function getNextReward(score){return REWARDS.find(reward=>score<reward.threshold)??null}
+export function getProgress(score){const next=getNextReward(score);if(!next)return 100;const previous=REWARDS[REWARDS.indexOf(next)-1]?.threshold??0;return Math.max(0,Math.min(100,((score-previous)/(next.threshold-previous))*100))}
