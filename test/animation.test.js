@@ -16,14 +16,18 @@ test("tap and win poses always return to idle with reduced motion enabled", asyn
 
   controller.play("tap");
   assert.equal(root.classList.contains("squish"), true);
+  assert.equal(root.classList.contains("face-tap"), true);
   await new Promise(resolve => setTimeout(resolve, 410));
   assert.equal(root.classList.contains("squish"), false);
   assert.equal(root.classList.contains("bounce"), false);
+  assert.equal(root.classList.contains("face-tap"), false);
 
   controller.play("win");
   assert.equal(root.classList.contains("win"), true);
+  assert.equal(root.classList.contains("face-win"), true);
   await new Promise(resolve => setTimeout(resolve, 790));
   assert.equal(root.classList.contains("win"), false);
+  assert.equal(root.classList.contains("face-win"), false);
   assert.equal(controller.state, "idle");
 });
 
