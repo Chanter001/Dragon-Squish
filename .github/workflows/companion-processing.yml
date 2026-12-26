@@ -16,6 +16,7 @@ on:
       - "scripts/experiment-companion-cloud-upscale.py"
       - "scripts/experiment-companion-cloud-display.py"
       - "scripts/experiment-companion-cloud-motion-display.py"
+      - "scripts/experiment-companion-cloud-loop.py"
       - "assets/银白龙姬与云灵伙伴(2).png"
       - ".github/workflows/companion-processing.yml"
 permissions:
@@ -56,6 +57,8 @@ jobs:
         run: python scripts/experiment-companion-cloud-display.py
       - name: Preview companion idle and touch motion at mobile sizes
         run: python scripts/experiment-companion-cloud-motion-display.py
+      - name: Build seamless companion idle loop preview
+        run: python scripts/experiment-companion-cloud-loop.py
       - name: Upload diagnostic outputs
         uses: actions/upload-artifact@v4
         with:
@@ -73,5 +76,6 @@ jobs:
             companion-cloud-upscale-review/
             companion-cloud-display-review/
             companion-cloud-motion-display-review/
+            companion-cloud-loop-review/
           if-no-files-found: error
           retention-days: 14
