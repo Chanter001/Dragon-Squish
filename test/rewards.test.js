@@ -16,17 +16,29 @@ test("reward thresholds and descriptions are explicit and ordered", () => {
 
 test("rewards unlock exactly at their thresholds", () => {
   assert.deepEqual(getUnlockedRewards(498).map(item => item.id), []);
+  assert.deepEqual(getUnlockedRewards(499).map(item => item.id), []);
   assert.deepEqual(getUnlockedRewards(500).map(item => item.id), ["encourage"]);
   assert.deepEqual(getUnlockedRewards(998).map(item => item.id), ["encourage"]);
+  assert.deepEqual(getUnlockedRewards(999).map(item => item.id), ["encourage"]);
   assert.deepEqual(getUnlockedRewards(1000).map(item => item.id), ["encourage", "standard"]);
   assert.deepEqual(getUnlockedRewards(1500).map(item => item.id), ["encourage", "standard", "full"]);
 });
 
 test("next reward and progress are calculated within the current tier", () => {
   assert.equal(getNextReward(0).id, "encourage");
+  assert.equal(getNextReward(499).id, "encourage");
+  assert.equal(getNextReward(500).id, "standard");
+  assert.equal(getNextReward(999).id, "standard");
+  assert.equal(getNextReward(1000).id, "full");
+  assert.equal(getProgress(0), 0);
   assert.equal(getProgress(250), 50);
+  assert.equal(getProgress(499), 99.8);
+  assert.equal(getProgress(500), 0);
   assert.equal(getProgress(750), 50);
+  assert.equal(getProgress(999), 99.8);
+  assert.equal(getProgress(1000), 0);
   assert.equal(getProgress(1250), 50);
+  assert.equal(getProgress(1499), 99.8);
   assert.equal(getNextReward(1500), null);
   assert.equal(getProgress(1500), 100);
 });
