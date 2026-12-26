@@ -60,13 +60,18 @@ export class CharacterAnimationController {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
     const bind = this.rig.getWorld(name);
+    // Keep any authored CSS rotation/flip (for example mirrored ears) as
+    // the art-layer basis; skeletal motion is applied on top of it.
+    const baseTransform = typeof getComputedStyle === "function"
+      ? getComputedStyle(element).transform
+      : "none";
     element.style.position = "absolute";
     element.style.left = `calc(50% + ${bind.x}px)`;
     element.style.top = `calc(50% + ${bind.y}px)`;
     // Bone coordinates describe each layer pivot, not its top-left corner.
     // Clear prototype margins and center the layer on that pivot explicitly.
     element.style.margin = "0";
-    this.bones.set(name, { name, element, bind, bindLocal: this.rig.getLocal(name) });
+    this.bones.set(name, { name, element, bind, baseTransform, bindLocal: this.rig.getLocal(name) });
     this.renderRig();
     return true;
   }
@@ -87,7 +92,7 @@ export class CharacterAnimationController {
       const scaleY = world.scaleY / bone.bind.scaleY;
       bone.element.style.transformOrigin = "50% 50%";
       bone.element.style.transform =
-        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY})`;
+        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
     }
   }
 
