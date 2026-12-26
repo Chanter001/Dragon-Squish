@@ -7,7 +7,7 @@ function makeManifest() {
   return {
     layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
       bone: bone.name,
-      src: "./layers/" + bone.name + ".png",
+      src: "./assets/portrait-layers/" + bone.name + ".png",
       width: 1254,
       height: 1254,
       zIndex: index,
