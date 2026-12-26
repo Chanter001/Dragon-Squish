@@ -36,10 +36,9 @@ test("progress never falls outside the visible range", () => {
   assert.equal(getProgress(99999), 100);
 });
 
-test("every reward has complete copy and does not expose low-resolution placeholder artwork", () => {
+test("every reward has complete copy and keeps placeholder artwork disabled until final art is ready", () => {
   for (const reward of REWARDS) {
     assert.ok(reward.detail.length >= 20, `missing detail copy for ${reward.id}`);
-    assert.ok(reward.asset?.endsWith(".webp"), `missing artwork path for ${reward.id}`);
-    assert.equal(existsSync(new URL(`../${reward.asset.replace(/^\.\//, "")}`, import.meta.url)), true, `missing artwork file for ${reward.id}`);
+    assert.equal(reward.asset, null, `placeholder artwork must stay disabled for ${reward.id}`);
   }
 });
