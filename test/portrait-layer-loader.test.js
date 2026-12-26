@@ -39,6 +39,7 @@ function controllerStub() {
     registered: [],
     registerBone(name, element, parent, geometry) {
       this.registered.push({ name, element, parent, geometry });
+      assert.equal(element.style.visibility, "hidden", "uncommitted layers must remain invisible");
       return true;
     }
   };
@@ -67,6 +68,7 @@ test("mounts all validated layers before hiding the master portrait", async () =
   assert.equal(controller.registered.length, DRAGON_GIRL_SKELETON.length);
   assert.equal(root.children.length, DRAGON_GIRL_SKELETON.length);
   assert.equal(root.master.hidden, true);
+  assert.ok(root.children.every(image => image.style.visibility === "visible"));
   assert.equal(controller.registered[0].geometry.canvasWidth, 1254);
 });
 
