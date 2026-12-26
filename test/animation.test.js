@@ -58,3 +58,18 @@ test("registerBone rejects a parent that does not match the skeleton", () => {
     /Unexpected parent for bone head/
   );
 });
+
+
+test("dragon accessory bones exist and react to tap and win poses", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  for (const name of ["wing-left", "wing-right", "hair-side-left", "hair-side-right", "skirt-left", "skirt-right", "companion"]) {
+    assert.ok(controller.rig.bones.has(name), `missing bone: ${name}`);
+  }
+  controller.play("tap");
+  assert.equal(controller.rig.getLocal("wing-left").rotation, -19);
+  assert.equal(controller.rig.getLocal("companion").y, -78);
+  controller.play("win");
+  assert.equal(controller.rig.getLocal("wing-right").rotation, 34);
+  assert.equal(controller.rig.getLocal("skirt-left").rotation, -11);
+});
