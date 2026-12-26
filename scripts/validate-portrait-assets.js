@@ -1,0 +1,58 @@
+import { readFile } from "node:fs/promises";
+import { resolve, relative, isAbsolute, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
+
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+export async function validatePortraitAssets({ root = process.cwd(), manifestPath = "assets/portrait-layers.json" } = {}) {
+  const manifestFile = resolve(root, manifestPath);
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+  } catch (error) {
+    return { valid: false, errors: [`Cannot read portrait manifest: ${error.message}`] };
+  }
+
+  const structural = validatePortraitLayerManifest(manifest);
+  const errors = [...structural.errors];
+  for (const layer of manifest.layers ?? []) {
+    if (!layer || typeof layer.src !== "string") continue;
+    const relativeAsset = layer.src.replace(/^\.\//, "");
+    const assetPath = resolve(root, relativeAsset);
+    const fromRoot = relative(root, assetPath);
+    if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+      errors.push(`Bone ${String(layer.bone)} asset path escapes the project root.`);
+      continue;
+    }
+    let bytes;
+    try {
+      bytes = await readFile(assetPath);
+    } catch {
+      errors.push(`Missing image for bone ${String(layer.bone)}: ${layer.src}`);
+      continue;
+    }
+    if (bytes.length < 24 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.toString("ascii", 12, 16) !== "IHDR") {
+      errors.push(`Bone ${String(layer.bone)} is not a valid PNG image.`);
+      continue;
+    }
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+    if (width !== layer.width || height !== layer.height) {
+      errors.push(`Bone ${String(layer.bone)} PNG is ${width}x${height}, manifest declares ${layer.width}x${layer.height}.`);
+    }
+  }
+  return { valid: errors.length === 0, errors, layerCount: manifest.layers?.length ?? 0, canvas: structural.canvas };
+}
+
+const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invoked) {
+  const result = await validatePortraitAssets();
+  if (!result.valid) {
+    console.error("Portrait asset validation failed:");
+    for (const error of result.errors) console.error(" - " + error);
+    process.exitCode = 1;
+  } else {
+    console.log(`Portrait assets valid: ${result.layerCount} layers, ${result.canvas.width}x${result.canvas.height}.`);
+  }
+}
