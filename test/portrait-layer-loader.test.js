@@ -119,3 +119,23 @@ test("rolls back previously registered bones when a later bone is rejected", asy
   assert.equal(controller.registered.length, 5);
   assert.equal(controller.bones.size, 0);
 });
+
+
+test("removes already appended layers if the root rejects a later append", async () => {
+  const root = makeRoot();
+  let appendCount = 0;
+  root.append = image => {
+    appendCount += 1;
+    if (appendCount === 2) throw new Error("simulated append failure");
+    root.children.push(image);
+  };
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-mount-failed");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 1);
+  assert.equal(root.children[0].removed, true);
+});
