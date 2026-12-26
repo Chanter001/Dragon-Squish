@@ -49,7 +49,7 @@ export class CharacterAnimationController {
     element.style.position = "absolute";
     element.style.left = `calc(50% + ${bind.x}px)`;
     element.style.top = `calc(50% + ${bind.y}px)`;
-    this.bones.set(name, { name, element, bind });
+    this.bones.set(name, { name, element, bind, bindLocal: this.rig.getLocal(name) });
     this.renderRig();
     return true;
   }
@@ -149,7 +149,7 @@ export class CharacterAnimationController {
   setBoneTransform(name, transform = {}) {
     const registered = this.bones.get(name);
     if (!registered) return false;
-    const bindLocal = this.rig.getLocal(name);
+    const bindLocal = registered.bindLocal;
     const next = {
       x: bindLocal.x + (transform.x ?? 0),
       y: bindLocal.y + (transform.y ?? 0),
