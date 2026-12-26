@@ -39,7 +39,7 @@ test("portrait layer manifest rejects master-image reuse and mismatched dimensio
   manifest.layers[1].width = 640;
   const result = validatePortraitLayerManifest(manifest);
   assert.equal(result.valid, false);
-  assert.ok(result.errors.some(error => error.includes("own exported layer image")));
+  assert.ok(result.errors.some(error => error.includes("local PNG inside assets/portrait-layers")));
   assert.ok(result.errors.some(error => error.includes("master canvas dimensions")));
 });
 
@@ -61,4 +61,15 @@ test("portrait layer manifest rejects missing, non-integer and out-of-canvas piv
   const result = validatePortraitLayerManifest(manifest);
   assert.equal(result.valid, false);
   assert.ok(result.errors.filter(error => error.includes("pivot")).length >= 3);
+});
+
+
+test("portrait layer manifest rejects remote, traversal and non-PNG sources", () => {
+  const manifest = completeManifest();
+  manifest.layers[0].src = "https://example.com/portrait.png";
+  manifest.layers[1].src = "./assets/portrait-layers/../../outside.png";
+  manifest.layers[2].src = "./assets/portrait-layers/head.svg";
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.equal(result.errors.filter(error => error.includes("local PNG inside assets/portrait-layers")).length, 3);
 });
