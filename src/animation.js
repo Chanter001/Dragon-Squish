@@ -39,7 +39,7 @@ const POSES = {
   }
 };
 
-const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);
+const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);\nconst cssNumber = (value) => Number(value.toFixed(6));
 
 function validateLayerGeometry(geometry) {
   if (!geometry) return null;
