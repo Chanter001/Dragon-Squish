@@ -101,6 +101,15 @@ export class CharacterAnimationController {
     return true;
   }
 
+  unregisterBone(name) {
+    const registered = this.bones.get(name);
+    if (!registered) return false;
+    registered.element.style.transform = "";
+    this.bones.delete(name);
+    this.renderRig();
+    return true;
+  }
+
   renderRig() {
     for (const definition of this.rig.definitions) {
       const bone = this.bones.get(definition.name);
