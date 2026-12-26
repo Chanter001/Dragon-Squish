@@ -97,3 +97,25 @@ test("keeps the master portrait when any layer image fails to decode", async () 
   assert.equal(result.reason, "layer-load-failed");
   assert.equal(root.master.hidden, false);
 });
+
+
+test("rolls back previously registered bones when a later bone is rejected", async () => {
+  const root = makeRoot();
+  const controller = controllerStub();
+  const originalRegister = controller.registerBone;
+  controller.registerBone = function(name, element, parent, geometry) {
+    if (name === "head") return false;
+    return originalRegister.call(this, name, element, parent, geometry);
+  };
+  controller.bones = new Map();
+  const result = await loadPortraitLayers({
+    root, controller, ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "skeleton-rejected-layer");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.every(image => image.removed), true);
+  assert.equal(controller.registered.length, 1);
+  assert.equal(controller.bones.size, 0);
+});
