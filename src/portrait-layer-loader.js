@@ -58,6 +58,7 @@ export async function loadPortraitLayers({
     root.append(image);
   }
 
+  const registeredBones = [];
   try {
     for (const definition of controller.rig.definitions) {
       const entry = elements.get(definition.name);
@@ -70,8 +71,15 @@ export async function loadPortraitLayers({
         pivotY: layer.pivotY
       });
       if (!accepted) throw new Error("Skeleton rejected layer: " + layer.bone);
+      registeredBones.push(layer.bone);
     }
   } catch (error) {
+    // Roll back both DOM nodes and controller registrations. A partial rig
+    // must never survive while the approved master portrait remains visible.
+    for (const bone of registeredBones.reverse()) {
+      if (typeof controller.unregisterBone === "function") controller.unregisterBone(bone);
+      else controller.bones?.delete?.(bone);
+    }
     for (const { image } of decoded) image.remove();
     return { mounted: false, reason: "skeleton-rejected-layer", error };
   }
