@@ -52,3 +52,28 @@
 .dialog-artwork small{font-size:10px;line-height:1.6;color:#a99ab5;max-width:260px}
 .dialog-artwork.is-locked{filter:saturate(.55);opacity:.8}
 .dialog-action{margin-top:18px}
+
+
+/* Character polish pass: clearer silhouette, outfit accents and richer face details. */
+.character-stage{isolation:isolate;background:radial-gradient(ellipse at 50% 68%,#89516f 0%,#503451 34%,#30243f 72%);box-shadow:inset 0 0 42px #130d2180}
+.character-rig{z-index:1;transform:translateY(-5px) scale(1.04);transform-origin:50% 55%}
+.rig-part.face{background:radial-gradient(ellipse at 34% 24%,#fff2f5 0 8%,transparent 38%),linear-gradient(145deg,#ffeaf0 0%,#f6b6d0 65%,#df88ae 100%);box-shadow:inset -7px -9px 0 #c95f9140,inset 5px 6px 0 #fff9,0 3px 8px #28152c55}
+.rig-part.hair{width:130px;height:132px;margin:-62px 0 0 -65px;border-radius:52% 52% 34% 34%;background:linear-gradient(115deg,#ffd1ed 0%,#e58bd0 38%,#a451a9 100%);box-shadow:inset 8px 3px 0 #fff3, inset -8px -10px 0 #783d9144;z-index:7}
+.rig-part.hair-bang{width:48px;height:72px;margin:-53px 0 0 -24px;background:linear-gradient(145deg,#ffe0f2,#d878c5 75%);box-shadow:inset 4px 2px 0 #fff6}
+.rig-part.hair-bang.bang-left{border-radius:12% 88% 65% 35%;clip-path:polygon(0 0,100% 0,72% 70%,48% 100%,28% 70%)}
+.rig-part.hair-bang.bang-right{border-radius:88% 12% 35% 65%;clip-path:polygon(0 0,100% 0,72% 70%,48% 100%,28% 70%)}
+.rig-part.horn{background:linear-gradient(135deg,#f3eaff 0%,#b89be9 42%,#7956b0 100%);filter:drop-shadow(0 2px 2px #160d2a66)}
+.rig-part.ear{box-shadow:inset 7px 0 0 #fff4}
+.rig-part.torso{height:86px;border-radius:30% 30% 24% 24%;background:linear-gradient(90deg,#30223e,#59405e 35%,#32213e 70%);box-shadow:inset 0 5px 0 #ffffff22}
+.rig-part.chest{height:54px;background:linear-gradient(145deg,#ffe8f1,#f4b4d2 60%,#d984b5);border:1px solid #fff6;box-shadow:inset 0 -5px 0 #c96f9c35}
+.rig-part.arm,.rig-part.forearm,.rig-part.hand{box-shadow:inset 4px 0 0 #fff4,0 2px 4px #24132d33}
+.rig-part.leg{background:linear-gradient(90deg,#3b2949,#725078 50%,#35233f)}
+.rig-part.shin,.rig-part.foot{box-shadow:inset 4px 0 0 #fff3}
+.rig-part.face .eye{width:9px;height:15px;background:linear-gradient(#35213f 0 70%,#8b5578);box-shadow:0 0 0 2px #fff5}
+.rig-part.face .eye:after{content:"";position:absolute;top:2px;left:2px;width:3px;height:4px;border-radius:50%;background:#fff}
+.rig-part.face .blush{background:#ef6f9b99;filter:blur(3px)}
+.rig-part.face .mouth{font-family:serif;font-size:21px}
+.squish-button:not(:disabled):active .character-rig{transform:translateY(0) scale(1.08,.94)}
+.tap-hint{bottom:3px;z-index:3;backdrop-filter:blur(8px)}
+@media(max-width:380px){.character-rig{transform:translateY(-3px) scale(.92)}.character-stage{height:270px}}
+@media(prefers-reduced-motion:reduce){.character-rig,.reward-item[role="button"]{transition:none}}
