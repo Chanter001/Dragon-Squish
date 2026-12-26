@@ -78,3 +78,28 @@ test("dragon accessory bones exist and react to tap and win poses", () => {
   assert.equal(controller.rig.getLocal("wing-right").rotation, 34);
   assert.equal(controller.rig.getLocal("skirt-left").rotation, -11);
 });
+
+
+test("full-canvas layers use their own authored pivot and shared canvas sizing", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  const element = { style: {} };
+  assert.equal(controller.registerBone("tail-base", element, null, {
+    canvasWidth: 1254, canvasHeight: 1254, pivotX: 312, pivotY: 884
+  }), true);
+  assert.equal(element.style.left, "50%");
+  assert.equal(element.style.top, "50%");
+  assert.equal(element.style.width, "100%");
+  assert.equal(element.style.height, "100%");
+  assert.equal(element.style.transformOrigin, `${312 / 1254 * 100}% ${884 / 1254 * 100}%`);
+  assert.equal(controller.setBoneTransform("tail-base", { rotation: 12 }), true);
+  assert.ok(element.style.transform.includes("rotate(12deg)"));
+});
+
+test("full-canvas layer geometry rejects invalid pivots", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  assert.throws(() => controller.registerBone("head", { style: {} }, null, {
+    canvasWidth: 1254, canvasHeight: 1254, pivotX: 1254, pivotY: 200
+  }), /in-canvas pivot/);
+});

@@ -41,6 +41,18 @@ const POSES = {
 
 const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);
 
+function validateLayerGeometry(geometry) {
+  if (!geometry) return null;
+  const { canvasWidth, canvasHeight, pivotX, pivotY } = geometry;
+  if (![canvasWidth, canvasHeight, pivotX, pivotY].every(Number.isFinite) ||
+      canvasWidth <= 0 || canvasHeight <= 0 ||
+      pivotX < 0 || pivotX >= canvasWidth ||
+      pivotY < 0 || pivotY >= canvasHeight) {
+    throw new TypeError("Layer geometry requires a positive canvas and an in-canvas pivot.");
+  }
+  return { canvasWidth, canvasHeight, pivotX, pivotY };
+}
+
 export class CharacterAnimationController {
   constructor(root) {
     this.root = root;
@@ -53,54 +65,65 @@ export class CharacterAnimationController {
     this.pose = new Map();
   }
 
-  registerBone(name, element, parent = null) {
+  registerBone(name, element, parent = null, geometry = null) {
     if (!name || !element || !this.rig.bones.has(name)) return false;
     const expectedParent = this.rig.bones.get(name).parent;
     if (parent !== null && parent !== expectedParent) {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
     const bind = this.rig.getWorld(name);
-    // Keep any authored CSS rotation/flip (for example mirrored ears) as
-    // the art-layer basis; skeletal motion is applied on top of it.
     const baseTransform = typeof getComputedStyle === "function"
       ? getComputedStyle(element).transform
       : "none";
+    const layerGeometry = validateLayerGeometry(geometry);
     element.style.position = "absolute";
-    element.style.left = `calc(50% + ${bind.x}px)`;
-    element.style.top = `calc(50% + ${bind.y}px)`;
-    // Bone coordinates describe each layer pivot, not its top-left corner.
-    // Clear prototype margins and center the layer on that pivot explicitly.
     element.style.margin = "0";
-    this.bones.set(name, { name, element, bind, baseTransform, bindLocal: this.rig.getLocal(name) });
+    if (layerGeometry) {
+      // Full-canvas transparent layers share one coordinate system. Align
+      // their canvas centers, then rotate around each layer's authored pivot.
+      element.style.left = "50%";
+      element.style.top = "50%";
+      element.style.width = "100%";
+      element.style.height = "100%";
+      element.style.transformOrigin =
+        `${layerGeometry.pivotX / layerGeometry.canvasWidth * 100}% ${layerGeometry.pivotY / layerGeometry.canvasHeight * 100}%`;
+    } else {
+      element.style.left = `calc(50% + ${bind.x}px)`;
+      element.style.top = `calc(50% + ${bind.y}px)`;
+      element.style.transformOrigin = "50% 50%";
+    }
+    this.bones.set(name, {
+      name, element, bind, baseTransform,
+      bindLocal: this.rig.getLocal(name),
+      geometry: layerGeometry
+    });
     this.renderRig();
     return true;
   }
 
   renderRig() {
-    // The rig remains useful before all art layers are supplied. Registered
-    // DOM layers are updated in skeleton order so parent transforms are stable.
     for (const definition of this.rig.definitions) {
       const bone = this.bones.get(definition.name);
       if (!bone) continue;
       const world = this.rig.getWorld(definition.name);
-      // Each art layer is positioned at its authored bind pose in the DOM.
-      // Apply only the delta from that pose to avoid jumping on registration.
       const dx = world.x - bone.bind.x;
       const dy = world.y - bone.bind.y;
       const rotation = world.rotation - bone.bind.rotation;
       const scaleX = world.scaleX / bone.bind.scaleX;
       const scaleY = world.scaleY / bone.bind.scaleY;
-      bone.element.style.transformOrigin = "50% 50%";
-      bone.element.style.transform =
-        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
+      if (bone.geometry) {
+        bone.element.style.transform =
+          `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
+      } else {
+        bone.element.style.transform =
+          `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
+      }
     }
   }
 
   applyPose(pose = {}) {
     this.rig.reset();
-    for (const [name, transform] of Object.entries(pose)) {
-      this.rig.setLocal(name, transform);
-    }
+    for (const [name, transform] of Object.entries(pose)) this.rig.setLocal(name, transform);
     this.renderRig();
   }
 
@@ -108,14 +131,9 @@ export class CharacterAnimationController {
     if (this.frameId !== null) cancelAnimationFrame(this.frameId);
     const from = new Map();
     const target = POSES[state] ?? {};
-    for (const definition of this.rig.definitions) {
-      from.set(definition.name, this.rig.getLocal(definition.name));
-    }
+    for (const definition of this.rig.definitions) from.set(definition.name, this.rig.getLocal(definition.name));
     const start = performance.now();
-    const finish = () => {
-      this.applyPose(target);
-      this.frameId = null;
-    };
+    const finish = () => { this.applyPose(target); this.frameId = null; };
     if (this.reducedMotion || duration <= 0) return finish();
 
     const tick = (now) => {
@@ -145,7 +163,6 @@ export class CharacterAnimationController {
     clearTimeout(this.motionTimer);
     this.root.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
     this.animateTo(state, state === "tap" ? 110 : 220);
-
     if (state === "tap") {
       this.root.classList.add("bounce", "squish", "face-tap");
       this.motionTimer = setTimeout(() => {
@@ -163,9 +180,7 @@ export class CharacterAnimationController {
         this.state = "idle";
         this.animateTo("idle", this.reducedMotion ? 0 : 220);
       }, 760);
-    } else if (state === "idle") {
-      this.root.classList.remove("bounce", "squish", "win");
-    }
+    } else if (state === "idle") this.root.classList.remove("bounce", "squish", "win");
   }
 
   setBoneTransform(name, transform = {}) {
