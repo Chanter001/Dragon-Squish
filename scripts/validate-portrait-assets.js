@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
@@ -7,6 +7,12 @@ const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 export async function validatePortraitAssets({ root = process.cwd(), manifestPath = "assets/portrait-layers.json" } = {}) {
   const manifestFile = resolve(root, manifestPath);
+  let realRoot;
+  try {
+    realRoot = await realpath(root);
+  } catch (error) {
+    return { valid: false, errors: [`Cannot resolve project root: ${error.message}`] };
+  }
   let manifest;
   try {
     manifest = JSON.parse(await readFile(manifestFile, "utf8"));
@@ -19,15 +25,16 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
   for (const layer of manifest.layers ?? []) {
     if (!layer || typeof layer.src !== "string") continue;
     const relativeAsset = layer.src.replace(/^\.\//, "");
-    const assetPath = resolve(root, relativeAsset);
-    const fromRoot = relative(root, assetPath);
-    if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
-      errors.push(`Bone ${String(layer.bone)} asset path escapes the project root.`);
-      continue;
-    }
+    const assetPath = resolve(realRoot, relativeAsset);
     let bytes;
     try {
-      bytes = await readFile(assetPath);
+      const realAssetPath = await realpath(assetPath);
+      const fromRoot = relative(realRoot, realAssetPath);
+      if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+        errors.push(`Bone ${String(layer.bone)} asset path escapes the project root.`);
+        continue;
+      }
+      bytes = await readFile(realAssetPath);
     } catch {
       errors.push(`Missing image for bone ${String(layer.bone)}: ${layer.src}`);
       continue;
