@@ -15,7 +15,13 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
   }
   let manifest;
   try {
-    manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+    const realManifestFile = await realpath(manifestFile);
+    const manifestRelative = relative(realRoot, realManifestFile);
+    if (!manifestRelative || manifestRelative === ".." ||
+        manifestRelative.startsWith(`..${sep}`) || isAbsolute(manifestRelative)) {
+      return { valid: false, errors: ["Portrait manifest path escapes the project root."] };
+    }
+    manifest = JSON.parse(await readFile(realManifestFile, "utf8"));
   } catch (error) {
     return { valid: false, errors: [`Cannot read portrait manifest: ${error.message}`] };
   }
