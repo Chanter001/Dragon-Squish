@@ -103,3 +103,18 @@ test("full-canvas layer geometry rejects invalid pivots", () => {
     canvasWidth: 1254, canvasHeight: 1254, pivotX: 1254, pivotY: 200
   }), /in-canvas pivot/);
 });
+
+
+test("explicit idle state restores the rig after a tap pose is interrupted", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const root = { classList: new FakeClassList() };
+  const controller = new CharacterAnimationController(root);
+  controller.play("tap");
+  assert.equal(controller.rig.getLocal("head").rotation, -7);
+  assert.equal(controller.rig.getLocal("wing-left").rotation, -19);
+  controller.play("idle");
+  assert.equal(controller.rig.getLocal("head").rotation, 0);
+  assert.equal(controller.rig.getLocal("wing-left").rotation, 0);
+  assert.equal(root.classList.contains("face-tap"), false);
+  assert.equal(root.classList.contains("squish"), false);
+});
