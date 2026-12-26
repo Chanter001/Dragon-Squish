@@ -91,3 +91,28 @@ test("all approved head and hair bones remain children of the head anchor", () =
     assert.equal(rig.bones.get(name).parent, "head", name + " must follow head movement");
   }
 });
+
+
+test("facial expression overlay follows the registered head layer transform", async () => {
+  const { CharacterAnimationController } = await import("../src/animation.js");
+  const previousWindow = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  try {
+    const overlay = { style: {} };
+    const root = { querySelector: () => overlay, classList: { remove() {}, add() {} } };
+    const controller = new CharacterAnimationController(root);
+    const head = { style: {} };
+    controller.registerBone("head", head, "neck", {
+      canvasWidth: 1254, canvasHeight: 1254, pivotX: 610, pivotY: 190
+    });
+    controller.applyPose({ head: { rotation: 18, x: 4, y: -6 } });
+    assert.equal(overlay.style.transformOrigin, "48.64433811802233% 15.151515151515152%");
+    assert.match(overlay.style.transform, /rotate\\(18deg\\)/);
+    assert.match(overlay.style.transform, /translate\\(4px, -6px\\)/);
+    assert.equal(overlay.style.width, "100%");
+    assert.equal(overlay.style.height, "100%");
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
