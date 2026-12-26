@@ -34,3 +34,21 @@
 .tap-points{position:absolute;left:50%;top:43%;z-index:6;color:#ffe0f0;font-size:24px;font-weight:1000;letter-spacing:.5px;text-shadow:0 2px 14px #ff72b5aa;pointer-events:none;animation:tap-points-rise .72s cubic-bezier(.2,.75,.25,1) forwards;--tap-spread:0px}
 @keyframes tap-points-rise{0%{opacity:0;transform:translate(calc(-50% + var(--tap-spread)),8px) scale(.7)}18%{opacity:1;transform:translate(calc(-50% + var(--tap-spread)),0) scale(1.12)}100%{opacity:0;transform:translate(calc(-50% + var(--tap-spread)),-64px) scale(.92)}}
 @media(prefers-reduced-motion:reduce){.tap-points{animation:none;opacity:1;transform:translate(-50%,-24px)}}
+/* Accessible reward detail dialog. Artwork remains explicitly marked pending. */
+.reward-item[role="button"]{cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.reward-item[role="button"]:active{transform:scale(.99)}
+.reward-item[role="button"]:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
+.reward-dialog{width:min( calc(100% - 32px),420px);padding:22px;border:1px solid #ffffff26;border-radius:24px;background:linear-gradient(150deg,#30243d,#1b1729);color:var(--text);box-shadow:0 24px 90px #08050dbb}
+.reward-dialog::backdrop{background:#0b0712c9;backdrop-filter:blur(5px)}
+.dialog-topline{display:flex;align-items:center;justify-content:space-between}
+.dialog-close{width:34px;height:34px;border:1px solid #ffffff20;border-radius:50%;background:#ffffff0a;color:#fff;font-size:23px;line-height:1;cursor:pointer}
+.dialog-emblem{width:68px;height:68px;margin:22px auto 12px;display:grid;place-items:center;border-radius:22px;background:linear-gradient(145deg,#ff9fc91f,#c39bff24);border:1px solid #ffb0cf40;color:#ffc0dc;font-size:36px;box-shadow:0 0 36px #ff83b81c}
+.dialog-status{display:block;text-align:center;color:var(--pink2);font-size:10px;font-weight:900;letter-spacing:1px}
+.reward-dialog h2{text-align:center;margin:8px 0;font-size:24px}
+.dialog-description{text-align:center;color:#cbbdd4;font-size:12px;line-height:1.8;margin:0 auto 18px;max-width:310px}
+.dialog-artwork{min-height:142px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px dashed #ffadd044;border-radius:16px;background:radial-gradient(ellipse at center,#ff91bd16,#ffffff04 70%);text-align:center}
+.dialog-artwork>span{font-size:28px;color:#ffb4d2}
+.dialog-artwork strong{font-size:12px;color:#ffe2ef}
+.dialog-artwork small{font-size:10px;line-height:1.6;color:#a99ab5;max-width:260px}
+.dialog-artwork.is-locked{filter:saturate(.55);opacity:.8}
+.dialog-action{margin-top:18px}
