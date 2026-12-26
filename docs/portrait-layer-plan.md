@@ -31,10 +31,10 @@ It must remain the visible master portrait until a real layered export is ready.
 ## Integration gate
 
 A layered export is accepted only when:
-1. Every required node has a corresponding image layer and explicit z-order.
+1. Every required node has a corresponding image layer, explicit z-order, and a verified pivot coordinate.
 2. The assembled neutral pose visually matches the master portrait without visible seams.
 3. Tap and win poses move the intended parts independently.
 4. Returning to idle restores the exact neutral alignment.
-5. Mobile layout, offline precache, and reduced-motion behavior pass automated tests.
+5. Mobile layout, offline precache, and reduced-motion behavior pass automated tests.\n6. A neutral-pose overlay comparison confirms that all layer pixels align with the approved master portrait before animation is enabled.
 
 Until then, the single master portrait remains the only displayed character artwork.
