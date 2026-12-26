@@ -63,6 +63,8 @@ export async function loadPortraitLayers({
       image.style.width = "100%";
       image.style.height = "100%";
       image.style.objectFit = "fill";
+      // Keep the approved master visible until the complete rig transaction commits.
+      image.style.visibility = "hidden";
       image.style.zIndex = String(layer.zIndex);
       elements.set(layer.bone, { layer, image });
       root.append(image);
@@ -99,6 +101,7 @@ export async function loadPortraitLayers({
     return { mounted: false, reason: "skeleton-rejected-layer", error };
   }
 
+  for (const { image } of decoded) image.style.visibility = "visible";
   master.hidden = true;
   root.classList.add("has-layered-portrait");
   return { mounted: true, layerCount: decoded.length };
