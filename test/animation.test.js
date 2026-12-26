@@ -36,6 +36,7 @@ test("registered layers keep their bind position and respond to bone transforms"
   const root = { classList: new FakeClassList() };
   const controller = new CharacterAnimationController(root);
   const element = { style: {} };
+  globalThis.getComputedStyle = () => ({ transform: "matrix(-1, 0, 0, 1, 0, 0)" });
 
   assert.equal(controller.registerBone("head", element), true);
   assert.equal(element.style.position, "absolute");
@@ -43,12 +44,14 @@ test("registered layers keep their bind position and respond to bone transforms"
   assert.ok(element.style.left.includes("calc(50% +"));
   assert.equal(controller.setBoneTransform("head", { rotation: 12, y: -4 }), true);
   assert.ok(element.style.transform.includes("translate(-50%, -50%)"));
+  assert.ok(element.style.transform.endsWith("matrix(-1, 0, 0, 1, 0, 0)"));
   assert.ok(element.style.transform.includes("rotate(12deg)"));
   assert.ok(element.style.transform.includes("translate(0px, -4px)"));
 
   assert.equal(controller.setBoneTransform("missing-bone", { rotation: 1 }), false);
   controller.reset();
   assert.ok(element.style.transform.includes("rotate(0deg)"));
+  assert.ok(element.style.transform.endsWith("matrix(-1, 0, 0, 1, 0, 0)"));
   assert.ok(element.style.transform.includes("translate(0px, 0px)"));
 });
 
