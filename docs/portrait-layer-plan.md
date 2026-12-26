@@ -1,0 +1,40 @@
+# Approved portrait layer plan
+
+The approved character is currently a single transparent PNG:
+`assets/银白龙姬与云灵伙伴(2).png`.
+
+It must remain the visible master portrait until a real layered export is ready. Do not attach multiple bone nodes to the same PNG: that would duplicate the character and would not create independent movement.
+
+## Export requirements
+
+- Preserve the original face, silver-white hair, pale violet eyes, curved white horns, white wings, white dress, tail, and blue cloud companion.
+- Keep the original canvas size and transparent background for every layer.
+- Export each movable part as a transparent PNG on the same canvas, aligned to the master image. Do not crop individual pieces tightly; shared canvas coordinates preserve pivots.
+- Keep front/back overlap order explicit. Hidden attachment seams should extend beneath neighboring parts to avoid gaps while moving.
+- Keep the face as one stable layer unless separate eye/mouth expression artwork is supplied. Do not synthesize facial expressions by moving the whole portrait.
+- Do not redraw, recolor, or redesign the approved character while separating layers.
+
+## Required layer groups
+
+| Group | Skeleton nodes | Notes |
+|---|---|---|
+| Body foundation | root, pelvis, spine, chest, neck | Stable torso and body silhouette |
+| Face and horns | head, ear-left, ear-right, horn-left, horn-right | Preserve the approved face and horn silhouette |
+| Hair | hair-back, hair-side-left, hair-side-right, hair-bang-left, hair-bang-right | Separate strands with overlap at roots |
+| Arms | arm-left, forearm-left, hand-left, arm-right, forearm-right, hand-right | Separate at shoulder, elbow, and wrist |
+| Legs | leg-left, shin-left, foot-left, leg-right, shin-right, foot-right | Keep dress overlap above legs |
+| Tail | tail-base, tail-mid, tail-tip | Three overlapping segments, with hidden joints |
+| Wings | wing-left, wing-right | Separate from torso and hair |
+| Dress | skirt-left, skirt-right | Preserve the continuous white dress silhouette |
+| Companion | companion | Keep blue cloud companion separate |
+
+## Integration gate
+
+A layered export is accepted only when:
+1. Every required node has a corresponding image layer and explicit z-order.
+2. The assembled neutral pose visually matches the master portrait without visible seams.
+3. Tap and win poses move the intended parts independently.
+4. Returning to idle restores the exact neutral alignment.
+5. Mobile layout, offline precache, and reduced-motion behavior pass automated tests.
+
+Until then, the single master portrait remains the only displayed character artwork.
