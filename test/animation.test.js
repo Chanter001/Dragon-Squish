@@ -118,3 +118,19 @@ test("explicit idle state restores the rig after a tap pose is interrupted", () 
   assert.equal(root.classList.contains("face-tap"), false);
   assert.equal(root.classList.contains("squish"), false);
 });
+
+
+test("unlock victory animation safely replaces the tap animation timer", async () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const root = { classList: new FakeClassList() };
+  const controller = new CharacterAnimationController(root);
+  controller.play("tap");
+  controller.play("win");
+  await new Promise(resolve => setTimeout(resolve, 410));
+  assert.equal(root.classList.contains("win"), true);
+  assert.equal(root.classList.contains("face-win"), true);
+  assert.equal(root.classList.contains("face-tap"), false);
+  await new Promise(resolve => setTimeout(resolve, 390));
+  assert.equal(root.classList.contains("win"), false);
+  assert.equal(controller.state, "idle");
+});
