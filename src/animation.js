@@ -202,7 +202,11 @@ export class CharacterAnimationController {
       }, 380);
     } else if (state === "squish") {
       this.root.classList.add("squish");
-      this.motionTimer = setTimeout(() => this.root?.classList.remove("squish"), 200);
+      this.motionTimer = setTimeout(() => {
+        this.root?.classList.remove("squish");
+        this.state = "idle";
+        this.animateTo("idle", this.reducedMotion ? 0 : 180);
+      }, 200);
     } else if (state === "win") {
       this.root.classList.add("win", "face-win");
       this.motionTimer = setTimeout(() => {
