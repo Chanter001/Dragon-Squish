@@ -3,7 +3,9 @@ import { getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 const ROUND_SECONDS=30, POINTS_PER_TAP=2, STORAGE_KEY="dragon-squish-total-v1";
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice")};
-const animation=new CharacterAnimationController(ui.character);\nconst stage=$("character-stage");\nfunction showTapPoints(){const mark=document.createElement("span");mark.className="tap-points";mark.textContent="+2";mark.setAttribute("aria-hidden","true");const spread=(Math.random()-.5)*54;mark.style.setProperty("--tap-spread",`${spread}px`);stage.append(mark);mark.addEventListener("animationend",()=>mark.remove(),{once:true});}
+const animation=new CharacterAnimationController(ui.character);
+const stage=$("character-stage");
+function showTapPoints(){const mark=document.createElement("span");mark.className="tap-points";mark.textContent="+2";mark.setAttribute("aria-hidden","true");const spread=(Math.random()-.5)*54;mark.style.setProperty("--tap-spread",`${spread}px`);stage.append(mark);mark.addEventListener("animationend",()=>mark.remove(),{once:true});}
 // Every visible vector part is a sibling layer positioned at its skeleton bind
 // point. This keeps world-space bone transforms from being applied twice.
 ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
