@@ -26,3 +26,31 @@ test("tap and win poses always return to idle with reduced motion enabled", asyn
   assert.equal(root.classList.contains("win"), false);
   assert.equal(controller.state, "idle");
 });
+
+test("registered layers keep their bind position and respond to bone transforms", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const root = { classList: new FakeClassList() };
+  const controller = new CharacterAnimationController(root);
+  const element = { style: {} };
+
+  assert.equal(controller.registerBone("head", element), true);
+  assert.equal(element.style.position, "absolute");
+  assert.match(element.style.left, /calc\\(50% \\+/);
+  assert.equal(controller.setBoneTransform("head", { rotation: 12, y: -4 }), true);
+  assert.match(element.style.transform, /rotate\\(12deg\\)/);
+  assert.match(element.style.transform, /translate\\(0px, -4px\\)/);
+
+  assert.equal(controller.setBoneTransform("missing-bone", { rotation: 1 }), false);
+  controller.reset();
+  assert.match(element.style.transform, /rotate\\(0deg\\)/);
+  assert.match(element.style.transform, /translate\\(0px, 0px\\)/);
+});
+
+test("registerBone rejects a parent that does not match the skeleton", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  assert.throws(
+    () => controller.registerBone("head", { style: {} }, "root"),
+    /Unexpected parent for bone head/
+  );
+});
