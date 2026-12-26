@@ -90,3 +90,19 @@
 
 /* Reward artwork slot: portrait images stay contained on narrow screens. */
 .reward-art-image{display:block;width:100%;max-height:min(58vh,560px);object-fit:contain;border-radius:16px;margin:0 auto 14px;box-shadow:0 12px 36px rgba(20,10,40,.28)}
+
+
+/* Ambient character life: subtle breathing light and a gentle hair-tip sway. */
+.stage-glow{animation:dragon-aura-breathe 4.8s ease-in-out infinite}
+.rig-part.hair::after{transform-origin:50% 8%;animation:dragon-hair-sway 3.8s ease-in-out infinite alternate}
+@keyframes dragon-aura-breathe{
+  0%,100%{transform:scale(.92);opacity:.62}
+  50%{transform:scale(1.09);opacity:1}
+}
+@keyframes dragon-hair-sway{
+  0%{transform:rotate(7deg) translateY(0)}
+  100%{transform:rotate(13deg) translateY(2px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .stage-glow,.rig-part.hair::after{animation:none}
+}
