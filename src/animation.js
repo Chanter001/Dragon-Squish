@@ -42,6 +42,9 @@ export class CharacterAnimationController {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
     const bind = this.rig.getWorld(name);
+    element.style.position = "absolute";
+    element.style.left = `calc(50% + ${bind.x}px)`;
+    element.style.top = `calc(50% + ${bind.y}px)`;
     this.bones.set(name, { name, element, bind });
     this.renderRig();
     return true;
