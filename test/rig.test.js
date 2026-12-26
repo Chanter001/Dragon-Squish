@@ -108,7 +108,8 @@ test("facial expression overlay follows the registered head layer transform", as
     controller.applyPose({ head: { rotation: 18, x: 4, y: -6 } });
     assert.ok(overlay.style.transformOrigin.includes("48.6443381180223") && overlay.style.transformOrigin.includes("15.151515151515152"));
     assert.ok(overlay.style.transform.includes("rotate(18deg)"));
-    assert.ok(overlay.style.transform.includes("translate(4px, -6px)"));\n    assert.equal(overlay.style.width, "100%");
+    assert.ok(overlay.style.transform.includes("translate(4px, -6px)"));
+    assert.equal(overlay.style.width, "100%");
     assert.equal(overlay.style.height, "100%");
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
