@@ -1,0 +1,13 @@
+export function parseTotalScore(value) {
+  if (value === null || value === undefined || value === "") return 0;
+  const score = Number(value);
+  return Number.isSafeInteger(score) && score >= 0 ? score : 0;
+}
+
+export function readTotalScore(storage, key) {
+  try {
+    return parseTotalScore(storage.getItem(key));
+  } catch {
+    return 0;
+  }
+}
