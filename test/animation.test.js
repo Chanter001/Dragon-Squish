@@ -35,15 +35,15 @@ test("registered layers keep their bind position and respond to bone transforms"
 
   assert.equal(controller.registerBone("head", element), true);
   assert.equal(element.style.position, "absolute");
-  assert.match(element.style.left, /calc\\(50% \\+/);
+  assert.ok(element.style.left.includes("calc(50% +"));
   assert.equal(controller.setBoneTransform("head", { rotation: 12, y: -4 }), true);
-  assert.match(element.style.transform, /rotate\\(12deg\\)/);
-  assert.match(element.style.transform, /translate\\(0px, -4px\\)/);
+  assert.ok(element.style.transform.includes("rotate(12deg)"));
+  assert.ok(element.style.transform.includes("translate(0px, -4px)"));
 
   assert.equal(controller.setBoneTransform("missing-bone", { rotation: 1 }), false);
   controller.reset();
-  assert.match(element.style.transform, /rotate\\(0deg\\)/);
-  assert.match(element.style.transform, /translate\\(0px, 0px\\)/);
+  assert.ok(element.style.transform.includes("rotate(0deg)"));
+  assert.ok(element.style.transform.includes("translate(0px, 0px)"));
 });
 
 test("registerBone rejects a parent that does not match the skeleton", () => {
