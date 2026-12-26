@@ -12,6 +12,13 @@ const POSES = {
     "tail-base": { rotation: 42 },
     "tail-mid": { rotation: 28 },
     "tail-tip": { rotation: -20 },
+    "wing-left": { rotation: -19, scaleY: 0.96 },
+    "wing-right": { rotation: 19, scaleY: 0.96 },
+    "hair-side-left": { rotation: -12 },
+    "hair-side-right": { rotation: 12 },
+    "skirt-left": { rotation: -7 },
+    "skirt-right": { rotation: 7 },
+    companion: { x: 91, y: -78, rotation: 5 },
     "leg-left": { rotation: -5 },
     "leg-right": { rotation: 5 }
   },
@@ -21,7 +28,14 @@ const POSES = {
     "arm-right": { rotation: 65 },
     "tail-base": { rotation: 55 },
     "tail-mid": { rotation: 35 },
-    "tail-tip": { rotation: -28 }
+    "tail-tip": { rotation: -28 },
+    "wing-left": { rotation: -34, scaleY: 1.08 },
+    "wing-right": { rotation: 34, scaleY: 1.08 },
+    "hair-side-left": { rotation: -17 },
+    "hair-side-right": { rotation: 17 },
+    "skirt-left": { rotation: -11 },
+    "skirt-right": { rotation: 11 },
+    companion: { x: 86, y: -92, rotation: -8 }
   }
 };
 
