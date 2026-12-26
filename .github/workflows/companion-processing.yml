@@ -12,6 +12,7 @@ on:
       - "scripts/experiment-companion-unified.py"
       - "scripts/experiment-companion-cloud-only.py"
       - "scripts/experiment-companion-cloud-refine.py"
+      - "scripts/experiment-companion-cloud-edge.py"
       - "assets/银白龙姬与云灵伙伴(2).png"
       - ".github/workflows/companion-processing.yml"
 permissions:
@@ -44,7 +45,7 @@ jobs:
         run: python scripts/experiment-companion-cloud-only.py
       - name: Refine cloud-only sprite by connected component
         run: python scripts/experiment-companion-cloud-refine.py
-      - name: Upload diagnostic outputs
+      - name: Compare cloud edge decontamination\n        run: python scripts/experiment-companion-cloud-edge.py\n      - name: Upload diagnostic outputs
         uses: actions/upload-artifact@v4
         with:
           name: companion-cloud-and-vapor-experiment
@@ -56,6 +57,6 @@ jobs:
             companion-motion-review/
             companion-unified-review/
             companion-cloud-only-review/
-            companion-cloud-refined-review/
+            companion-cloud-refined-review/\n            companion-cloud-edge-review/
           if-no-files-found: error
           retention-days: 14
