@@ -16,10 +16,10 @@ function showTapPoints(){const mark=document.createElement("span");mark.classNam
 ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
   animation.registerBone(element.dataset.bone,element);
 });
-let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
-let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 let storage=null;
 try{storage=window.localStorage}catch{}
+let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
+let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 let collection=readCollection(storage);
 function loadTotalScore(){return readTotalScore(storage,STORAGE_KEY)}
 function saveTotalScore(){try{storage.setItem(STORAGE_KEY,String(totalScore))}catch{showToast("浏览器无法保存进度，请勿清理网页数据")}}
