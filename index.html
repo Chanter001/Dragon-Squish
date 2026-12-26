@@ -20,7 +20,14 @@
       <div class="panel-head"><div><span class="micro-label">本回合得分</span><strong class="score" id="round-score" aria-live="polite">000</strong></div><div class="timer-wrap"><span class="micro-label">剩余时间</span><strong class="timer" id="timer">30<span>s</span></strong></div></div>
       <div class="character-stage" id="character-stage"><div class="stage-glow"></div><div class="spark spark-one">✦</div><div class="spark spark-two">✧</div><div class="spark spark-three">✦</div>
         <button class="squish-button" id="squish-button" type="button" aria-label="捏一下，获得 2 分" disabled>
-          <span class="character-placeholder" id="character" aria-hidden="true"><span class="ear ear-left"></span><span class="ear ear-right"></span><span class="horn horn-left"></span><span class="horn horn-right"></span><span class="face"><i class="eye eye-left"></i><i class="eye eye-right"></i><i class="blush blush-left"></i><i class="blush blush-right"></i><span class="mouth">⌣</span></span><span class="neck"></span></span>
+          <span class="character-rig" id="character" aria-hidden="true">
+            <i class="rig-part tail tail-base" data-bone="tail-base"></i><i class="rig-part tail tail-mid" data-bone="tail-mid"></i><i class="rig-part tail tail-tip" data-bone="tail-tip"></i>
+            <i class="rig-part leg leg-left" data-bone="leg-left"></i><i class="rig-part leg leg-right" data-bone="leg-right"></i><i class="rig-part shin shin-left" data-bone="shin-left"></i><i class="rig-part shin shin-right" data-bone="shin-right"></i><i class="rig-part foot foot-left" data-bone="foot-left"></i><i class="rig-part foot foot-right" data-bone="foot-right"></i>
+            <i class="rig-part torso" data-bone="spine"></i><i class="rig-part chest" data-bone="chest"></i>
+            <i class="rig-part arm arm-left" data-bone="arm-left"></i><i class="rig-part arm arm-right" data-bone="arm-right"></i><i class="rig-part forearm forearm-left" data-bone="forearm-left"></i><i class="rig-part forearm forearm-right" data-bone="forearm-right"></i><i class="rig-part hand hand-left" data-bone="hand-left"></i><i class="rig-part hand hand-right" data-bone="hand-right"></i>
+            <i class="rig-part neck" data-bone="neck"></i><i class="rig-part ear ear-left" data-bone="ear-left"></i><i class="rig-part ear ear-right" data-bone="ear-right"></i><i class="rig-part horn horn-left" data-bone="horn-left"></i><i class="rig-part horn horn-right" data-bone="horn-right"></i>
+            <i class="rig-part hair hair-back" data-bone="hair-back"></i><i class="rig-part face" data-bone="head"><b class="eye eye-left"></b><b class="eye eye-right"></b><b class="blush blush-left"></b><b class="blush blush-right"></b><b class="mouth">⌣</b></i><i class="rig-part hair-bang bang-left" data-bone="hair-bang-left"></i><i class="rig-part hair-bang bang-right" data-bone="hair-bang-right"></i>
+          </span>
           <span class="tap-hint" id="tap-hint">点击开始挑战</span>
         </button><div class="stage-caption">DRAGON GIRL · SQUISH MODE</div>
       </div>
