@@ -18,7 +18,7 @@
 .rig-part.horn{width:25px;height:46px;margin:-23px 0 0 -12px;background:linear-gradient(135deg,#e5d5ff,#8f70c4);clip-path:polygon(50% 0,100% 100%,0 82%);z-index:11;}
 .rig-part.hair{width:120px;height:112px;margin:-52px 0 0 -60px;border-radius:48% 48% 30% 30%;background:linear-gradient(135deg,#f7a8dc,#a65cb8);z-index:5;}
 .rig-part.hair-bang{width:42px;height:65px;margin:-48px 0 0 -21px;border-radius:15% 85% 70% 30%;background:linear-gradient(140deg,#ffd0ed,#c56ac3);z-index:10;}
-.rig-part.eye{position:absolute;top:40px;width:8px;height:13px;border-radius:50%;background:#49304c;}
+.rig-part.face .eye{position:absolute;top:40px;width:8px;height:13px;border-radius:50%;background:#49304c;}
 .rig-part.face .eye-left{left:27px}.rig-part.face .eye-right{right:27px}
 .rig-part.face .blush{position:absolute;top:65px;width:18px;height:9px;border-radius:50%;background:#ed789b88;filter:blur(2px)}.rig-part.face .blush-left{left:10px}.rig-part.face .blush-right{right:10px}
 .rig-part.face .mouth{position:absolute;top:65px;left:45px;color:#9c4e70;font-size:19px;font-weight:900}
