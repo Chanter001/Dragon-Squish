@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v6";
+const CACHE_NAME="dragon-squish-shell-v7";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -36,7 +36,13 @@ self.addEventListener("fetch",event=>{
           caches.open(CACHE_NAME).then(cache=>cache.put(event.request,copy));
         }
         return response;
-      }).catch(()=>caches.match("./index.html"));
+      }).catch(error=>{
+        // Only document navigations may fall back to the app shell.
+        // Returning index.html for a failed image/script/style request
+        // gives the browser the wrong content type and hides missing assets.
+        if(event.request.mode==="navigate")return caches.match("./index.html");
+        throw error;
+      });
     })
   );
 });
