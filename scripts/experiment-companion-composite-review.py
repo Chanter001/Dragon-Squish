@@ -60,3 +60,5 @@ metrics = {
 }
 (out / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 print(json.dumps(metrics, indent=2))
+
+# Stage 5 pipeline trigger and reproducibility marker.
