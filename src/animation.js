@@ -210,7 +210,10 @@ export class CharacterAnimationController {
         this.state = "idle";
         this.animateTo("idle", this.reducedMotion ? 0 : 220);
       }, 760);
-    } else if (state === "idle") this.root.classList.remove("bounce", "squish", "win");
+    } else if (state === "idle") {
+      this.root.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
+      this.animateTo("idle", this.reducedMotion ? 0 : 180);
+    }
   }
 
   setBoneTransform(name, transform = {}) {
