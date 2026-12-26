@@ -1,5 +1,6 @@
 import { CharacterAnimationController } from "./animation.js";
 import { ROUND_SECONDS, POINTS_PER_TAP, createRound, applyRoundTap, getRoundSecondsLeft } from "./round-rules.js";
+import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 import { readTotalScore, parseTotalScore } from "./score-store.js";
 const STORAGE_KEY="dragon-squish-total-v1";
@@ -66,7 +67,7 @@ function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadli
 function startRound(){if(running)return;roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
 function tapCharacter(){if(!running||secondsLeft<=0)return;if(Date.now()>=deadline){finishRound();return}const tap=applyRoundTap({score:roundScore,deadline},Date.now());if(!tap.accepted){finishRound();return}roundScore=tap.round.score;totalScore+=POINTS_PER_TAP;saveTotalScore();showTapPoints();animation.play("tap");if(navigator.vibrate)navigator.vibrate(12);const newly=getUnlockedRewards(totalScore).filter(item=>!lastUnlocked.has(item.id));newly.forEach(item=>lastUnlocked.add(item.id));if(newly.length){showToast(`达成 ${newly.map(x=>x.threshold).join(" / ")} 分！「${newly.map(x=>x.title).join("、")}」已解锁`);animation.play("win")}render()}
 function finishRound(){if(!running)return;running=false;clearInterval(timerId);timerId=null;secondsLeft=0;ui.tap.disabled=true;ui.start.disabled=false;ui.start.textContent="再来一局 · 30 秒";ui.hint.textContent="本回合结束，休息一下吧";animation.play("idle");showToast(`本回合获得 ${roundScore} 分，累计 ${totalScore} 分`);render()}
-ui.start.addEventListener("click",startRound);ui.tap.addEventListener("click",tapCharacter);
+ui.start.addEventListener("click",startRound);bindMultiTouchTap(ui.tap,tapCharacter);
 ui.rewardList.addEventListener("click",event=>{const card=event.target.closest("[data-reward]");if(card)openRewardDetails(card.dataset.reward)});
 ui.rewardList.querySelectorAll("[data-reward]").forEach(card=>{card.tabIndex=0;card.setAttribute("role","button");card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openRewardDetails(card.dataset.reward)}})});
 $("reward-dialog-close").addEventListener("click",()=>ui.dialog.close());$("reward-dialog-action").addEventListener("click",()=>ui.dialog.close());ui.dialog.addEventListener("click",event=>{if(event.target===ui.dialog)ui.dialog.close()});
