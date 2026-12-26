@@ -41,6 +41,14 @@ export async function loadPortraitLayers({
   if (decoded.some(item => !item)) {
     return { mounted: false, reason: "layer-load-failed" };
   }
+  // Manifest dimensions describe the shared rig canvas, not just CSS sizing.
+  // Reject a successfully decoded but incorrectly exported PNG before it can
+  // be stretched into place and silently misalign every pivot.
+  if (decoded.some(({ layer, image }) =>
+    image.naturalWidth !== layer.width || image.naturalHeight !== layer.height
+  )) {
+    return { mounted: false, reason: "layer-dimensions-mismatch" };
+  }
 
   const elements = new Map();
   const appendedImages = [];
