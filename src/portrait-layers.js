@@ -1,7 +1,7 @@
 import { DRAGON_GIRL_SKELETON } from "./rig.js";
 
-// A manifest is only accepted when every skeletal node has its own exported
-// transparent image layer. The master portrait is deliberately not a fallback.
+// A manifest is accepted only when every skeletal node has its own image,
+// shared full-canvas coordinates, explicit draw order, and a valid pivot.
 export function validatePortraitLayerManifest(manifest) {
   if (!manifest || !Array.isArray(manifest.layers)) {
     return { valid: false, errors: ["Portrait layer manifest must contain a layers array."] };
@@ -18,7 +18,7 @@ export function validatePortraitLayerManifest(manifest) {
       errors.push("Every layer entry must be an object.");
       continue;
     }
-    const { bone, src, width, height, zIndex } = layer;
+    const { bone, src, width, height, zIndex, pivotX, pivotY } = layer;
     if (!expected.has(bone)) errors.push(`Unknown bone layer: ${String(bone)}`);
     if (seen.has(bone)) errors.push(`Duplicate layer for bone: ${bone}`);
     seen.add(bone);
@@ -35,6 +35,13 @@ export function validatePortraitLayerManifest(manifest) {
     if (!Number.isInteger(zIndex)) errors.push(`Bone ${String(bone)} must declare an integer zIndex.`);
     else if (zOrders.has(zIndex)) errors.push(`Duplicate zIndex: ${zIndex}`);
     else zOrders.add(zIndex);
+
+    if (!Number.isInteger(pivotX) || !Number.isInteger(pivotY)) {
+      errors.push(`Bone ${String(bone)} must declare integer pivotX and pivotY coordinates.`);
+    } else if (Number.isInteger(width) && Number.isInteger(height) &&
+      (pivotX < 0 || pivotX >= width || pivotY < 0 || pivotY >= height)) {
+      errors.push(`Bone ${String(bone)} pivot must be inside its full canvas.`);
+    }
   }
 
   for (const name of expected) {

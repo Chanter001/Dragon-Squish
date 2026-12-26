@@ -10,12 +10,14 @@ function completeManifest() {
       src: `./assets/portrait-layers/${bone.name}.png`,
       width: 1254,
       height: 1254,
-      zIndex: index
+      zIndex: index,
+      pivotX: 627,
+      pivotY: 627
     }))
   };
 }
 
-test("portrait layer manifest requires every unique bone and shared canvas", () => {
+test("portrait layer manifest requires every unique bone, shared canvas and pivots", () => {
   const result = validatePortraitLayerManifest(completeManifest());
   assert.equal(result.valid, true);
   assert.deepEqual(result.canvas, { width: 1254, height: 1254 });
@@ -49,4 +51,14 @@ test("portrait layer manifest rejects duplicate draw order and unknown bones", (
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.startsWith("Unknown bone")));
   assert.ok(result.errors.some(error => error.startsWith("Duplicate zIndex")));
+});
+
+test("portrait layer manifest rejects missing, non-integer and out-of-canvas pivots", () => {
+  const manifest = completeManifest();
+  delete manifest.layers[0].pivotX;
+  manifest.layers[1].pivotY = 12.5;
+  manifest.layers[2].pivotX = 1254;
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.filter(error => error.includes("pivot")).length >= 3);
 });
