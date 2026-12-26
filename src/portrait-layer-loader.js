@@ -43,19 +43,26 @@ export async function loadPortraitLayers({
   }
 
   const elements = new Map();
-  for (const { layer, image } of decoded) {
-    image.alt = "";
-    image.draggable = false;
-    image.dataset.bone = layer.bone;
-    image.className = "portrait-bone-layer";
-    image.style.position = "absolute";
-    image.style.inset = "0";
-    image.style.width = "100%";
-    image.style.height = "100%";
-    image.style.objectFit = "fill";
-    image.style.zIndex = String(layer.zIndex);
-    elements.set(layer.bone, { layer, image });
-    root.append(image);
+  const appendedImages = [];
+  try {
+    for (const { layer, image } of decoded) {
+      image.alt = "";
+      image.draggable = false;
+      image.dataset.bone = layer.bone;
+      image.className = "portrait-bone-layer";
+      image.style.position = "absolute";
+      image.style.inset = "0";
+      image.style.width = "100%";
+      image.style.height = "100%";
+      image.style.objectFit = "fill";
+      image.style.zIndex = String(layer.zIndex);
+      elements.set(layer.bone, { layer, image });
+      root.append(image);
+      appendedImages.push(image);
+    }
+  } catch (error) {
+    for (const image of appendedImages) image.remove();
+    return { mounted: false, reason: "layer-mount-failed", error };
   }
 
   const registeredBones = [];
