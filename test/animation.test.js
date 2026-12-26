@@ -24,5 +24,5 @@ test("tap and win poses always return to idle with reduced motion enabled", asyn
   assert.equal(root.classList.contains("win"), true);
   await new Promise(resolve => setTimeout(resolve, 790));
   assert.equal(root.classList.contains("win"), false);
-  assert.equal(controller.state, "win");
+  assert.equal(controller.state, "idle");
 });
