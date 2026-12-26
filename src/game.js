@@ -17,7 +17,45 @@ let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 function loadTotalScore(){return readTotalScore(localStorage,STORAGE_KEY)}
 function saveTotalScore(){try{localStorage.setItem(STORAGE_KEY,String(totalScore))}catch{showToast("浏览器无法保存进度，请勿清理网页数据")}}
 function showToast(message){ui.toast.textContent=message;ui.toast.classList.add("show");clearTimeout(toastId);toastId=setTimeout(()=>ui.toast.classList.remove("show"),2400)}
-function openRewardDetails(id){const reward=REWARDS.find(item=>item.id===id);if(!reward)return;const unlocked=totalScore>=reward.threshold;ui.dialogTitle.textContent=reward.title;ui.dialogDescription.textContent=reward.detail;ui.dialogStatus.textContent=unlocked?"已解锁资格":"尚未解锁 · 需要 "+reward.threshold.toLocaleString()+" 分";ui.dialogEmblem.textContent=id==="encourage"?"✧":id==="standard"?"♡":"✦";ui.dialogArtwork.classList.toggle("is-locked",!unlocked);ui.dialogArtwork.querySelector("img")?.remove();if(unlocked&&reward.asset){const art=document.createElement("img");art.className="reward-art-image";art.alt=reward.title+"奖励插画";art.loading="lazy";art.src=reward.asset;art.addEventListener("error",()=>{art.remove();ui.dialogArtwork.querySelector("strong").textContent="插画暂时无法加载";ui.dialogArtwork.querySelector("small").textContent="请检查网络后重新打开此奖励。"}, {once:true});ui.dialogArtwork.prepend(art)}ui.dialogArtwork.querySelector("strong").textContent=unlocked?(reward.asset?"奖励插画":"高清正式插画制作中"):"达到分数后解锁奖励资格";ui.dialogArtwork.querySelector("small").textContent=unlocked?"解锁资格已保存在本设备。正式高清插画完成后，会在这里开放查看与收藏。":"还差 "+Math.max(0,reward.threshold-totalScore).toLocaleString()+" 分。正式插画完成前不会用低清素材冒充最终奖励。";if(typeof ui.dialog.showModal==="function")ui.dialog.showModal();else showToast(reward.title+"："+(unlocked?"已解锁资格":"尚未解锁"))}
+function openRewardDetails(id){
+  const reward=REWARDS.find(item=>item.id===id);
+  if(!reward)return;
+  const unlocked=totalScore>=reward.threshold;
+  const isMessageReward=id==="encourage";
+  ui.dialogTitle.textContent=reward.title;
+  ui.dialogDescription.textContent=reward.detail;
+  ui.dialogStatus.textContent=unlocked?"已解锁资格":"尚未解锁 · 需要 "+reward.threshold.toLocaleString()+" 分";
+  ui.dialogEmblem.textContent=id==="encourage"?"✧":id==="standard"?"♡":"✦";
+  ui.dialogArtwork.classList.toggle("is-locked",!unlocked);
+  ui.dialogArtwork.classList.toggle("is-message-reward",isMessageReward);
+  ui.dialogArtwork.querySelector("img")?.remove();
+  if(unlocked&&reward.asset){
+    const art=document.createElement("img");
+    art.className="reward-art-image";
+    art.alt=reward.title+"奖励插画";
+    art.loading="lazy";
+    art.src=reward.asset;
+    art.addEventListener("error",()=>{
+      art.remove();
+      ui.dialogArtwork.querySelector("strong").textContent="插画暂时无法加载";
+      ui.dialogArtwork.querySelector("small").textContent="请检查网络后重新打开此奖励。";
+    },{once:true});
+    ui.dialogArtwork.prepend(art);
+  }
+  if(isMessageReward){
+    ui.dialogArtwork.querySelector("strong").textContent=unlocked?"第一阶段达成！":"完成 500 分即可领取";
+    ui.dialogArtwork.querySelector("small").textContent=unlocked
+      ?"你已经坚持完成第一阶段。继续保持节奏，下一站是 1000 分的普通版龙娘！"
+      :"还差 "+Math.max(0,reward.threshold-totalScore).toLocaleString()+" 分。每次点击 +2 分，继续加油！";
+  }else{
+    ui.dialogArtwork.querySelector("strong").textContent=unlocked?(reward.asset?"奖励插画":"高清正式插画制作中"):"达到分数后解锁奖励资格";
+    ui.dialogArtwork.querySelector("small").textContent=unlocked
+      ?"解锁资格已保存在本设备。正式高清插画完成后，会在这里开放查看与收藏。"
+      :"还差 "+Math.max(0,reward.threshold-totalScore).toLocaleString()+" 分。正式插画完成前不会用低清素材冒充最终奖励。";
+  }
+  if(typeof ui.dialog.showModal==="function")ui.dialog.showModal();
+  else showToast(reward.title+"："+(unlocked?"已解锁资格":"尚未解锁"));
+}
 function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));ui.totalScore.innerHTML=`${totalScore.toLocaleString()} <small>PTS</small>`;const progress=getProgress(totalScore);ui.progressFill.style.width=`${progress}%`;ui.progressTrack?.setAttribute("aria-valuenow",String(Math.round(progress)));ui.rewardList.querySelectorAll("[data-reward]").forEach(item=>{const yes=unlocked.has(item.dataset.reward);item.classList.toggle("unlocked",yes);item.querySelector(".reward-state").textContent=yes?"已解锁资格":"未解锁";item.setAttribute("aria-label",item.querySelector("strong").textContent+"，"+(yes?"已解锁，点击查看详情":"未解锁，点击查看详情"))});const next=getNextReward(totalScore);ui.assetNotice.textContent=next?`距离「${next.title}」还差 ${Math.max(0,next.threshold-totalScore)} 分。解锁后可领取资格，高清正式插画仍在制作中。`:"全部奖励资格已解锁！高清正式插画正在制作，完成后会在这里开放收藏。"}
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;renderRewards()}
 // Keep progress consistent when the same game is open in another tab.
