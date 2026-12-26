@@ -3,13 +3,17 @@ import { SkeletonRig } from "./rig.js";
 const POSES = {
   idle: {},
   tap: {
+    spine: { scaleX: 1.06, scaleY: 0.94, y: 2 },
+    pelvis: { scaleX: 1.035, scaleY: 0.97, y: 1 },
     head: { rotation: -7, y: -3 },
     chest: { rotation: -4 },
     "arm-left": { rotation: -24 },
     "arm-right": { rotation: 24 },
     "tail-base": { rotation: 42 },
     "tail-mid": { rotation: 28 },
-    "tail-tip": { rotation: -20 }
+    "tail-tip": { rotation: -20 },
+    "leg-left": { rotation: -5 },
+    "leg-right": { rotation: 5 }
   },
   win: {
     head: { rotation: 8, y: -8 },
