@@ -4,6 +4,9 @@ const ROUND_SECONDS=30, POINTS_PER_TAP=2, STORAGE_KEY="dragon-squish-total-v1";
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice")};
 const animation=new CharacterAnimationController(ui.character);
+// The current placeholder is a single head layer. Register it now so the
+// skeletal head pose is already driven by the same controller as future art.
+animation.registerBone("head",ui.character,"neck");
 let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
 let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 function loadTotalScore(){try{const value=Number(localStorage.getItem(STORAGE_KEY));return Number.isSafeInteger(value)&&value>0?value:0}catch{return 0}}
