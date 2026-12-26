@@ -53,19 +53,23 @@ test("touch response contains a visible squash and rebound", () => {
 });
 
 test("controller respects reduced motion and can be destroyed safely", () => {
-  const element = { style: {} };
+  const element = { style: { transform: "translate(12px, 18px)" } };
   const controller = new CompanionAnimationController(element, {
     reducedMotion: true,
     now: () => 100
   });
   controller.playTouch();
-  assert.match(element.style.transform, /scale\(1, 1\)/);
+  assert.equal(element.style.transform, "translate(12px, 18px)");
+  assert.equal(element.style.scale, "1 1");
   controller.destroy();
   assert.equal(controller.mode, "destroyed");
+  assert.equal(element.style.translate, "");
+  assert.equal(element.style.rotate, "");
+  assert.equal(element.style.scale, "");
 });
 
 test("controller schedules idle frames and cancels them on destroy", () => {
-  const element = { style: {} };
+  const element = { style: { transform: "rig transform" } };
   const harness = createFrameHarness();
   const controller = new CompanionAnimationController(element, {
     reducedMotion: false,
@@ -75,12 +79,15 @@ test("controller schedules idle frames and cancels them on destroy", () => {
   });
   controller.startIdle();
   assert.equal(harness.callbacks.size, 1);
+  harness.step(450);
+  assert.equal(element.style.transform, "rig transform");
+  assert.notEqual(element.style.translate, "");
   controller.destroy();
   assert.equal(harness.callbacks.size, 0);
 });
 
 test("touch playback advances through the response and returns to idle", () => {
-  const element = { style: {} };
+  const element = { style: { transform: "rig transform" } };
   const harness = createFrameHarness();
   const controller = new CompanionAnimationController(element, {
     reducedMotion: false,
@@ -91,7 +98,8 @@ test("touch playback advances through the response and returns to idle", () => {
   controller.playTouch();
   harness.step(186);
   assert.equal(controller.mode, "touch");
-  assert.match(element.style.transform, /scale\(1\.1, 0\.88\)/);
+  assert.equal(element.style.scale, "1.1 0.88");
+  assert.equal(element.style.transform, "rig transform");
   harness.step(COMPANION_MOTION_TIMING.touchDurationMs);
   assert.equal(controller.mode, "idle");
   assert.equal(harness.callbacks.size, 1);
@@ -116,4 +124,16 @@ test("a second touch restarts the response without leaving duplicate frame loops
   assert.equal(harness.callbacks.size, 1);
   controller.destroy();
   assert.equal(harness.callbacks.size, 0);
+});
+
+test("companion motion uses additive CSS properties without overwriting rig transform", () => {
+  const element = { style: { transform: "translate(-50%, -50%) rotate(12deg)" } };
+  const controller = new CompanionAnimationController(element, { reducedMotion: true });
+  controller.playTouch();
+  assert.equal(element.style.transform, "translate(-50%, -50%) rotate(12deg)");
+  assert.equal(element.style.translate, "0px 0px");
+  assert.equal(element.style.rotate, "0deg");
+  assert.equal(element.style.scale, "1 1");
+  controller.destroy();
+  assert.equal(element.style.transform, "translate(-50%, -50%) rotate(12deg)");
 });
