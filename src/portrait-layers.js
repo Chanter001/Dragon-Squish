@@ -22,8 +22,10 @@ export function validatePortraitLayerManifest(manifest) {
     if (!expected.has(bone)) errors.push(`Unknown bone layer: ${String(bone)}`);
     if (seen.has(bone)) errors.push(`Duplicate layer for bone: ${bone}`);
     seen.add(bone);
-    if (typeof src !== "string" || !src.trim() || src === "./assets/银白龙姬与云灵伙伴(2).png") {
-      errors.push(`Bone ${String(bone)} must reference its own exported layer image.`);
+    const safeLayerPath = typeof src === "string" &&
+      /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png$/i.test(src);
+    if (!safeLayerPath) {
+      errors.push(`Bone ${String(bone)} must reference a local PNG inside assets/portrait-layers/.`);
     }
     if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
       errors.push(`Bone ${String(bone)} must declare positive integer canvas dimensions.`);
