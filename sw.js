@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v8";
+const CACHE_NAME="dragon-squish-shell-v9";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -7,6 +7,8 @@ const APP_SHELL=[
   "./src/game.js",
   "./src/rewards.js",
   "./src/animation.js",
+  "./src/portrait-layer-loader.js",
+  "./src/portrait-layers.js",
   "./src/rig.js",
   "./assets/银白龙姬与云灵伙伴(2).png"
 ];
