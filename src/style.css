@@ -106,3 +106,37 @@
 @media(prefers-reduced-motion:reduce){
   .stage-glow,.rig-part.hair::after{animation:none}
 }
+
+
+/* Facial reactions: expressions stay on the character's face, not as floating emoji. */
+.character-rig .face .eye,
+.character-rig .face .mouth,
+.character-rig .face .blush{transition:all .12s ease}
+.character-rig.face-tap .face .eye{
+  top:46px;height:3px;border-radius:100% 100% 0 0;
+  transform:rotate(-7deg);
+}
+.character-rig.face-tap .face .mouth{
+  top:66px;left:46px;width:12px;height:10px;
+  border-radius:50%;background:#9c4e70;color:transparent;
+  font-size:0;box-shadow:0 1px 0 #71364f;
+}
+.character-rig.face-tap .face .blush{
+  top:63px;height:11px;background:#f06e9b99;filter:blur(2px);
+}
+.character-rig.face-win .face .eye{
+  transform:scaleY(.72);transform-origin:center;
+}
+.character-rig.face-win .face .mouth{
+  top:64px;left:44px;width:16px;height:13px;
+  border-radius:45% 45% 55% 55%;background:#9c4e70;color:transparent;
+  font-size:0;
+}
+.character-rig.face-win .face .blush{
+  background:#f06e9bbb;filter:blur(2.5px);
+}
+@media(prefers-reduced-motion:reduce){
+  .character-rig .face .eye,
+  .character-rig .face .mouth,
+  .character-rig .face .blush{transition:none}
+}
