@@ -126,19 +126,19 @@ export class CharacterAnimationController {
 
     if (state === "tap") {
       this.root.classList.add("bounce", "squish");
-      if (!this.reducedMotion) {
-        this.motionTimer = setTimeout(() => {
-          this.root?.classList.remove("bounce", "squish");
-          this.animateTo("idle", 180);
-        }, 380);
-      }
+      this.motionTimer = setTimeout(() => {
+        this.root?.classList.remove("bounce", "squish");
+        this.animateTo("idle", this.reducedMotion ? 0 : 180);
+      }, 380);
     } else if (state === "squish") {
       this.root.classList.add("squish");
-      if (!this.reducedMotion) {
-        this.motionTimer = setTimeout(() => this.root?.classList.remove("squish"), 200);
-      }
+      this.motionTimer = setTimeout(() => this.root?.classList.remove("squish"), 200);
     } else if (state === "win") {
       this.root.classList.add("win");
+      this.motionTimer = setTimeout(() => {
+        this.root?.classList.remove("win");
+        this.animateTo("idle", this.reducedMotion ? 0 : 220);
+      }, 760);
     } else if (state === "idle") {
       this.root.classList.remove("bounce", "squish", "win");
     }
