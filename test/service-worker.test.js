@@ -14,5 +14,8 @@ test("service worker precaches only files that exist in the repository", async (
       `precache entry is missing: ${path}`
     );
   }
-  assert.match(source, /dragon-squish-shell-v6/);
+  assert.match(source, /dragon-squish-shell-v7/);
+  assert.match(source, /event\.request\.mode\s*===\s*"navigate"/);
+  assert.match(source, /throw error/);
+  assert.doesNotMatch(source, /catch\(\)\s*=>\s*caches\.match\("\.\/index\.html"\)/);
 });
