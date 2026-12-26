@@ -14,3 +14,23 @@ test("approved master portrait has face reactions authored in its source coordin
   assert.match(css, /character-portrait\.face-win \.portrait-expression \.expression-win/);
   assert.match(css, /pointer-events:none/);
 });
+
+test("game events are wired to the portrait tap and unlock expressions", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  const animation = await readFile(new URL("../src/animation.js", import.meta.url), "utf8");
+  assert.match(game, /animation\.play\("tap"\)/);
+  assert.match(game, /animation\.play\("win"\)/);
+  assert.match(animation, /this\.root\.classList\.add\("bounce", "squish", "face-tap"\)/);
+  assert.match(animation, /this\.root\.classList\.add\("win", "face-win"\)/);
+  assert.match(animation, /remove\("bounce", "squish", "win", "face-tap", "face-win"\)/);
+});
+
+test("portrait expression markup stays attached to the approved master portrait", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const portraitStart = html.indexOf('id="character"');
+  const portraitEnd = html.indexOf("</span>", portraitStart);
+  const portraitMarkup = html.slice(portraitStart, portraitEnd);
+  assert.ok(portraitStart >= 0 && portraitEnd > portraitStart);
+  assert.match(portraitMarkup, /class="dragon-portrait"/);
+  assert.match(portraitMarkup, /class="portrait-expression"/);
+});
