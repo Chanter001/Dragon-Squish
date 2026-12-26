@@ -8,8 +8,8 @@ test("approved master portrait has face reactions authored in its source coordin
   assert.match(html, /class="portrait-expression" viewBox="0 0 1254 1254"/);
   assert.match(html, /class="expression-tap"/);
   assert.match(html, /class="expression-win"/);
-  assert.match(html, /path d="M600 199 Q610 207 622 199"/);
-  assert.match(html, /M598 199 Q610 210 624 198/);
+  assert.match(html, /path d="M620 197 Q631 207 643 197"/);
+  assert.match(html, /M620 196 Q631 211 644 196/);
   assert.match(css, /character-portrait\.face-tap \.portrait-expression \.expression-tap/);
   assert.match(css, /character-portrait\.face-win \.portrait-expression \.expression-win/);
   assert.match(css, /pointer-events:none/);
