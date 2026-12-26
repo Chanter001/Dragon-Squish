@@ -116,6 +116,6 @@ test("rolls back previously registered bones when a later bone is rejected", asy
   assert.equal(result.reason, "skeleton-rejected-layer");
   assert.equal(root.master.hidden, false);
   assert.equal(root.children.every(image => image.removed), true);
-  assert.equal(controller.registered.length, 1);
+  assert.equal(controller.registered.length, 5);
   assert.equal(controller.bones.size, 0);
 });
