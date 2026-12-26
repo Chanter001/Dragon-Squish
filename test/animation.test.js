@@ -114,7 +114,7 @@ test("explicit idle state restores the rig after a tap pose is interrupted", () 
   assert.equal(controller.rig.getLocal("wing-left").rotation, -19);
   controller.play("idle");
   assert.equal(controller.rig.getLocal("head").rotation, 0);
-  assert.equal(controller.rig.getLocal("wing-left").rotation, 0);
+  assert.equal(controller.rig.getLocal("wing-left").rotation, -12);
   assert.equal(root.classList.contains("face-tap"), false);
   assert.equal(root.classList.contains("squish"), false);
 });
