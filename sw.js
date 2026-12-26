@@ -7,7 +7,8 @@ const APP_SHELL=[
   "./src/game.js",
   "./src/rewards.js",
   "./src/animation.js",
-  "./src/rig.js",\n  "./assets/银白龙姬与云灵伙伴(2).png"
+  "./src/rig.js",
+  "./assets/银白龙姬与云灵伙伴(2).png"
 ];
 self.addEventListener("install",event=>{
   event.waitUntil(
