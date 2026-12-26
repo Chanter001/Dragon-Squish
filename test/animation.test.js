@@ -134,3 +134,16 @@ test("unlock victory animation safely replaces the tap animation timer", async (
   assert.equal(root.classList.contains("win"), false);
   assert.equal(controller.state, "idle");
 });
+
+
+test("standalone squish animation clears its state and returns to idle", async () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const root = { classList: new FakeClassList() };
+  const controller = new CharacterAnimationController(root);
+  controller.play("squish");
+  assert.equal(controller.state, "squish");
+  assert.equal(root.classList.contains("squish"), true);
+  await new Promise(resolve => setTimeout(resolve, 230));
+  assert.equal(controller.state, "idle");
+  assert.equal(root.classList.contains("squish"), false);
+});
