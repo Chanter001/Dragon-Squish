@@ -57,3 +57,37 @@ test("approved portrait is the visible game character while layered rigging rema
   assert.match(html, /class="character-rig character-portrait" id="character"/);
   assert.doesNotMatch(html, /data-bone="head"/, "the flattened master portrait must not be misrepresented as separated bone layers");
 });
+
+test("world transforms compose parent scale before child translation", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null, x: 10, y: 20, scaleX: 2, scaleY: 3, rotation: 0 },
+    { name: "child", parent: "root", x: 5, y: 7, scaleX: 0.5, scaleY: 2 }
+  ]);
+  assert.deepEqual(rig.getWorld("child"), {
+    x: 20, y: 41, rotation: 0, scaleX: 1, scaleY: 6
+  });
+});
+
+test("nested head and fringe rotations accumulate through the parent chain", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null },
+    { name: "head", parent: "root", x: 4, y: 8, rotation: 10 },
+    { name: "bang", parent: "head", x: 0, y: -6, rotation: -8 }
+  ]);
+  rig.setLocal("head", { rotation: 18 });
+  rig.setLocal("bang", { rotation: -13 });
+  const world = rig.getWorld("bang");
+  assert.equal(world.rotation, 5);
+  assert.ok(Math.abs(world.x - (4 + 6 * Math.sin(18 * Math.PI / 180))) < 1e-9);
+  assert.ok(Math.abs(world.y - (8 - 6 * Math.cos(18 * Math.PI / 180))) < 1e-9);
+});
+
+test("all approved head and hair bones remain children of the head anchor", () => {
+  const rig = new SkeletonRig();
+  const expected = ["ear-left", "ear-right", "horn-left", "horn-right",
+    "hair-back", "hair-side-left", "hair-side-right",
+    "hair-bang-left", "hair-bang-right"];
+  for (const name of expected) {
+    assert.equal(rig.bones.get(name).parent, "head", name + " must follow head movement");
+  }
+});
