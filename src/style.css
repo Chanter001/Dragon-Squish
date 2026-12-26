@@ -187,3 +187,13 @@
 .collection-button[hidden]{display:none}
 .collection-button:active{transform:scale(.99)}
 .collection-button:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
+
+
+/* Face reactions are drawn in the approved portrait's original 1254px coordinate space. */
+.character-rig.character-portrait .portrait-expression{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:0;transition:opacity .09s ease}
+.character-rig.character-portrait .portrait-expression .expression-tap,.character-rig.character-portrait .portrait-expression .expression-win{opacity:0;transition:opacity .09s ease}
+.character-rig.character-portrait.face-tap .portrait-expression{opacity:1}
+.character-rig.character-portrait.face-tap .portrait-expression .expression-tap{opacity:1}
+.character-rig.character-portrait.face-win .portrait-expression{opacity:1}
+.character-rig.character-portrait.face-win .portrait-expression .expression-win{opacity:1}
+@media(prefers-reduced-motion:reduce){.character-rig.character-portrait .portrait-expression,.character-rig.character-portrait .portrait-expression g{transition:none}}
