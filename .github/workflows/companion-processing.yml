@@ -45,7 +45,9 @@ jobs:
         run: python scripts/experiment-companion-cloud-only.py
       - name: Refine cloud-only sprite by connected component
         run: python scripts/experiment-companion-cloud-refine.py
-      - name: Compare cloud edge decontamination\n        run: python scripts/experiment-companion-cloud-edge.py\n      - name: Upload diagnostic outputs
+      - name: Compare cloud edge decontamination
+        run: python scripts/experiment-companion-cloud-edge.py
+      - name: Upload diagnostic outputs
         uses: actions/upload-artifact@v4
         with:
           name: companion-cloud-and-vapor-experiment
@@ -57,6 +59,7 @@ jobs:
             companion-motion-review/
             companion-unified-review/
             companion-cloud-only-review/
-            companion-cloud-refined-review/\n            companion-cloud-edge-review/
+            companion-cloud-refined-review/
+            companion-cloud-edge-review/
           if-no-files-found: error
           retention-days: 14
