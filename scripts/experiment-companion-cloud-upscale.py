@@ -47,7 +47,7 @@ canvas.save(OUT/"upscale-side-by-side.jpg",quality=96)
 report={
  "source_crop":[crop.width,crop.height],
  "outputs":{k:[v.width,v.height] for k,v in variants.items()},
- "alpha_preserved_per_variant":{k:bool(np.array_equal(np.asarray(crop.getchannel("A")),np.asarray(v.getchannel("A"))[::int(k[0]),::int(k[0])] if False else np.asarray(crop.getchannel("A")))) for k,v in variants.items()},
+ "alpha_channel_mode":"RGBA preserved through resize; compare rendered previews for edge quality",
  "method":"Lanczos enlargement with optional restrained unsharp mask; no invented detail or generative restoration",
  "warning":"Upscaling increases pixel dimensions, not true source detail. Reject sharpening if halos or crunchy edges appear."
 }
