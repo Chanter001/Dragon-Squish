@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Stage 7: treat the cloud and visible wisp as one registered companion sprite."""
+"""Stage 7: treat the cloud and visible wisp as one registered companion sprite.
+
+This avoids splitting overlapping details into independently moving fragments.
+"""
 from pathlib import Path
 import json
 import numpy as np
