@@ -28,8 +28,8 @@ function makeRoot() {
   return root;
 }
 class FakeImage {
-  constructor() { this.style = {}; this.dataset = {}; this.complete = false; this.naturalWidth = 0; }
-  set src(value) { this._src = value; this.complete = true; this.naturalWidth = 1254; queueMicrotask(() => this.onload?.()); }
+  constructor() { this.style = {}; this.dataset = {}; this.complete = false; this.naturalWidth = 0; this.naturalHeight = 0; }
+  set src(value) { this._src = value; this.complete = true; this.naturalWidth = 1254; this.naturalHeight = 1254; queueMicrotask(() => this.onload?.()); }
   get src() { return this._src; }
   remove() { this.removed = true; }
 }
@@ -138,4 +138,26 @@ test("removes already appended layers if the root rejects a later append", async
   assert.equal(root.master.hidden, false);
   assert.equal(root.children.length, 1);
   assert.equal(root.children[0].removed, true);
+});
+
+
+test("rejects decoded PNGs whose pixel dimensions differ from the shared rig canvas", async () => {
+  const root = makeRoot();
+  class WrongSizeImage extends FakeImage {
+    set src(value) {
+      this._src = value;
+      this.complete = true;
+      this.naturalWidth = 1024;
+      this.naturalHeight = 1024;
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: WrongSizeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-dimensions-mismatch");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
 });
