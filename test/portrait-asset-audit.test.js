@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
@@ -51,4 +51,26 @@ test("portrait asset audit catches missing and wrongly sized images", async () =
     assert.ok(result.errors.some(error => error.includes("Missing image for bone head")));
     assert.ok(result.errors.some(error => error.includes("is 640x640")));
   });
+});
+
+
+test("portrait asset audit rejects symlinks that escape the project root", async () => {
+  const outside = await mkdtemp(join(tmpdir(), "dragon-outside-"));
+  try {
+    await fixture(async root => {
+      const target = join(outside, "external.png");
+      await writeFile(target, png(1254, 1254));
+      const linked = join(root, "assets/portrait-layers/external.png");
+      await symlink(target, linked);
+      const manifestFile = join(root, "assets/portrait-layers.json");
+      const data = JSON.parse(await (await import("node:fs/promises")).readFile(manifestFile, "utf8"));
+      data.layers[0].src = "./assets/portrait-layers/external.png";
+      await writeFile(manifestFile, JSON.stringify(data));
+      const result = await validatePortraitAssets({ root });
+      assert.equal(result.valid, false);
+      assert.ok(result.errors.some(error => error.includes("asset path escapes the project root")));
+    });
+  } finally {
+    await rm(outside, { recursive: true, force: true });
+  }
 });
