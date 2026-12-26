@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadPortraitLayers } from "../src/portrait-layer-loader.js";
+import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
+
+function makeManifest() {
+  return {
+    layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
+      bone: bone.name,
+      src: "./layers/" + bone.name + ".png",
+      width: 1254,
+      height: 1254,
+      zIndex: index,
+      pivotX: 627,
+      pivotY: 627
+    }))
+  };
+}
+function makeRoot() {
+  const master = { hidden: false };
+  const children = [];
+  return {
+    master, children, classes: [],
+    querySelector: selector => selector === ".dragon-portrait" ? master : null,
+    append: child => children.push(child),
+    classList: { add: value => this.classes?.push(value) }
+  };
+}
+class FakeImage {
+  constructor() { this.style = {}; this.dataset = {}; this.complete = false; this.naturalWidth = 0; }
+  set src(value) { this._src = value; this.complete = true; this.naturalWidth = 1254; queueMicrotask(() => this.onload?.()); }
+  get src() { return this._src; }
+  remove() { this.removed = true; }
+}
+function controllerStub() {
+  return {
+    rig: { definitions: DRAGON_GIRL_SKELETON },
+    registered: [],
+    registerBone(name, element, parent, geometry) {
+      this.registered.push({ name, element, parent, geometry });
+      return true;
+    }
+  };
+}
+
+test("keeps the master portrait visible when no layer manifest is deployed", async () => {
+  const root = makeRoot();
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: false })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "manifest-unavailable");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
+});
+
+test("mounts all validated layers before hiding the master portrait", async () => {
+  const root = makeRoot();
+  const controller = controllerStub();
+  const result = await loadPortraitLayers({
+    root, controller, ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.deepEqual(result, { mounted: true, layerCount: DRAGON_GIRL_SKELETON.length });
+  assert.equal(controller.registered.length, DRAGON_GIRL_SKELETON.length);
+  assert.equal(root.children.length, DRAGON_GIRL_SKELETON.length);
+  assert.equal(root.master.hidden, true);
+  assert.equal(controller.registered[0].geometry.canvasWidth, 1254);
+});
+
+test("rejects an incomplete manifest without hiding the master portrait", async () => {
+  const root = makeRoot();
+  const manifest = makeManifest();
+  manifest.layers.pop();
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => manifest })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "invalid-manifest");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
+});
+
+test("keeps the master portrait when any layer image fails to decode", async () => {
+  const root = makeRoot();
+  class BrokenImage extends FakeImage {
+    set src(value) { this._src = value; this.complete = true; this.naturalWidth = 0; queueMicrotask(() => this.onerror?.()); }
+  }
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: BrokenImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-load-failed");
+  assert.equal(root.master.hidden, false);
+});
