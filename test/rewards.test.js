@@ -36,6 +36,15 @@ test("progress never falls outside the visible range", () => {
   assert.equal(getProgress(99999), 100);
 });
 
+test("unlocked illustration rewards clearly distinguish qualification from finished artwork", () => {
+  for (const id of ["standard", "full"]) {
+    const reward = REWARDS.find(item => item.id === id);
+    assert.match(reward.detail, /正式插画仍在制作中/);
+    assert.match(reward.detail, /完成后会在这里开放查看与收藏/);
+    assert.equal(reward.asset, null);
+  }
+});
+
 test("every reward has complete copy and keeps placeholder artwork disabled until final art is ready", () => {
   for (const reward of REWARDS) {
     assert.ok(reward.detail.length >= 20, `missing detail copy for ${reward.id}`);
