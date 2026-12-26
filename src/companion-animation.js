@@ -32,9 +32,7 @@ function interpolateKeys(keys, progress) {
 /** Pure pose sampler shared by the preview and browser controller. */
 export function sampleCompanionPose(timeMs, mode = "idle") {
   const time = Math.max(0, Number.isFinite(timeMs) ? timeMs : 0);
-  if (mode === "touch") {
-    return interpolateKeys(TOUCH_KEYS, time / TOUCH_DURATION_MS);
-  }
+  if (mode === "touch") return interpolateKeys(TOUCH_KEYS, time / TOUCH_DURATION_MS);
   const phase = (time % IDLE_PERIOD_MS) / IDLE_PERIOD_MS * Math.PI * 2;
   const bob = 0.5 - 0.5 * Math.cos(phase);
   return {
@@ -47,8 +45,10 @@ export function sampleCompanionPose(timeMs, mode = "idle") {
 }
 
 /**
- * Controls one whole companion sprite. It deliberately transforms a single
- * element; it does not claim to deform the character's individual bones.
+ * Controls one whole companion sprite. CSS individual transform properties
+ * keep this motion additive to the skeleton's transform property, so the
+ * rig can continue positioning the sprite without either controller
+ * overwriting the other. This is still whole-sprite motion, not bone skinning.
  */
 export class CompanionAnimationController {
   constructor(element, options = {}) {
@@ -69,8 +69,10 @@ export class CompanionAnimationController {
 
   render(pose) {
     if (!this.element) return;
-    this.element.style.transform =
-      `translate3d(${pose.x}px, ${pose.y}px, 0) rotate(${pose.rotation}deg) scale(${pose.scaleX}, ${pose.scaleY})`;
+    // Individual CSS transform properties compose with style.transform.
+    this.element.style.translate = `${pose.x}px ${pose.y}px`;
+    this.element.style.rotate = `${pose.rotation}deg`;
+    this.element.style.scale = `${pose.scaleX} ${pose.scaleY}`;
   }
 
   stopFrame() {
@@ -109,11 +111,8 @@ export class CompanionAnimationController {
       if (this.destroyed || this.mode !== "touch") return;
       const elapsed = now - this.startedAt;
       this.render(sampleCompanionPose(elapsed, "touch"));
-      if (elapsed >= TOUCH_DURATION_MS) {
-        this.startIdle();
-      } else {
-        this.frameId = this.requestFrame(tick);
-      }
+      if (elapsed >= TOUCH_DURATION_MS) this.startIdle();
+      else this.frameId = this.requestFrame(tick);
     };
     this.frameId = this.requestFrame(tick);
   }
@@ -122,6 +121,11 @@ export class CompanionAnimationController {
     this.destroyed = true;
     this.stopFrame();
     this.mode = "destroyed";
+    if (this.element) {
+      this.element.style.translate = "";
+      this.element.style.rotate = "";
+      this.element.style.scale = "";
+    }
   }
 }
 
