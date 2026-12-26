@@ -73,3 +73,16 @@ test("portrait layer manifest rejects remote, traversal and non-PNG sources", ()
   assert.equal(result.valid, false);
   assert.equal(result.errors.filter(error => error.includes("local PNG inside assets/portrait-layers")).length, 3);
 });
+
+test("portrait layer manifest rejects a uniformly scaled canvas that differs from the approved master", () => {
+  const manifest = completeManifest();
+  for (const layer of manifest.layers) {
+    layer.width = 1024;
+    layer.height = 1024;
+    layer.pivotX = 512;
+    layer.pivotY = 512;
+  }
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("approved master canvas dimensions (1254x1254)")));
+});
