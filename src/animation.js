@@ -121,13 +121,13 @@ export class CharacterAnimationController {
     if (!this.root) return;
     this.state = state;
     clearTimeout(this.motionTimer);
-    this.root.classList.remove("bounce", "squish", "win");
+    this.root.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
     this.animateTo(state, state === "tap" ? 110 : 220);
 
     if (state === "tap") {
-      this.root.classList.add("bounce", "squish");
+      this.root.classList.add("bounce", "squish", "face-tap");
       this.motionTimer = setTimeout(() => {
-        this.root?.classList.remove("bounce", "squish");
+        this.root?.classList.remove("bounce", "squish", "face-tap");
         this.state = "idle";
         this.animateTo("idle", this.reducedMotion ? 0 : 180);
       }, 380);
@@ -135,9 +135,9 @@ export class CharacterAnimationController {
       this.root.classList.add("squish");
       this.motionTimer = setTimeout(() => this.root?.classList.remove("squish"), 200);
     } else if (state === "win") {
-      this.root.classList.add("win");
+      this.root.classList.add("win", "face-win");
       this.motionTimer = setTimeout(() => {
-        this.root?.classList.remove("win");
+        this.root?.classList.remove("win", "face-win");
         this.state = "idle";
         this.animateTo("idle", this.reducedMotion ? 0 : 220);
       }, 760);
@@ -169,7 +169,7 @@ export class CharacterAnimationController {
     this.state = "idle";
     this.rig.reset();
     this.pose.clear();
-    this.root?.classList.remove("bounce", "squish", "win");
+    this.root?.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
     for (const bone of this.bones.values()) bone.element.style.transform = "";
     this.renderRig();
   }
