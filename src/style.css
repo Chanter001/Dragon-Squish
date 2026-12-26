@@ -163,3 +163,17 @@
 @media(prefers-reduced-motion:reduce){
   .character-rig.character-portrait,.character-rig.character-portrait .dragon-portrait{transition:none}
 }
+
+/* A full-canvas layer stack must stay square so authored pivots keep their coordinates. */
+.character-rig.character-portrait.has-layered-portrait{
+  width:min(230px,68vw);
+  height:min(230px,68vw);
+  aspect-ratio:1;
+  display:block;
+  position:relative;
+}
+.character-rig.character-portrait .dragon-portrait[hidden]{display:none!important}
+.character-rig.character-portrait .portrait-bone-layer{pointer-events:none;user-select:none;-webkit-user-drag:none}
+@media(max-width:380px){
+  .character-rig.character-portrait.has-layered-portrait{width:min(210px,66vw);height:min(210px,66vw)}
+}
