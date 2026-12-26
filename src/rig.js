@@ -10,6 +10,8 @@ export const DRAGON_GIRL_SKELETON = [
   { name: "horn-left", parent: "head", x: -27, y: -48, rotation: -16 },
   { name: "horn-right", parent: "head", x: 27, y: -48, rotation: 16 },
   { name: "hair-back", parent: "head", x: 0, y: 18 },
+  { name: "hair-side-left", parent: "head", x: -48, y: 20, rotation: -8 },
+  { name: "hair-side-right", parent: "head", x: 48, y: 20, rotation: 8 },
   { name: "hair-bang-left", parent: "head", x: -15, y: -25, rotation: -8 },
   { name: "hair-bang-right", parent: "head", x: 15, y: -25, rotation: 8 },
   { name: "arm-left", parent: "chest", x: -28, y: -10, rotation: -12 },
@@ -26,7 +28,12 @@ export const DRAGON_GIRL_SKELETON = [
   { name: "foot-right", parent: "shin-right", x: 0, y: 44 },
   { name: "tail-base", parent: "pelvis", x: 0, y: 8, rotation: 28 },
   { name: "tail-mid", parent: "tail-base", x: 0, y: 42, rotation: 18 },
-  { name: "tail-tip", parent: "tail-mid", x: 0, y: 38, rotation: -12 }
+  { name: "tail-tip", parent: "tail-mid", x: 0, y: 38, rotation: -12 },
+  { name: "wing-left", parent: "chest", x: -52, y: 4, rotation: -12 },
+  { name: "wing-right", parent: "chest", x: 52, y: 4, rotation: 12 },
+  { name: "skirt-left", parent: "pelvis", x: -18, y: 18, rotation: -4 },
+  { name: "skirt-right", parent: "pelvis", x: 18, y: 18, rotation: 4 },
+  { name: "companion", parent: "root", x: 86, y: -72, rotation: 0 }
 ];
 
 const identity = () => ({ x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 });
