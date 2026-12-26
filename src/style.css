@@ -154,3 +154,12 @@
 .character-rig.character-portrait{animation:portrait-idle 4.8s ease-in-out infinite}
 @keyframes portrait-idle{0%,100%{translate:0 0}50%{translate:0 -3px}}
 @media(prefers-reduced-motion:reduce){.character-rig.character-portrait{animation:none}}
+
+/* Clear tactile feedback on the approved portrait without pretending its pixels are separate bones. */
+.character-rig.character-portrait{transition:filter .18s ease}
+.character-rig.character-portrait .dragon-portrait{transition:filter .14s ease}
+.character-rig.character-portrait.face-tap .dragon-portrait{filter:brightness(1.06) saturate(1.08)}
+.character-rig.character-portrait.face-win .dragon-portrait{filter:brightness(1.08) saturate(1.12) drop-shadow(0 0 10px #ffd2ed)}
+@media(prefers-reduced-motion:reduce){
+  .character-rig.character-portrait,.character-rig.character-portrait .dragon-portrait{transition:none}
+}
