@@ -51,14 +51,9 @@ test("invalid skeleton definitions are rejected", () => {
   ]), /duplicate/i);
 });
 
-test("every rendered character layer maps to a real skeleton bone", async () => {
+test("approved portrait is the visible game character while layered rigging remains a separate milestone", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const mapped = [...html.matchAll(/data-bone="([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(mapped.length >= 20, "expected a multi-layer character, not a single placeholder");
-  for (const name of mapped) {
-    assert.ok(DRAGON_GIRL_SKELETON.some((bone) => bone.name === name), `unknown layer bone: ${name}`);
-  }
-  for (const required of ["head", "arm-left", "arm-right", "tail-base", "tail-mid", "tail-tip"]) {
-    assert.ok(mapped.includes(required), `missing animated layer: ${required}`);
-  }
+  assert.match(html, /class="dragon-portrait"[^>]+src="\.\/assets\/银白龙姬与云灵伙伴\(2\)\.png"/);
+  assert.match(html, /class="character-rig character-portrait" id="character"/);
+  assert.doesNotMatch(html, /data-bone="head"/, "the flattened master portrait must not be misrepresented as separated bone layers");
 });
