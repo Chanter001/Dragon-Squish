@@ -28,7 +28,7 @@
 .rig-part.forearm{height:40px;background:linear-gradient(90deg,#ffe0ed,#e9a9c9)}.rig-part.hand{width:25px;height:25px;margin:-5px 0 0 -12px;border-radius:45%;background:#f6c6dc;z-index:5;}
 .rig-part.leg,.rig-part.shin{width:28px;height:53px;margin:-4px 0 0 -14px;border-radius:16px;background:linear-gradient(90deg,#e8a6cb,#bd72ac);z-index:1;}.rig-part.shin{height:43px;background:#f1b6d1}.rig-part.foot{width:36px;height:20px;margin:-4px 0 0 -18px;border-radius:55% 35% 35% 55%;background:#f7c5dc;z-index:2;}
 .rig-part.tail{width:24px;height:48px;margin:-8px 0 0 -12px;border:8px solid #b77acb;border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;z-index:0;}.rig-part.tail-mid{border-color:#d28bcf;border-left-color:transparent;border-bottom-color:transparent}.rig-part.tail-tip{width:22px;height:28px;border:0;background:#c88bd4;clip-path:polygon(50% 0,100% 100%,0 100%);}
-.character-rig.squish{transform:scaleX(1.1) scaleY(.9)}.character-rig.bounce{animation:bounce .34s ease}.character-rig.win{filter:drop-shadow(0 0 20px #ff9ecb)}
+.character-rig.squish{transform:translateY(-5px) scale(1.12,.88)}.character-rig.bounce{animation:character-bounce .34s ease}.character-rig.win{filter:drop-shadow(0 0 20px #ff9ecb)}
 
 /* Lightweight per-tap score feedback, independent of the character art. */
 .tap-points{position:absolute;left:50%;top:43%;z-index:6;color:#ffe0f0;font-size:24px;font-weight:1000;letter-spacing:.5px;text-shadow:0 2px 14px #ff72b5aa;pointer-events:none;animation:tap-points-rise .72s cubic-bezier(.2,.75,.25,1) forwards;--tap-spread:0px}
@@ -77,3 +77,13 @@
 .tap-hint{bottom:3px;z-index:3;backdrop-filter:blur(8px)}
 @media(max-width:380px){.character-rig{transform:translateY(-3px) scale(.92)}.character-stage{height:270px}}
 @media(prefers-reduced-motion:reduce){.character-rig,.reward-item[role="button"]{transition:none}}
+
+
+/* Outfit construction details and consistent motion composition. */
+.rig-part.torso{overflow:visible}
+.rig-part.torso::before{content:"";position:absolute;left:8px;right:8px;top:13px;height:4px;border-radius:8px;background:linear-gradient(90deg,#f8c9e6,#fff0fa,#d79ad5);box-shadow:0 0 8px #ffc4e955}
+.rig-part.torso::after{content:"";position:absolute;left:50%;top:25px;width:25px;height:28px;transform:translateX(-50%);background:linear-gradient(145deg,#f6c1df,#a85caa);clip-path:polygon(50% 0,100% 32%,72% 100%,28% 100%,0 32%)}
+.rig-part.chest::after{content:"";position:absolute;left:50%;bottom:5px;width:34px;height:3px;transform:translateX(-50%);border-radius:5px;background:#fff8}
+.rig-part.hair::after{content:"";position:absolute;left:8px;bottom:-20px;width:22px;height:45px;border-radius:60% 20% 70% 30%;background:linear-gradient(120deg,#e99bd8,#a653b2);transform:rotate(10deg);box-shadow:70px 4px 0 -1px #b565bd}
+@keyframes character-bounce{0%,100%{transform:translateY(-5px) scale(1.04)}42%{transform:translateY(1px) scale(1.1,.91)}72%{transform:translateY(-8px) scale(.98,1.05)}}
+@media(max-width:380px){.character-rig.squish{transform:translateY(-3px) scale(1.02,.88)}}
