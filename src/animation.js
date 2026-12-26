@@ -41,7 +41,8 @@ export class CharacterAnimationController {
     if (parent !== null && parent !== expectedParent) {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
-    this.bones.set(name, { name, element });
+    const bind = this.rig.getWorld(name);
+    this.bones.set(name, { name, element, bind });
     this.renderRig();
     return true;
   }
@@ -53,9 +54,16 @@ export class CharacterAnimationController {
       const bone = this.bones.get(definition.name);
       if (!bone) continue;
       const world = this.rig.getWorld(definition.name);
+      // Each art layer is positioned at its authored bind pose in the DOM.
+      // Apply only the delta from that pose to avoid jumping on registration.
+      const dx = world.x - bone.bind.x;
+      const dy = world.y - bone.bind.y;
+      const rotation = world.rotation - bone.bind.rotation;
+      const scaleX = world.scaleX / bone.bind.scaleX;
+      const scaleY = world.scaleY / bone.bind.scaleY;
       bone.element.style.transformOrigin = "50% 50%";
       bone.element.style.transform =
-        `translate(${world.x}px, ${world.y}px) rotate(${world.rotation}deg) scale(${world.scaleX}, ${world.scaleY})`;
+        `translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY})`;
     }
   }
 
