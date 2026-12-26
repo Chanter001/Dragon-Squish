@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "../src/rewards.js";
 
 test("reward thresholds and descriptions are explicit and ordered", () => {
@@ -36,9 +37,10 @@ test("progress never falls outside the visible range", () => {
   assert.equal(getProgress(99999), 100);
 });
 
-test("every reward has a useful detail description and an explicit artwork state", () => {
+test("every reward has a useful detail description and a real artwork file", () => {
   for (const reward of REWARDS) {
     assert.ok(reward.detail.length >= 20, `missing detail copy for ${reward.id}`);
-    assert.equal(reward.asset, null, "artwork must stay explicitly pending until a real asset is added");
+    assert.ok(reward.asset?.endsWith(".webp"), `missing artwork path for ${reward.id}`);
+    assert.equal(existsSync(new URL(`../${reward.asset.replace(/^\.\//, "")}`, import.meta.url)), true, `missing artwork file for ${reward.id}`);
   }
 });
