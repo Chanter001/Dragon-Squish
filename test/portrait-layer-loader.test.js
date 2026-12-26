@@ -19,12 +19,13 @@ function makeManifest() {
 function makeRoot() {
   const master = { hidden: false };
   const children = [];
-  return {
+  const root = {
     master, children, classes: [],
     querySelector: selector => selector === ".dragon-portrait" ? master : null,
     append: child => children.push(child),
-    classList: { add: value => this.classes?.push(value) }
+    classList: { add(value) { root.classes.push(value); } }
   };
+  return root;
 }
 class FakeImage {
   constructor() { this.style = {}; this.dataset = {}; this.complete = false; this.naturalWidth = 0; }
