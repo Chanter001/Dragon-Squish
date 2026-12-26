@@ -56,6 +56,7 @@ function validateLayerGeometry(geometry) {
 export class CharacterAnimationController {
   constructor(root) {
     this.root = root;
+    this.expressionOverlay = root?.querySelector?.(".portrait-expression") ?? null;
     this.state = "idle";
     this.bones = new Map();
     this.rig = new SkeletonRig();
@@ -120,13 +121,32 @@ export class CharacterAnimationController {
       const rotation = world.rotation - bone.bind.rotation;
       const scaleX = world.scaleX / bone.bind.scaleX;
       const scaleY = world.scaleY / bone.bind.scaleY;
-      if (bone.geometry) {
-        bone.element.style.transform =
-          `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
-      } else {
-        bone.element.style.transform =
-          `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
-      }
+      bone.element.style.transform =
+        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
+    }
+
+    // The facial SVG uses the same full-canvas coordinates as the head layer.
+    // Apply the head's exact delta so expressions never drift when the head rig moves.
+    const head = this.bones.get("head");
+    if (this.expressionOverlay && head?.geometry) {
+      const world = this.rig.getWorld("head");
+      const dx = world.x - head.bind.x;
+      const dy = world.y - head.bind.y;
+      const rotation = world.rotation - head.bind.rotation;
+      const scaleX = world.scaleX / head.bind.scaleX;
+      const scaleY = world.scaleY / head.bind.scaleY;
+      const { canvasWidth, canvasHeight, pivotX, pivotY } = head.geometry;
+      this.expressionOverlay.style.position = "absolute";
+      this.expressionOverlay.style.left = "50%";
+      this.expressionOverlay.style.top = "50%";
+      this.expressionOverlay.style.width = "100%";
+      this.expressionOverlay.style.height = "100%";
+      this.expressionOverlay.style.transformOrigin =
+        `${pivotX / canvasWidth * 100}% ${pivotY / canvasHeight * 100}%`;
+      this.expressionOverlay.style.transform =
+        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY})`;
+    } else if (this.expressionOverlay) {
+      this.expressionOverlay.style.transform = "";
     }
   }
 
