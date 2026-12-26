@@ -180,3 +180,10 @@
 
 /* Multi-finger play: allow independent simultaneous pointer contacts. */
 .squish-button{touch-action:none;user-select:none;-webkit-user-select:none}
+
+
+/* Persistent collection control for earned reward entries. */
+.collection-button{width:100%;margin-top:14px;padding:13px 16px;border:1px solid #ffadd066;border-radius:13px;background:#ff8fbd14;color:#ffd1e5;font-size:12px;font-weight:900;cursor:pointer}
+.collection-button[hidden]{display:none}
+.collection-button:active{transform:scale(.99)}
+.collection-button:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
