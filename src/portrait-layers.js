@@ -8,6 +8,7 @@ export function validatePortraitLayerManifest(manifest) {
   }
 
   const errors = [];
+  const MASTER_CANVAS = { width: 1254, height: 1254 };
   const expected = new Set(DRAGON_GIRL_SKELETON.map((bone) => bone.name));
   const seen = new Set();
   const zOrders = new Set();
@@ -29,6 +30,9 @@ export function validatePortraitLayerManifest(manifest) {
     }
     if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
       errors.push(`Bone ${String(bone)} must declare positive integer canvas dimensions.`);
+    } else if (width !== MASTER_CANVAS.width || height !== MASTER_CANVAS.height) {
+      errors.push(`Bone ${String(bone)} must match the approved master canvas dimensions (${MASTER_CANVAS.width}x${MASTER_CANVAS.height}).`);
+      if (!canvas) canvas = { width, height };
     } else if (!canvas) {
       canvas = { width, height };
     } else if (canvas.width !== width || canvas.height !== height) {
