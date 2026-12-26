@@ -6,7 +6,8 @@ on:
     paths:
       - "scripts/experiment-companion-cloud.py"
       - "scripts/experiment-companion-vapor.py"
-      - "scripts/experiment-companion-vapor-alpha.py"\n      - "scripts/experiment-companion-composite-review.py"
+      - "scripts/experiment-companion-vapor-alpha.py"
+      - "scripts/experiment-companion-composite-review.py"
       - "assets/银白龙姬与云灵伙伴(2).png"
       - ".github/workflows/companion-processing.yml"
 permissions:
@@ -29,13 +30,16 @@ jobs:
         run: python scripts/experiment-companion-vapor.py
       - name: Run alpha-aware vapor extraction
         run: python scripts/experiment-companion-vapor-alpha.py
-      - name: Build cloud-and-vapor composite diagnostics\n        run: python scripts/experiment-companion-composite-review.py\n      - name: Upload diagnostic outputs
+      - name: Build cloud-and-vapor composite diagnostics
+        run: python scripts/experiment-companion-composite-review.py
+      - name: Upload diagnostic outputs
         uses: actions/upload-artifact@v4
         with:
           name: companion-cloud-and-vapor-experiment
           path: |
             companion-experiment/
             companion-vapor-experiment/
-            companion-vapor-alpha-experiment/\n            companion-composite-review/
+            companion-vapor-alpha-experiment/
+            companion-composite-review/
           if-no-files-found: error
           retention-days: 14
