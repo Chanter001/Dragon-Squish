@@ -147,8 +147,17 @@ export class CharacterAnimationController {
   }
 
   setBoneTransform(name, transform = {}) {
-    if (!this.bones.has(name)) return false;
-    if (!this.rig.setLocal(name, transform)) return false;
+    const registered = this.bones.get(name);
+    if (!registered) return false;
+    const bindLocal = this.rig.getLocal(name);
+    const next = {
+      x: bindLocal.x + (transform.x ?? 0),
+      y: bindLocal.y + (transform.y ?? 0),
+      rotation: bindLocal.rotation + (transform.rotation ?? 0),
+      scaleX: bindLocal.scaleX * (transform.scaleX ?? 1),
+      scaleY: bindLocal.scaleY * (transform.scaleY ?? 1)
+    };
+    if (!this.rig.setLocal(name, next)) return false;
     this.renderRig();
     return true;
   }
