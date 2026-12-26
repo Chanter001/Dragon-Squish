@@ -3,7 +3,7 @@ import { ROUND_SECONDS, POINTS_PER_TAP, createRound, applyRoundTap, getRoundSeco
 import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 import { readTotalScore, parseTotalScore } from "./score-store.js";
-import { readCollection, saveCollection, toggleCollectionItem } from "./collection-store.js";
+import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
 const STORAGE_KEY="dragon-squish-total-v1";
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action")};
@@ -18,9 +18,11 @@ ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
 });
 let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
 let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
-let collection=readCollection(localStorage);
-function loadTotalScore(){return readTotalScore(localStorage,STORAGE_KEY)}
-function saveTotalScore(){try{localStorage.setItem(STORAGE_KEY,String(totalScore))}catch{showToast("浏览器无法保存进度，请勿清理网页数据")}}
+let storage=null;
+try{storage=window.localStorage}catch{}
+let collection=readCollection(storage);
+function loadTotalScore(){return readTotalScore(storage,STORAGE_KEY)}
+function saveTotalScore(){try{storage.setItem(STORAGE_KEY,String(totalScore))}catch{showToast("浏览器无法保存进度，请勿清理网页数据")}}
 function showToast(message){ui.toast.textContent=message;ui.toast.classList.add("show");clearTimeout(toastId);toastId=setTimeout(()=>ui.toast.classList.remove("show"),2400)}
 function openRewardDetails(id){
   const reward=REWARDS.find(item=>item.id===id);
@@ -67,7 +69,10 @@ function openRewardDetails(id){
 function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));ui.totalScore.innerHTML=`${totalScore.toLocaleString()} <small>PTS</small>`;const progress=getProgress(totalScore);ui.progressFill.style.width=`${progress}%`;ui.progressTrack?.setAttribute("aria-valuenow",String(Math.round(progress)));ui.rewardList.querySelectorAll("[data-reward]").forEach(item=>{const yes=unlocked.has(item.dataset.reward);item.classList.toggle("unlocked",yes);item.querySelector(".reward-state").textContent=yes?"已解锁资格":"未解锁";item.setAttribute("aria-label",item.querySelector("strong").textContent+"，"+(yes?"已解锁，点击查看详情":"未解锁，点击查看详情"))});const next=getNextReward(totalScore);ui.assetNotice.textContent=next?`距离「${next.title}」还差 ${Math.max(0,next.threshold-totalScore)} 分。解锁后可领取资格，高清正式插画仍在制作中。`:"全部奖励资格已解锁！高清正式插画正在制作，完成后会在这里开放收藏。"}
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;renderRewards()}
 // Keep progress consistent when the same game is open in another tab.
-window.addEventListener("storage",event=>{if(event.key!==STORAGE_KEY&&event.key!==null)return;const next=parseTotalScore(event.newValue);totalScore=next;lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步")});
+window.addEventListener("storage",event=>{
+  if(event.key===STORAGE_KEY||event.key===null){totalScore=parseTotalScore(event.newValue);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
+  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
+});
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
 function startRound(){if(running)return;roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
 function tapCharacter(){if(!running||secondsLeft<=0)return;if(Date.now()>=deadline){finishRound();return}const tap=applyRoundTap({score:roundScore,deadline},Date.now());if(!tap.accepted){finishRound();return}roundScore=tap.round.score;totalScore+=POINTS_PER_TAP;saveTotalScore();showTapPoints();animation.play("tap");if(navigator.vibrate)navigator.vibrate(12);const newly=getUnlockedRewards(totalScore).filter(item=>!lastUnlocked.has(item.id));newly.forEach(item=>lastUnlocked.add(item.id));if(newly.length){showToast(`达成 ${newly.map(x=>x.threshold).join(" / ")} 分！「${newly.map(x=>x.title).join("、")}」已解锁`);animation.play("win")}render()}
@@ -80,7 +85,7 @@ ui.collectionAction.addEventListener("click",()=>{
   const reward=REWARDS.find(item=>item.id===id);
   if(!reward||totalScore<reward.threshold)return;
   collection=toggleCollectionItem(collection,id);
-  if(!saveCollection(localStorage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");collection=readCollection(localStorage);return;}
+  if(!saveCollection(storage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");collection=readCollection(storage);return;}
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
   showToast(collection.includes(id)?"已加入本机收藏":"已取消收藏");
 });
