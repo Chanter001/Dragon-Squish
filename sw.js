@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v7";
+const CACHE_NAME="dragon-squish-shell-v8";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const APP_SHELL=[
   "./src/game.js",
   "./src/rewards.js",
   "./src/animation.js",
-  "./src/rig.js"
+  "./src/rig.js",\n  "./assets/银白龙姬与云灵伙伴(2).png"
 ];
 self.addEventListener("install",event=>{
   event.waitUntil(
