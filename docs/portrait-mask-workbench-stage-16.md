@@ -72,7 +72,11 @@ Stage 22 validation gate: **passed**.
 - Decodes all layers into a staging map before replacing the current editor state, so a malformed archive cannot partially overwrite the current session.
 - Restores bone order and pivot coordinates; visibility and opacity return to safe defaults because the portable draft manifest does not currently store those settings.
 - Mobile Chromium smoke exports a backup, deliberately removes a layer, imports the ZIP, and checks that all 35 layers and a non-default pivot are restored.
-- Stage 24 implementation is under validation; do not mark passed until its GitHub Actions run completes successfully.
+- Verified by GitHub Actions run 52152262763 (commit af04679939f8af96ba502271793f28c8a68454cf), completed / success; the complete isolate-candidate job passed, including mobile Chromium game/editor smoke and the ZIP restore round-trip.
+
+Stage 23 validation gate: **passed**.
+
+Stage 24 validation gate: **passed**.
 
 ## Validation gate
 
