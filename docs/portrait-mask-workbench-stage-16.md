@@ -1,4 +1,4 @@
-# Portrait mask workbench — stages 16 to 20
+# Portrait mask workbench — stages 16 to 21
 
 ## Stage 16 — editing history and viewport
 
@@ -33,7 +33,19 @@ Stage 18 validation gate: **passed**.
 
 Stage 19 validation gate: **passed**.
 
-## Stage 20 — non-destructive alpha-edge preview (implementation in progress)
+## Stage 20 — non-destructive alpha-edge preview
+
+- Adds checkerboard, light, and dark background choices behind the mask canvas to make transparent edges easier to inspect.
+- Background changes are CSS-only and do not paint into the mask canvas or alter the original PNG Blob.
+- Mobile Chromium smoke checks all three modes and verifies the canvas pixel data remains unchanged.
+- Verified by GitHub Actions run 52150846321 (commit 37712a1ed1a59884409d8f97df4a177ada6fcbb0), completed / success.
+
+Stage 20 validation gate: **passed**.
+
+## Stage 21 — byte-exact single-layer export (implementation in progress)
+
+- Extends the mobile Chromium smoke to compare the downloaded selected-layer PNG byte-for-byte with the original imported fixture.
+- This verifies that the export path does not recompress, resize, or otherwise mutate source PNG bytes.
 
 - Adds checkerboard, light, and dark background choices behind the mask canvas to make transparent edges easier to inspect.
 - Background changes are CSS-only and do not paint into the mask canvas or alter the original PNG Blob.
