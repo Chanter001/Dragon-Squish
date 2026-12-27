@@ -81,7 +81,7 @@ function coords(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Mat
 canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;pushHistory();draft.push(coords(e));redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点"});
 $("finish").onclick=()=>{if(draft.length<3){$("status").textContent="至少需要三个点才能闭合多边形";return}pushHistory();state[current].polygons.push(draft);draft=[];redraw();$("status").textContent=current+" 选区已保存"};
 $("undo").onclick=undo;$("redo").onclick=redo;
-$("clear").onclick=()=>{if(!state[current].polygons.length&&!draft.length)return;pushHistory();state[current].polygons=[];draft=[];redraw();updateHistoryButtons()};
+$("clear").onclick=()=>{if(!state[current].polygons.length&&!(state[current].brushStrokes||[]).length&&!draft.length)return;pushHistory();state[current].polygons=[];draft=[];redraw();updateHistoryButtons()};
 select.onchange=()=>{saveFields();pushHistory();current=select.value;draft=[];loadFields();redraw();updateHistoryButtons()};
 for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=>{saveFields();pushHistory()});$(id).onchange=()=>{saveFields();redraw();updateHistoryButtons()}}
 $("opacity").oninput=redraw;
@@ -138,7 +138,7 @@ function layerCanvas(name){
 $("exportAll").onclick=async()=>{
  try{
   saveFields();
-  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length);
+  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length||(state[name].brushStrokes||[]).length);
   if(!names.length){$("status").textContent="没有可导出的图层";return}
   $("exportAll").disabled=true;
   $("status").textContent="正在打包 "+names.length+" 个图层，请稍候……";
@@ -146,7 +146,7 @@ $("exportAll").onclick=async()=>{
   for(const name of names){const blob=await canvasBlob(layerCanvas(name));entries.push({name:"portrait-layers/"+name+".png",data:new Uint8Array(await blob.arrayBuffer())})}
   const project={width:W,height:H,source:"approved-master",bones:state};
   entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
-  const missing=bones.filter(([name])=>!state[name].polygons.length).map(([name])=>name);
+  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).length).map(([name])=>name);
   const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
   const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
