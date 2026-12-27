@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171323">
+  <title>龙娘素材工坊 · 35 层编辑器</title>
+  <link rel="stylesheet" href="./src/portrait-editor.css">
+</head>
+<body>
+  <main class="editor-shell">
+    <header class="editor-header">
+      <a href="./" class="back-link">← 返回游戏</a>
+      <div><span class="eyebrow">DRAGON GIRL · ART PIPELINE</span><h1>35 层素材工坊</h1></div>
+      <span class="status-pill">实验工具</span>
+    </header>
+    <section class="intro">
+      <p>导入按骨骼命名的透明 PNG，在统一画布上检查、排序与合成。不会修改原始文件。</p>
+      <strong>画布规格：1254 × 1254 · RGBA PNG</strong>
+    </section>
+    <section class="toolbar" aria-label="素材操作">
+      <label class="file-button">导入 PNG 图层<input id="layer-files" type="file" accept="image/png,.png" multiple></label>
+      <label class="toggle"><input id="show-master" type="checkbox">显示主立绘参考（半透明）</label>
+      <button id="export-composite" type="button" disabled>导出合成 PNG</button>
+      <button id="export-zip" type="button" disabled>导出图层 ZIP</button>
+      <button id="export-manifest" type="button" disabled>导出 35 层清单</button>
+    </section>
+    <p class="notice" id="notice" role="status" aria-live="polite">尚未导入图层。文件名必须与骨骼名一致，例如 head.png、hair-back.png。</p>
+    <section class="workspace">
+      <div class="preview-panel">
+        <div class="panel-title"><h2>合成预览</h2><span id="canvas-count">0 / 35 层</span></div>
+        <div class="canvas-wrap"><canvas id="preview" width="1254" height="1254" aria-label="角色图层合成预览"></canvas></div>
+        <p class="hint">棋盘格代表透明区域。主立绘仅供对照，不会进入导出图像。</p>
+      </div>
+      <div class="layers-panel">
+        <div class="panel-title"><h2>骨骼图层</h2><span>点击名称选中</span></div>
+        <div class="layer-list" id="layer-list" aria-label="骨骼图层列表"></div>
+        <section class="layer-settings" aria-labelledby="settings-title">
+          <h3 id="settings-title">选中图层设置</h3>
+          <p id="selected-name">尚未选择图层</p>
+          <label>不透明度 <output id="opacity-value">100%</output><input id="layer-opacity" type="range" min="0" max="100" value="100" disabled></label>
+          <div class="pivot-grid">
+            <label>Pivot X<input id="pivot-x" type="number" min="0" max="1253" value="627" disabled></label>
+            <label>Pivot Y<input id="pivot-y" type="number" min="0" max="1253" value="627" disabled></label>
+          </div>
+          <p class="hint">新图层默认中心点仅为临时值，必须按真实关节位置校准后才能用于正式绑定。</p>
+          <div class="order-actions"><button id="move-up" type="button" disabled>上移一层 ↑</button><button id="move-down" type="button" disabled>下移一层 ↓</button><button id="remove-layer" type="button" disabled>移除图层</button></div>
+        </section>
+      </div>
+    </section>
+    <section class="checklist">
+      <h2>素材验收状态</h2>
+      <ul>
+        <li id="check-count">0 / 35 个骨骼 PNG 已导入</li>
+        <li id="check-size">统一画布尺寸尚未检查</li>
+        <li id="check-pivot">Pivot 尚未逐个校准</li>
+        <li id="check-source">原始 PNG 字节保持不变；导出 ZIP 会保留导入文件</li>
+      </ul>
+    </section>
+    <footer>此工具只负责图层整理与检查，不会自动补画被遮挡区域，也不会把单张主立绘伪装成 35 张独立素材。</footer>
+  </main>
+  <script type="module" src="./src/portrait-editor.js"></script>
+</body>
+</html>
