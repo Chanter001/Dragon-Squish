@@ -1,4 +1,5 @@
 import { readFile, realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
@@ -89,6 +90,7 @@ function decodePngTransparency(inspected) {
   let visiblePixels = 0;
   let minX = width, minY = height, maxX = -1, maxY = -1;
   let offset = 0;
+  const alphaMaskHash = createHash("sha256");
   for (let y = 0; y < height; y++) {
     const filterType = raw[offset++];
     if (filterType > 4) return { valid: false, error: "PNG scanline uses an invalid filter" };
@@ -105,6 +107,7 @@ function decodePngTransparency(inspected) {
       else if (filterType === 4) predictor = paethPredictor(left, above, upperLeft);
       scanline[x] = (scanline[x] + predictor) & 255;
     }
+    const alphaRow = Buffer.alloc(width);
     for (let x = 0; x < width; x++) {
       const p = x * channels;
       let alpha = 255;
@@ -119,6 +122,7 @@ function decodePngTransparency(inspected) {
       } else if (colorType === 2 && transparency) {
         if (scanline[p] === transparency.readUInt16BE(0) && scanline[p + 1] === transparency.readUInt16BE(2) && scanline[p + 2] === transparency.readUInt16BE(4)) alpha = 0;
       }
+      alphaRow[x] = alpha;
       if (alpha === 0) transparentPixels++;
       else {
         visiblePixels++;
@@ -128,6 +132,7 @@ function decodePngTransparency(inspected) {
         if (y > maxY) maxY = y;
       }
     }
+    alphaMaskHash.update(alphaRow);
     previous = scanline;
   }
   const visibleBounds = visiblePixels > 0 ? {
@@ -146,6 +151,7 @@ function decodePngTransparency(inspected) {
   } : { left: false, top: false, right: false, bottom: false };
   return {
     valid: true,
+    alphaMaskHash: alphaMaskHash.digest("hex"),
     transparentPixels,
     visiblePixels,
     visibleRatio: visiblePixels / (width * height),
@@ -180,6 +186,7 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
   const errors = [...structural.errors];
   const warnings = [];
   const layerQuality = [];
+  const alphaMasks = new Map();
   for (const layer of manifest.layers ?? []) {
     if (!layer || typeof layer.src !== "string") continue;
     const relativeAsset = layer.src.replace(/^\.\//, "");
@@ -217,6 +224,12 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     if (!decoded.valid) {
       errors.push(`Bone ${String(layer.bone)} PNG cannot be pixel-validated: ${decoded.error}.`);
       continue;
+    }
+    const duplicateBone = alphaMasks.get(decoded.alphaMaskHash);
+    if (duplicateBone) {
+      errors.push(`Bone ${String(layer.bone)} has an identical alpha silhouette to bone ${duplicateBone}; each bone must contain its own independently separated artwork.`);
+    } else {
+      alphaMasks.set(decoded.alphaMaskHash, String(layer.bone));
     }
     layerQuality.push({
       bone: layer.bone,
