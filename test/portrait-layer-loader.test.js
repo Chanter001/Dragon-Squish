@@ -275,10 +275,12 @@ test("integrates all portrait layers with the real animation controller and faci
 
     controller.play("tap");
     assert.equal(controller.rig.getLocal("head").rotation, -7);
-    const tapRotation = /rotate\\(([-\\d.]+)deg\\)/.exec(overlay.style.transform);\n    assert.ok(tapRotation && Math.abs(Number(tapRotation[1]) + 7) < 1e-6, overlay.style.transform);
+    const tapRotation = /rotate\(([-\d.]+)deg\)/.exec(overlay.style.transform);
+    assert.ok(tapRotation && Math.abs(Number(tapRotation[1]) + 7) < 1e-6, overlay.style.transform);
     controller.play("idle");
     assert.equal(controller.rig.getLocal("head").rotation, 0);
-    const idleRotation = /rotate\\(([-\\d.]+)deg\\)/.exec(overlay.style.transform);\n    assert.ok(idleRotation && Math.abs(Number(idleRotation[1])) < 1e-6, overlay.style.transform);
+    const idleRotation = /rotate\(([-\d.]+)deg\)/.exec(overlay.style.transform);
+    assert.ok(idleRotation && Math.abs(Number(idleRotation[1])) < 1e-6, overlay.style.transform);
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
