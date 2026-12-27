@@ -111,3 +111,10 @@ test("PNG inspector rejects a palette larger than indexed bit depth allows", () 
     colorType: 3, bitDepth: 1, palette: Buffer.alloc(9)
   })), null);
 });
+
+
+test("PNG inspector rejects chunk types with a lowercase reserved bit", () => {
+  assert.equal(inspectPng(pngFixture(10, 10, {
+    beforeData: [chunk("abct", Buffer.alloc(0))]
+  })), null);
+});
