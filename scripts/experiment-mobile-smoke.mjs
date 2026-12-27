@@ -86,6 +86,17 @@ try {
   await page.locator("#squish-button").tap();
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1002");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
+  await page.locator('[data-reward="standard"]').click();
+  await page.locator("#reward-collection-action").click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
+    ["encourage", "standard"]
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator('[data-reward="standard"]').click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.locator("#reward-dialog-close").click();
 
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "1498"));
   await page.reload({ waitUntil: "networkidle" });
@@ -118,7 +129,7 @@ try {
   assert.match(await page.locator("#start-button").innerText(), /再来一局/);
   assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
 
-  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, score and collection persistence, no uncaught page errors.");
+  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, no uncaught page errors.");
   await context.close();
 } finally {
   if (browser) await browser.close();
