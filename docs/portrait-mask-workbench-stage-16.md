@@ -130,7 +130,9 @@ Stage 28 validation gate: **passed**.
 
 ## Stage 29 — portable visibility and opacity state
 
+Stage 29 validation gate: **passed**.
+
 - Extends the ZIP draft manifest with each layer's visibility boolean and opacity value (0–1).
 - ZIP import validates optional state fields strictly and restores them; older backups without these fields remain compatible with visible/100% defaults.
 - Mobile Chromium smoke exports a hidden root layer and a pelvis layer at 35% opacity, inspects the manifest values, restores the ZIP, and verifies the visibility checkbox and opacity control/label match.
-- Validation: pending GitHub Actions run.
+- Verified by GitHub Actions run 52154986431 (commit 909ef8a2262fd0db71b3acfb326fc0a2eecb7867), completed / success; the complete isolate-candidate job passed, including mobile Chromium ZIP visibility/opacity round-trip checks, game smoke, animation tests, and companion/cloud diagnostics.
