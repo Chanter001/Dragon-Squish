@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createRequire } from "node:module";
 
@@ -165,7 +169,69 @@ try {
   assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0);
   assert.deepEqual(pageErrors, [], "browser reported uncaught page errors");
 
-  console.log("PASS: mobile Chromium — 30s round start, +2 touch scoring, secondary-button filtering, concurrent multi-touch, 500/1000/1500 unlocks, reward dialog, collection persistence, and no fake reward artwork.");
+  // Exercise the portrait workbench in Chromium, including history, solo view and a real ZIP download.
+  const workbench = await context.newPage();
+  const workbenchErrors = [];
+  workbench.on("pageerror", error => workbenchErrors.push(error.message));
+  await workbench.goto("http://127.0.0.1:4173/tools/portrait-layer-workbench.html", { waitUntil: "networkidle" });
+  await workbench.locator("#status").waitFor({ state: "visible" });
+  await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("原图已载入"));
+  assert.equal(await workbench.locator("#undo").isDisabled(), true);
+  assert.equal(await workbench.locator("#redo").isDisabled(), true);
+
+  const layerCanvas = workbench.locator("#canvas");
+  await layerCanvas.click({ position: { x: 90, y: 90 } });
+  await layerCanvas.click({ position: { x: 180, y: 90 } });
+  await layerCanvas.click({ position: { x: 130, y: 180 } });
+  assert.equal(await workbench.locator("#undo").isDisabled(), false);
+  await workbench.locator("#undo").click();
+  assert.equal(await workbench.locator("#redo").isDisabled(), false);
+  await workbench.locator("#redo").click();
+  await workbench.locator("#finish").click();
+  assert.match(await workbench.locator("#status").innerText(), /选区已保存/);
+
+  await workbench.locator("#solo").click();
+  assert.equal(await workbench.locator("#solo").innerText(), "显示全部骨骼");
+  await workbench.locator("#solo").click();
+  assert.equal(await workbench.locator("#solo").innerText(), "仅看当前骨骼");
+
+  await workbench.locator("#clear").click();
+  await workbench.locator("#undo").click();
+  assert.match(await workbench.locator("#status").innerText(), /root/);
+  const downloadDir = mkdtempSync(join(tmpdir(), "dragon-squish-zip-"));
+  try {
+    const downloadPromise = workbench.waitForEvent("download");
+    await workbench.locator("#exportAll").click();
+    const download = await downloadPromise;
+    const zipPath = join(downloadDir, "portrait-layers.zip");
+    await download.saveAs(zipPath);
+    const verify = spawnSync("python3", ["-c", `
+import json, sys, zipfile, struct
+path = sys.argv[1]
+with zipfile.ZipFile(path) as archive:
+    assert archive.testzip() is None, "ZIP CRC validation failed"
+    names = set(archive.namelist())
+    required = {"portrait-layers/root.png", "portrait-layer-work.json", "README-layer-review.txt"}
+    assert required.issubset(names), f"missing ZIP entries: {required - names}"
+    assert "portrait-layers.json" not in names, "incomplete project must not include production manifest"
+    png = archive.read("portrait-layers/root.png")
+    assert png[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "layer is not a PNG"
+    width, height = struct.unpack(">II", png[16:24])
+    assert (width, height) == (1254, 1254), f"unexpected PNG dimensions: {width}x{height}"
+    project = json.loads(archive.read("portrait-layer-work.json"))
+    assert len(project["bones"]) == 35, "project JSON must contain all 35 bones"
+    assert len(project["bones"]["root"]["polygons"]) == 1, "root polygon missing from saved project"
+print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and manifest gate")
+`, zipPath], { encoding: "utf8" });
+    assert.equal(verify.status, 0, verify.stderr || verify.stdout);
+    assert.match(await workbench.locator("#status").innerText(), /ZIP 已生成/);
+  } finally {
+    rmSync(downloadDir, { recursive: true, force: true });
+  }
+  assert.deepEqual(workbenchErrors, [], "workbench reported uncaught browser errors");
+  await workbench.close();
+
+  console.log("PASS: mobile Chromium — 30s round start, +2 touch scoring, secondary-button filtering, concurrent multi-touch, 500/1000/1500 unlocks, reward dialog, collection persistence, no fake reward artwork, and workbench undo/redo, solo view, ZIP CRC/content validation.");
   await context.close();
 } finally {
   if (browser) await browser.close();
