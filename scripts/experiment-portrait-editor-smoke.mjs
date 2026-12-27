@@ -362,8 +362,10 @@ try{
   assert.deepEqual(await readFile(await latestRootExport.path()),blue,"cancelled ZIP must not overwrite the newer standalone root PNG");
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","cancelled ZIP must preserve the newer standalone import and all other layers");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage37OriginalCreateImageBitmap;});
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
+  const beforeSuccessfulRoundtrip=await page.locator("#notice").innerText();
   await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
+  await page.waitForFunction(previous=>{const notice=document.querySelector("#notice")?.textContent||"";return notice!==previous&&notice.includes("ZIP 备份恢复完成")&&document.querySelector("#canvas-count")?.textContent==="35 / 35 层";},beforeSuccessfulRoundtrip,{timeout:15000});
   assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should expose the restored root pivot X immediately");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should expose the restored root pivot Y immediately");
