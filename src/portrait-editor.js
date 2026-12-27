@@ -206,6 +206,60 @@ function zipStore(entries){
   const centralSize=centrals.reduce((sum,x)=>sum+x.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
   return new Blob([...locals,...centrals,end],{type:"application/zip"});
 }
+async function importZipBackup(file){
+  if(!file||!file.name.toLowerCase().endsWith(".zip"))throw new Error("请选择 ZIP 备份文件");
+  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const u16=o=>{if(o<0||o+2>bytes.length)throw new Error("ZIP 结构越界");return view.getUint16(o,true);};
+  const u32=o=>{if(o<0||o+4>bytes.length)throw new Error("ZIP 结构越界");return view.getUint32(o,true);};
+  let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error("找不到 ZIP 目录结束记录");
+  if(u16(eocd+4)!==0||u16(eocd+6)!==0)throw new Error("暂不支持多磁盘 ZIP");
+  const count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
+  if(eocd+22+commentLength!==bytes.length)throw new Error("ZIP 结束记录长度无效");
+  if(count!==36||centralOffset+centralSize!==eocd)throw new Error("备份必须包含完整 35 层与清单");
+  const entries=new Map();let cursor=centralOffset;
+  for(let i=0;i<count;i++){
+    if(u32(cursor)!==0x02014b50)throw new Error("ZIP 中央目录签名无效");
+    const flags=u16(cursor+8),method=u16(cursor+10),crc=u32(cursor+16),compressed=u32(cursor+20),uncompressed=u32(cursor+24);
+    const nameLength=u16(cursor+28),extraLength=u16(cursor+30),comment=u16(cursor+32),disk=u16(cursor+34),localOffset=u32(cursor+42);
+    const name= new TextDecoder().decode(bytes.subarray(cursor+46,cursor+46+nameLength));
+    if(disk!==0||flags&1||method!==0||compressed!==uncompressed)throw new Error("ZIP 条目格式不受支持："+name);
+    if(entries.has(name))throw new Error("ZIP 存在重复文件名："+name);
+    if(u32(localOffset)!==0x04034b50)throw new Error("ZIP 本地文件头无效："+name);
+    const localFlags=u16(localOffset+6),localMethod=u16(localOffset+8),localCrc=u32(localOffset+14),localCompressed=u32(localOffset+18),localUncompressed=u32(localOffset+22);
+    const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
+    const localName=new TextDecoder().decode(bytes.subarray(localOffset+30,localOffset+30+localNameLength));
+    if(localFlags!==flags||localMethod!==method||localCrc!==crc||localCompressed!==compressed||localUncompressed!==uncompressed||localName!==name)throw new Error("ZIP 本地与中央目录不一致："+name);
+    const start=localOffset+30+localNameLength+localExtraLength,end=start+compressed;
+    if(end>centralOffset)throw new Error("ZIP 文件数据越界："+name);
+    const data=bytes.slice(start,end);if(crc32(data)!==crc)throw new Error("CRC-32 校验失败："+name);
+    entries.set(name,data);cursor+=46+nameLength+extraLength+comment;
+  }
+  if(cursor!==centralOffset+centralSize)throw new Error("ZIP 中央目录长度不匹配");
+  const manifestBytes=entries.get("portrait-layers.draft.json");if(!manifestBytes)throw new Error("备份缺少图层清单");
+  const manifest=JSON.parse(new TextDecoder().decode(manifestBytes));
+  if(manifest.canvas?.width!==WIDTH||manifest.canvas?.height!==HEIGHT||manifest.status!=="all-images-present-pivots-unverified"||!Array.isArray(manifest.layers)||manifest.layers.length!==35)throw new Error("图层清单规格无效或并非完整 35 层备份");
+  const staged=new Map(),stagedOrder=[];
+  try{
+    for(let i=0;i<manifest.layers.length;i++){
+      const meta=manifest.layers[i],bone=meta.bone,path="assets/portrait-layers/"+bone+".png",data=entries.get(path);
+      if(!BONES.includes(bone)||meta.src!=="./"+path||meta.width!==WIDTH||meta.height!==HEIGHT||meta.zIndex!==i||meta.available!==true||staged.has(bone)||!data)throw new Error("图层清单或 PNG 缺失/错位："+String(bone));
+      if(data.length<24||![137,80,78,71,13,10,26,10].every((v,j)=>data[j]===v))throw new Error("PNG 签名无效："+bone);
+      const pngView=new DataView(data.buffer,data.byteOffset,data.byteLength);
+      if(pngView.getUint32(16,false)!==WIDTH||pngView.getUint32(20,false)!==HEIGHT)throw new Error("PNG 尺寸无效："+bone);
+      const blob=new Blob([data],{type:"image/png"}),bitmap=await createImageBitmap(blob);
+      if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
+      const pivotX=meta.pivotX===null?627:Number(meta.pivotX),pivotY=meta.pivotY===null?627:Number(meta.pivotY);
+      if(!Number.isFinite(pivotX)||!Number.isFinite(pivotY)){bitmap.close?.();throw new Error("Pivot 数据无效："+bone);}
+      staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:true,opacity:1,pivotX,pivotY});stagedOrder.push(bone);
+    }
+    if(entries.size!==36)throw new Error("备份包含未识别的额外文件");
+    for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}
+    layers.clear();for(const [bone,layer] of staged)layers.set(bone,layer);
+    order=stagedOrder;selected=order[0]||null;render();
+    note("ZIP 备份恢复完成：35 层 PNG 已解码，骨骼顺序与 Pivot 已恢复；Pivot 仍需视觉验收。");
+  }catch(error){for(const layer of staged.values()){revoke(layer);layer.bitmap.close?.();}throw error;}
+}
 async function buildEntries(){
   const entries=[];
   for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:"assets/portrait-layers/"+bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
@@ -215,6 +269,7 @@ async function buildEntries(){
 }
 const encoderBytes=value=>new TextEncoder().encode(value);
 $("layer-files").addEventListener("change",event=>importFiles([...event.target.files]));
+$("import-zip").addEventListener("change",event=>{const file=event.target.files?.[0];importZipBackup(file).catch(error=>note("ZIP 导入失败："+error.message,true)).finally(()=>{event.target.value="";});});
 $("load-mask-source").addEventListener("click",loadMaskForSelected);
 $("mask-erase").addEventListener("click",()=>setMaskMode("erase"));
 $("mask-restore").addEventListener("click",()=>setMaskMode("restore"));
