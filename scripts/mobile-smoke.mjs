@@ -381,7 +381,7 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
   const completeProject = { width: 1254, height: 1254, source: "approved-master", bones: {} };
   boneNames.forEach((name, index) => {
     completeProject.bones[name] = {
-      polygons: [[[20 + index, 20], [80 + index, 20], [50 + index, 80]]],
+      polygons: [[[0, 0], [1253, 0], [1253, 1253], [0, 1253]]],
       brushStrokes: [],
       pivotX: 627, pivotY: 627, zIndex: index
     };
