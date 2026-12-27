@@ -103,6 +103,17 @@ try {
   assert.match((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), /506/);
   await page.locator('[data-reward="encourage"]').click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+
+  // A second tab must synchronize score and collection changes through storage events.
+  const mirror = await context.newPage();
+  await mirror.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+  await mirror.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "508"));
+  await page.waitForFunction(() => document.querySelector("#total-score")?.textContent?.replace(/[^0-9]/g, "") === "508");
+  await mirror.evaluate(() => localStorage.setItem("dragon-squish-collection-v1", "[]"));
+  await page.waitForFunction(() => document.querySelector("#reward-collection-action")?.textContent?.includes("收藏奖励资格"));
+  await mirror.evaluate(() => localStorage.setItem("dragon-squish-collection-v1", JSON.stringify(["encourage"])));
+  await page.waitForFunction(() => document.querySelector("#reward-collection-action")?.textContent?.includes("已收藏"));
+  await mirror.close();
   await page.locator("#reward-dialog-close").click();
 
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "998"));
@@ -164,7 +175,7 @@ try {
   assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
   await page.screenshot({ path: "companion-experiment/mobile-round-complete.png", fullPage: true });
 
-  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, no uncaught page errors.");
+  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, cross-tab score/collection sync, no uncaught page errors.");
   await context.close();
 } finally {
   if (browser) await browser.close();
