@@ -152,7 +152,7 @@ $("exportAll").onclick=async()=>{
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
   let manifestIncluded=false;
   if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
-  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers are polygon masks copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Manifest included.":"Manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
+  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers combine polygon selections and ordered brush/eraser mask strokes copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Manifest included.":"Manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
   entries.push({name:"README-layer-review.txt",data:new TextEncoder().encode(readme)});
   download(zipStore(entries),"dragon-squish-portrait-layers.zip");
   $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含正式 Manifest。":"未包含 Manifest（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
