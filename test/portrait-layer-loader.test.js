@@ -6,6 +6,8 @@ import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 
 function makeManifest() {
   return {
+    width: 1254,
+    height: 1254,
     layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
       bone: bone.name,
       src: "./assets/portrait-layers/" + bone.name + ".png",
