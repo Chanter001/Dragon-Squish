@@ -127,10 +127,16 @@ try {
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  assert.equal(await page.locator("#saved-collection-count").innerText(), "1 项");
+  assert.match(await page.locator("[data-saved-reward=\"encourage\"]").innerText(), /再接再厉.*阶段鼓励/);
   await page.reload({ waitUntil: "networkidle" });
   await page.locator('[data-reward="encourage"]').click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  assert.equal(await page.locator("#saved-collection-count").innerText(), "1 项", "saved reward should survive reload");
+  await page.locator("#saved-collection-list [data-saved-reward]").click();
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true, "saved reward card should reopen reward details");
   await page.locator("#reward-dialog-close").click();
+  await page.locator('[data-reward="encourage"]').click();
 
   // Progress and collection changes must synchronize across same-origin tabs.
   const observer = await context.newPage();
@@ -140,6 +146,8 @@ try {
   await page.locator('[data-reward="encourage"]').click();
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /收藏奖励资格/);
+  assert.equal(await page.locator("#saved-collection-count").innerText(), "0 项", "removing a saved reward should empty the gallery");
+  assert.match(await page.locator(".saved-collection-empty").innerText(), /解锁并收藏奖励后/);
   await observer.waitForFunction(() =>
     document.querySelector("#reward-collection-action")?.textContent.includes("收藏奖励资格")
   );
