@@ -5,6 +5,24 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "/tmp/dragon-playwright/node_modules/playwright");
+
+async function dispatchTouches(context, page, locator, offsets) {
+  const bounds = await locator.boundingBox();
+  assert.ok(bounds, "touch target must be visible");
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  const session = await context.newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: offsets.map(([dx, dy], index) => ({ id: 30 + index, x: x + dx, y: y + dy }))
+    });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
 const server = spawn("python3", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], {
   cwd: process.cwd(), stdio: "ignore"
 });
@@ -39,22 +57,14 @@ try {
 
   await page.locator("#start-button").click();
   assert.equal(await page.locator("#squish-button").isDisabled(), false);
-  await page.locator("#squish-button").tap();
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "500");
   await page.locator("#squish-button").click({ button: "right" });
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002", "right click must not score");
 
   // Two concurrent touch contacts must each produce exactly one +2 score.
-  const bounds = await page.locator("#squish-button").boundingBox();
-  const session = await context.newCDPSession(page);
-  const x = bounds.x + bounds.width / 2;
-  const y = bounds.y + bounds.height / 2;
-  await session.send("Input.dispatchTouchEvent", {
-    type: "touchStart",
-    touchPoints: [{ id: 21, x: x - 12, y }, { id: 22, x: x + 12, y }]
-  });
-  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await session.detach();
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[-12, 0], [12, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "006");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "504");
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
@@ -72,7 +82,7 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "998"));
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
-  await page.locator("#squish-button").tap();
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1000");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="standard"]').click();
@@ -84,7 +94,7 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "1498"));
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
-  await page.locator("#squish-button").tap();
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1500");
   assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="full"]').click();
