@@ -2,11 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectPng } from "../scripts/validate-portrait-assets.js";
 
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 function chunk(type, data) {
-  const header = Buffer.alloc(8);
+  const typeBytes = Buffer.from(type, "ascii");
+  const header = Buffer.alloc(4);
   header.writeUInt32BE(data.length, 0);
-  header.write(type, 4, 4, "ascii");
-  return Buffer.concat([header, data, Buffer.alloc(4)]);
+  const payload = Buffer.concat([typeBytes, data]);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(payload), 0);
+  return Buffer.concat([header, payload, checksum]);
 }
 
 function pngFixture(width = 1254, height = 1254, { includeData = true } = {}) {
