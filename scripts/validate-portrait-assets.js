@@ -88,6 +88,8 @@ function decodePngTransparency(inspected) {
   let previous = Buffer.alloc(stride);
   let transparentPixels = 0;
   let visiblePixels = 0;
+  let opaquePixels = 0;
+  let partialAlphaPixels = 0;
   let minX = width, minY = height, maxX = -1, maxY = -1;
   let offset = 0;
   const alphaMaskHash = createHash("sha256");
@@ -126,6 +128,8 @@ function decodePngTransparency(inspected) {
       if (alpha === 0) transparentPixels++;
       else {
         visiblePixels++;
+        if (alpha === 255) opaquePixels++;
+        else partialAlphaPixels++;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -154,6 +158,8 @@ function decodePngTransparency(inspected) {
     alphaMaskHash: alphaMaskHash.digest("hex"),
     transparentPixels,
     visiblePixels,
+    opaquePixels,
+    partialAlphaPixels,
     visibleRatio: visiblePixels / (width * height),
     boundsAreaRatio,
     touchesCanvasEdge,
@@ -234,6 +240,8 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     layerQuality.push({
       bone: layer.bone,
       visiblePixels: decoded.visiblePixels,
+      opaquePixels: decoded.opaquePixels,
+      partialAlphaPixels: decoded.partialAlphaPixels,
       transparentPixels: decoded.transparentPixels,
       visibleRatio: decoded.visibleRatio,
       boundsAreaRatio: decoded.boundsAreaRatio,
