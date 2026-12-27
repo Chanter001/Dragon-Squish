@@ -161,10 +161,10 @@ export class CharacterAnimationController {
     this.visibilityTarget?.addEventListener?.("visibilitychange", this.onVisibilityChange);
   }
 
-  registerBone(name, element, parent = null, geometry = null) {
+  registerBone(name, element, parent = undefined, geometry = null) {
     if (!name || !element || !this.rig.bones.has(name) || this.bones.has(name)) return false;
     const expectedParent = this.rig.bones.get(name).parent;
-    if (parent !== null && parent !== expectedParent) {
+    if (parent !== undefined && parent !== expectedParent) {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
     const bind = this.rig.getWorld(name);
