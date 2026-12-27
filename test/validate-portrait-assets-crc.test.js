@@ -64,6 +64,6 @@ test("PNG inspector rejects illegal IHDR color-depth combinations", () => {
   invalid[8 + 8 + 9] = 3; // palette color type
   // Recompute IHDR CRC so this case specifically exercises header semantics.
   const ihdrPayload = invalid.subarray(12, 12 + 4 + 13);
-  invalid.writeUInt32BE(crc32(ihdrPayload), 12 + 13);
+  invalid.writeUInt32BE(crc32(ihdrPayload), 12 + 17);
   assert.equal(inspectPng(invalid), null);
 });
