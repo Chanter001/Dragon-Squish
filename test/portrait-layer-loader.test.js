@@ -234,3 +234,53 @@ test("rolls back a bone whose registration mutates controller state and then thr
   assert.equal(root.children.every(image => image.removed), true);
   assert.equal(controller.bones.size, 0);
 });
+
+
+test("integrates all portrait layers with the real animation controller and facial overlay", async () => {
+  const previousWindow = globalThis.window;
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  try {
+    const master = { hidden: false };
+    const overlay = { style: {} };
+    const children = [];
+    const root = {
+      classList: new (class {
+        values = new Set();
+        add(value) { this.values.add(value); }
+        remove(value) { this.values.delete(value); }
+        contains(value) { return this.values.has(value); }
+      })(),
+      querySelector(selector) {
+        if (selector === ".dragon-portrait") return master;
+        if (selector === ".portrait-expression") return overlay;
+        return null;
+      },
+      append(child) { children.push(child); }
+    };
+    const { CharacterAnimationController } = await import("../src/animation.js");
+    const controller = new CharacterAnimationController(root);
+    const result = await loadPortraitLayers({
+      root, controller, ImageCtor: FakeImage,
+      fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+    });
+
+    assert.equal(result.mounted, true);
+    assert.equal(controller.bones.size, DRAGON_GIRL_SKELETON.length);
+    assert.equal(master.hidden, true);
+    assert.equal(children.length, DRAGON_GIRL_SKELETON.length);
+    assert.equal(overlay.style.zIndex, "1000");
+    assert.equal(overlay.style.pointerEvents, "none");
+    assert.equal(overlay.style.transformOrigin, "50% 50%");
+    assert.ok(overlay.style.transform.includes("translate(-50%, -50%)"));
+
+    controller.play("tap");
+    assert.equal(controller.rig.getLocal("head").rotation, -7);
+    assert.ok(overlay.style.transform.includes("rotate(-7deg)"));
+    controller.play("idle");
+    assert.equal(controller.rig.getLocal("head").rotation, 0);
+    assert.ok(overlay.style.transform.includes("rotate(0deg)"));
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
