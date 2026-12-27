@@ -355,8 +355,11 @@ try{
   await page.evaluate(()=>window.__stage37ReleaseZipDecode());
   await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
   await page.waitForTimeout(100);
-  const rootAfterCancelledZip=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
-  assert.deepEqual(rootAfterCancelledZip,[0,0,255,255],"cancelled ZIP must not overwrite the newer standalone root PNG");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const latestRootExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const latestRootExport=await latestRootExportPromise;
+  assert.deepEqual(await readFile(await latestRootExport.path()),blue,"cancelled ZIP must not overwrite the newer standalone root PNG");
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","cancelled ZIP must preserve the newer standalone import and all other layers");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage37OriginalCreateImageBitmap;});
   await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
