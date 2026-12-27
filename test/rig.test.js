@@ -144,3 +144,61 @@ test("default 35-bone skeleton has one connected root and finite nonzero bind tr
     assert.notEqual(bone.local.scaleY, 0);
   }
 });
+
+
+test("runtime transforms reject zero scale without corrupting the previous pose", () => {
+  const rig = new SkeletonRig();
+  const before = rig.getLocal("head");
+  assert.throws(() => rig.setLocal("head", { scaleX: 0 }), /zero scaleX/);
+  assert.throws(() => rig.setLocal("head", { scaleY: 0 }), /zero scaleY/);
+  assert.deepEqual(rig.getLocal("head"), before);
+});
+
+test("arm, forearm and hand rotations propagate continuously through the chain", () => {
+  const rig = new SkeletonRig();
+  rig.setLocal("arm-left", { rotation: 18 });
+  rig.setLocal("forearm-left", { rotation: -6 });
+  rig.setLocal("hand-left", { rotation: 12 });
+  assert.equal(rig.getWorld("arm-left").rotation, 6);
+  assert.equal(rig.getWorld("forearm-left").rotation, 0);
+  assert.equal(rig.getWorld("hand-left").rotation, 12);
+  for (const name of ["arm-left", "forearm-left", "hand-left"]) {
+    const world = rig.getWorld(name);
+    assert.ok(Object.values(world).every(Number.isFinite), name + " world transform must remain finite");
+  }
+});
+
+test("head rotation carries horns and fringe while preserving their local offsets", () => {
+  const rig = new SkeletonRig();
+  rig.setLocal("head", { rotation: 20 });
+  const horn = rig.getWorld("horn-left");
+  const bang = rig.getWorld("hair-bang-right");
+  assert.equal(horn.rotation, 4);
+  assert.equal(bang.rotation, 28);
+  assert.ok(Math.abs(horn.x - (rig.getWorld("head").x - 48 * Math.sin(20 * Math.PI / 180))) < 1e-9);
+  assert.ok(Object.values(bang).every(Number.isFinite));
+});
+
+test("tail base, middle and tip accumulate rotations along the full chain", () => {
+  const rig = new SkeletonRig();
+  rig.setLocal("tail-base", { rotation: 40 });
+  rig.setLocal("tail-mid", { rotation: 25 });
+  rig.setLocal("tail-tip", { rotation: -15 });
+  assert.equal(rig.getWorld("tail-base").rotation, 68);
+  assert.equal(rig.getWorld("tail-mid").rotation, 93);
+  assert.equal(rig.getWorld("tail-tip").rotation, 78);
+  assert.ok(Object.values(rig.getWorld("tail-tip")).every(Number.isFinite));
+});
+
+test("left and right wings remain independently controllable from the chest anchor", () => {
+  const rig = new SkeletonRig();
+  rig.setLocal("wing-left", { rotation: -30, scaleY: 1.1 });
+  rig.setLocal("wing-right", { rotation: 30, scaleY: 1.1 });
+  const left = rig.getWorld("wing-left");
+  const right = rig.getWorld("wing-right");
+  assert.equal(left.rotation, -42);
+  assert.equal(right.rotation, 42);
+  assert.equal(left.scaleY, 1.1);
+  assert.equal(right.scaleY, 1.1);
+  assert.ok(left.x < 0 && right.x > 0);
+});
