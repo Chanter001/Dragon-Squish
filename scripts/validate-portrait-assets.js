@@ -5,6 +5,17 @@ import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
+function pngCrc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 // Validate the PNG chunk envelope, not just the 8-byte signature and IHDR prefix.
 // This catches truncated files, missing image data, malformed chunk lengths,
 // and data appended after IEND before the asset enters the portrait pipeline.
