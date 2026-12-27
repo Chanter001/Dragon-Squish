@@ -66,7 +66,7 @@ export async function loadPortraitLayers({
       image.style.inset = "0";
       image.style.width = "100%";
       image.style.height = "100%";
-      image.style.objectFit = "fill";
+      image.style.objectFit = "contain";
       // Keep the approved master visible until the complete rig transaction commits.
       image.style.visibility = "hidden";
       image.style.zIndex = String(layer.zIndex);
