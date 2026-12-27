@@ -1,6 +1,7 @@
 const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map(),layerImportVersions=new Map();
+let layerBatchVersion=0;
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
@@ -110,6 +111,7 @@ function renderSettings(){
   const index=order.indexOf(selected);$("move-up").disabled=index<=0;$("move-down").disabled=index===order.length-1;
 }
 async function importFiles(files){
+  ++layerBatchVersion;
   let accepted=0,ignored=[];
   for(const file of files){
     const bone=basename(file.name);
@@ -239,10 +241,15 @@ function zipStore(entries){
   return new Blob([...locals,...centrals,end],{type:"application/zip"});
 }
 async function importZipBackup(file){
+  const batchVersion=++layerBatchVersion;
+  for(const bone of BONES)layerImportVersions.set(bone,(layerImportVersions.get(bone)||0)+1);
+  const isCurrentBatch=()=>layerBatchVersion===batchVersion;
   const MAX_ZIP_BYTES=256*1024*1024,MAX_PNG_BYTES=16*1024*1024,MAX_MANIFEST_BYTES=1024*1024;
   if(!file||!file.name.toLowerCase().endsWith(".zip"))throw new Error("请选择 ZIP 备份文件");
   if(file.size>MAX_ZIP_BYTES)throw new Error("ZIP 备份超过 256 MiB 安全上限");
-  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(!isCurrentBatch())return;
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u16=o=>{if(o<0||o+2>bytes.length)throw new Error("ZIP 结构越界");return view.getUint16(o,true);};
   const u32=o=>{if(o<0||o+4>bytes.length)throw new Error("ZIP 结构越界");return view.getUint32(o,true);};
   let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)===0x06054b50){eocd=i;break;}}
@@ -302,10 +309,12 @@ async function importZipBackup(file){
       const pngView=new DataView(data.buffer,data.byteOffset,data.byteLength);
       if(pngView.getUint32(16,false)!==WIDTH||pngView.getUint32(20,false)!==HEIGHT)throw new Error("PNG 尺寸无效："+bone);
       const blob=new Blob([data],{type:"image/png"}),bitmap=await createImageBitmap(blob);
+      if(!isCurrentBatch()){bitmap.close?.();throw new Error("ZIP 导入已被更新的 PNG/ZIP 导入请求取消");}
       if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
       const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
       staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:meta.visible??true,opacity:meta.opacity??1,pivotX,pivotY});stagedOrder.push(bone);
     }
+    if(!isCurrentBatch())throw new Error("ZIP 导入已被更新的 PNG/ZIP 导入请求取消");
     // Keep the previous session alive until the staged session has rendered successfully.
     const previousLayers=[...layers.entries()],previousOrder=order,previousSelected=selected;
     layers.clear();for(const [bone,layer] of staged)layers.set(bone,layer);
