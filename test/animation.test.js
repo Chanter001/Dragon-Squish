@@ -337,3 +337,17 @@ test("pose APIs reject unsupported transform keys without changing the rig", () 
   assert.throws(() => controller.rig.setLocal("head", { x: 10, opacity: 0.5 }), /Unsupported transform key/);
   assert.deepEqual(controller.rig.getLocal("head"), before);
 });
+
+
+test("animation durations must be finite and non-negative", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  controller.applyPose({ head: { rotation: 6 } });
+  const before = controller.rig.getLocal("head");
+  for (const duration of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    assert.throws(() => controller.animateTo("tap", duration), RangeError);
+    assert.deepEqual(controller.rig.getLocal("head"), before);
+  }
+  controller.animateTo("tap", 0);
+  assert.equal(controller.rig.getLocal("head").rotation, -7);
+});
