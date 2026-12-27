@@ -64,6 +64,16 @@ Stage 22 validation gate: **passed**.
 - Parses the embedded `portrait-layers.draft.json` and checks the 35-bone order, asset paths, 1254 × 1254 canvas dimensions, z-index sequence, availability flags, and explicitly unverified pivot status.
 - Verified by GitHub Actions run 52151656879 (commit fa7cd7fdfea7d16a7dc0da5d9557d5e1d6f3c304), completed / success; the complete isolate-candidate job passed.
 
+## Stage 24 — ZIP backup restore
+
+- Adds a ZIP backup import control to the portrait editor.
+- Validates the end-of-central-directory record, single-disk layout, central/local headers, stored entry sizes, unique names, and CRC-32 before changing editor state.
+- Requires the complete 35-bone manifest and all 35 full-size PNG assets; validates bone order, asset paths, dimensions, availability, and finite pivot values.
+- Decodes all layers into a staging map before replacing the current editor state, so a malformed archive cannot partially overwrite the current session.
+- Restores bone order and pivot coordinates; visibility and opacity return to safe defaults because the portable draft manifest does not currently store those settings.
+- Mobile Chromium smoke exports a backup, deliberately removes a layer, imports the ZIP, and checks that all 35 layers and a non-default pivot are restored.
+- Stage 24 implementation is under validation; do not mark passed until its GitHub Actions run completes successfully.
+
 ## Validation gate
 
 The mobile Chromium smoke test waits for the exact final save revision to complete before reading IndexedDB and reloading the editor. It then reopens the same bone and verifies that the saved pixel alpha is restored.
