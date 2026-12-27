@@ -268,3 +268,15 @@ test("game starts idle motion only after portrait layer loading settles", async 
   assert.ok(idleCalls[0] > ready && idleCalls[1] > idleCalls[0],
     "neither idle startup may run before the portrait loader settles");
 });
+
+
+test("portrait workbench bone list and parent labels stay synchronized with the runtime skeleton", async () => {
+  const workbench = await readFile(new URL("../tools/portrait-layer-workbench.html", import.meta.url), "utf8");
+  const match = /const bones=\\[([\\s\\S]*?)\\];/.exec(workbench);
+  assert.ok(match, "workbench must declare its bone list");
+  const listed = [...match[1].matchAll(/\\["([^"]+)",\\s*"([^"]+)"\\]/g)]
+    .map(([, name, parent]) => ({ name, parent: parent === "—" ? null : parent }));
+  const canonical = DRAGON_GIRL_SKELETON.map(({ name, parent }) => ({ name, parent }));
+  assert.deepEqual(listed, canonical,
+    "workbench order and parent labels must match the runtime 35-bone skeleton exactly");
+});
