@@ -464,6 +464,19 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.ok(overlapReport.overlap.distribution["4+"] > 0);
   assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
+  await workbench.locator("#toggleHeatmap").click();
+  assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "true");
+  assert.match(await workbench.locator("#status").innerText(), /红=原图可见但无层覆盖.*紫=4层及以上.*青色边缘/);
+  const heatmapDiagnostics = await workbench.evaluate(() => ({
+    width: heatmapCanvas.width, height: heatmapCanvas.height,
+    center: Array.from(heatmapCanvas.getContext("2d").getImageData(627, 627, 1, 1).data)
+  }));
+  assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
+  assert.equal(heatmapDiagnostics.center[0], 215, "35-layer overlap should render the purple heatmap class");
+  assert.equal(heatmapDiagnostics.center[1], 80);
+  await workbench.locator("#toggleHeatmap").click();
+  assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "false");
+  assert.match(await workbench.locator("#status").innerText(), /原图与选区未更改/);
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
   }
