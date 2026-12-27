@@ -71,8 +71,8 @@ function affineCss(transform, geometry = null) {
   if (geometry) {
     const pivotX = geometry.pivotX - geometry.canvasWidth / 2;
     const pivotY = geometry.pivotY - geometry.canvasHeight / 2;
-    x += pivotX - transform.a * pivotX - transform.c * pivotY;
-    y += pivotY - transform.b * pivotX - transform.d * pivotY;
+    x += -pivotX + transform.a * pivotX + transform.c * pivotY;
+    y += -pivotY + transform.b * pivotX + transform.d * pivotY;
   }
   return `matrix(${cssNumber(transform.a)}, ${cssNumber(transform.b)}, ${cssNumber(transform.c)}, ${cssNumber(transform.d)}, ${cssNumber(x)}, ${cssNumber(y)})`;
 }
