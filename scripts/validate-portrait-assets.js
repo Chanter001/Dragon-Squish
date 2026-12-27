@@ -135,11 +135,22 @@ function decodePngTransparency(inspected) {
     width: maxX - minX + 1,
     height: maxY - minY + 1
   } : null;
+  const boundsAreaRatio = visibleBounds
+    ? (visibleBounds.width * visibleBounds.height) / (width * height)
+    : 0;
+  const touchesCanvasEdge = visibleBounds ? {
+    left: minX === 0,
+    top: minY === 0,
+    right: maxX === width - 1,
+    bottom: maxY === height - 1
+  } : { left: false, top: false, right: false, bottom: false };
   return {
     valid: true,
     transparentPixels,
     visiblePixels,
     visibleRatio: visiblePixels / (width * height),
+    boundsAreaRatio,
+    touchesCanvasEdge,
     visibleBounds
   };
 }
@@ -212,12 +223,20 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       visiblePixels: decoded.visiblePixels,
       transparentPixels: decoded.transparentPixels,
       visibleRatio: decoded.visibleRatio,
+      boundsAreaRatio: decoded.boundsAreaRatio,
+      touchesCanvasEdge: decoded.touchesCanvasEdge,
       visibleBounds: decoded.visibleBounds
     });
     if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
       errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
     } else if (decoded.visiblePixels < 32) {
       warnings.push(`Bone ${String(layer.bone)} has only ${decoded.visiblePixels} visible pixel(s); review this layer for accidental specks or an incomplete selection.`);
+    }
+    const touchedEdges = Object.entries(decoded.touchesCanvasEdge)
+      .filter(([, touched]) => touched)
+      .map(([edge]) => edge);
+    if (touchedEdges.length) {
+      warnings.push(`Bone ${String(layer.bone)} has visible pixels touching the canvas edge (${touchedEdges.join(", ")}); review for unintended clipping.`);
     }
   }
   return {
@@ -242,7 +261,7 @@ if (invoked) {
     for (const layer of result.layerQuality) {
       const bounds = layer.visibleBounds;
       const area = bounds ? `${bounds.width}x${bounds.height} at (${bounds.minX},${bounds.minY})` : "none";
-      console.log(` - ${layer.bone}: ${layer.visiblePixels} visible pixels (${(layer.visibleRatio * 100).toFixed(4)}%), bounds ${area}`);
+      console.log(` - ${layer.bone}: ${layer.visiblePixels} visible pixels (${(layer.visibleRatio * 100).toFixed(4)}%), bounds ${area}, bounds area ${(layer.boundsAreaRatio * 100).toFixed(2)}%`);
     }
     for (const warning of result.warnings) console.warn(" - WARNING: " + warning);
   }
