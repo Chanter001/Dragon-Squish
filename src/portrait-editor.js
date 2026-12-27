@@ -207,35 +207,47 @@ function zipStore(entries){
   return new Blob([...locals,...centrals,end],{type:"application/zip"});
 }
 async function importZipBackup(file){
+  const MAX_ZIP_BYTES=256*1024*1024,MAX_PNG_BYTES=16*1024*1024,MAX_MANIFEST_BYTES=1024*1024;
   if(!file||!file.name.toLowerCase().endsWith(".zip"))throw new Error("请选择 ZIP 备份文件");
+  if(file.size>MAX_ZIP_BYTES)throw new Error("ZIP 备份超过 256 MiB 安全上限");
   const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u16=o=>{if(o<0||o+2>bytes.length)throw new Error("ZIP 结构越界");return view.getUint16(o,true);};
   const u32=o=>{if(o<0||o+4>bytes.length)throw new Error("ZIP 结构越界");return view.getUint32(o,true);};
   let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)===0x06054b50){eocd=i;break;}}
   if(eocd<0)throw new Error("找不到 ZIP 目录结束记录");
   if(u16(eocd+4)!==0||u16(eocd+6)!==0)throw new Error("暂不支持多磁盘 ZIP");
-  const count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
+  const diskCount=u16(eocd+8),count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
   if(eocd+22+commentLength!==bytes.length)throw new Error("ZIP 结束记录长度无效");
-  if(count!==36||centralOffset+centralSize!==eocd)throw new Error("备份必须包含完整 35 层与清单");
-  const entries=new Map();let cursor=centralOffset;
+  if(diskCount!==count)throw new Error("ZIP 磁盘条目数与总条目数不匹配");
+  if(count!==36||centralOffset+centralSize!==eocd||centralOffset>eocd)throw new Error("备份必须包含完整 35 层与清单");
+  const entries=new Map(),localRanges=[];let cursor=centralOffset;
   for(let i=0;i<count;i++){
     if(u32(cursor)!==0x02014b50)throw new Error("ZIP 中央目录签名无效");
     const flags=u16(cursor+8),method=u16(cursor+10),crc=u32(cursor+16),compressed=u32(cursor+20),uncompressed=u32(cursor+24);
     const nameLength=u16(cursor+28),extraLength=u16(cursor+30),comment=u16(cursor+32),disk=u16(cursor+34),localOffset=u32(cursor+42);
+    const centralEnd=cursor+46+nameLength+extraLength+comment;
+    if(centralEnd>eocd||centralEnd<cursor)throw new Error("ZIP 中央目录条目越界");
     const name= new TextDecoder().decode(bytes.subarray(cursor+46,cursor+46+nameLength));
     if(disk!==0||flags&1||method!==0||compressed!==uncompressed)throw new Error("ZIP 条目格式不受支持："+name);
+    const isManifest=name==="portrait-layers.draft.json";
+    if(isManifest?uncompressed>MAX_MANIFEST_BYTES:uncompressed>MAX_PNG_BYTES)throw new Error("ZIP 条目超过安全体积上限："+name);
+    if(localOffset>=centralOffset||localOffset+30>centralOffset)throw new Error("ZIP 本地文件头越界："+name);
     if(entries.has(name))throw new Error("ZIP 存在重复文件名："+name);
     if(u32(localOffset)!==0x04034b50)throw new Error("ZIP 本地文件头无效："+name);
     const localFlags=u16(localOffset+6),localMethod=u16(localOffset+8),localCrc=u32(localOffset+14),localCompressed=u32(localOffset+18),localUncompressed=u32(localOffset+22);
     const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
+    if(localOffset+30+localNameLength+localExtraLength>centralOffset)throw new Error("ZIP 本地文件名或扩展区越界："+name);
     const localName=new TextDecoder().decode(bytes.subarray(localOffset+30,localOffset+30+localNameLength));
     if(localFlags!==flags||localMethod!==method||localCrc!==crc||localCompressed!==compressed||localUncompressed!==uncompressed||localName!==name)throw new Error("ZIP 本地与中央目录不一致："+name);
     const start=localOffset+30+localNameLength+localExtraLength,end=start+compressed;
-    if(end>centralOffset)throw new Error("ZIP 文件数据越界："+name);
+    if(end>centralOffset||end<start)throw new Error("ZIP 文件数据越界："+name);
+    localRanges.push({start:localOffset,end,name});
     const data=bytes.slice(start,end);if(crc32(data)!==crc)throw new Error("CRC-32 校验失败："+name);
-    entries.set(name,data);cursor+=46+nameLength+extraLength+comment;
+    entries.set(name,data);cursor=centralEnd;
   }
   if(cursor!==centralOffset+centralSize)throw new Error("ZIP 中央目录长度不匹配");
+  localRanges.sort((a,b)=>a.start-b.start);
+  for(let i=1;i<localRanges.length;i++)if(localRanges[i].start<localRanges[i-1].end)throw new Error("ZIP 本地文件记录互相重叠："+localRanges[i].name);
   const manifestBytes=entries.get("portrait-layers.draft.json");if(!manifestBytes)throw new Error("备份缺少图层清单");
   const manifest=JSON.parse(new TextDecoder().decode(manifestBytes));
   if(manifest.canvas?.width!==WIDTH||manifest.canvas?.height!==HEIGHT||manifest.status!=="all-images-present-pivots-unverified"||!Array.isArray(manifest.layers)||manifest.layers.length!==35)throw new Error("图层清单规格无效或并非完整 35 层备份");
@@ -249,8 +261,8 @@ async function importZipBackup(file){
       if(pngView.getUint32(16,false)!==WIDTH||pngView.getUint32(20,false)!==HEIGHT)throw new Error("PNG 尺寸无效："+bone);
       const blob=new Blob([data],{type:"image/png"}),bitmap=await createImageBitmap(blob);
       if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
-      const pivotX=meta.pivotX===null?627:Number(meta.pivotX),pivotY=meta.pivotY===null?627:Number(meta.pivotY);
-      if(!Number.isFinite(pivotX)||!Number.isFinite(pivotY)){bitmap.close?.();throw new Error("Pivot 数据无效："+bone);}
+      const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
+      if(typeof pivotX!=="number"||typeof pivotY!=="number"||!Number.isFinite(pivotX)||!Number.isFinite(pivotY)||pivotX<0||pivotX>=WIDTH||pivotY<0||pivotY>=HEIGHT){bitmap.close?.();throw new Error("Pivot 数据超出画布或格式无效："+bone);}
       staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:true,opacity:1,pivotX,pivotY});stagedOrder.push(bone);
     }
     if(entries.size!==36)throw new Error("备份包含未识别的额外文件");
