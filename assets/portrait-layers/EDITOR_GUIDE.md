@@ -44,3 +44,8 @@ ZIP restoration and standalone PNG imports share a batch generation. A newer imp
 ## ZIP export snapshot behavior
 
 When ZIP export starts, the editor immediately captures a consistent snapshot of layer order, PNG Blob references, pivots, visibility, opacity, availability, and completeness status. The archive is built only from that snapshot. Editing metadata or importing a replacement PNG while the ZIP is being encoded does not mix later state into the in-progress archive. Stage 38 mobile Chromium coverage delays the first PNG read, performs both kinds of edits, and verifies the downloaded archive still contains the original click-time bytes and metadata.
+
+
+## Mask draft invalidation after layer replacement
+
+Replacing a bone's PNG clears that bone's in-memory mask draft, undo/redo history, pending mask load, and saved local IndexedDB draft. A successful full ZIP restore clears prior mask editor state for all bones after the new session has rendered. Reload the mask source after importing a replacement before continuing to erase/restore or save. This prevents stale mask pixels from overwriting newly imported artwork.
