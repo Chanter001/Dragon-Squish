@@ -17,7 +17,7 @@ function png(width, height) {
   return bytes;
 }
 function manifest() {
-  return { layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
+  return { width: 1254, height: 1254, layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
     bone: bone.name, src: `./assets/portrait-layers/${bone.name}.png`,
     width: 1254, height: 1254, zIndex: index, pivotX: 627, pivotY: 627
   })) };
