@@ -165,7 +165,9 @@ export class CharacterAnimationController {
         throw new TypeError(`Invalid transform for bone ${name}`);
       }
       for (const [key, value] of Object.entries(transform)) {
-        if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) continue;
+        if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) {
+          throw new TypeError(`Unsupported transform key for bone ${name}: ${key}`);
+        }
         if (!Number.isFinite(value)) throw new TypeError(`Invalid ${key} for bone ${name}`);
         if ((key === "scaleX" || key === "scaleY") && value === 0) {
           throw new RangeError(`Bone ${name} cannot have zero ${key}`);
@@ -246,7 +248,9 @@ export class CharacterAnimationController {
     if (!registered) return false;
     const bindLocal = registered.bindLocal;
     for (const [key, value] of Object.entries(transform)) {
-      if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) continue;
+      if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) {
+        throw new TypeError(`Unsupported transform key for bone ${name}: ${key}`);
+      }
       if (!Number.isFinite(value)) throw new TypeError(`Invalid ${key} for bone ${name}`);
       if ((key === "scaleX" || key === "scaleY") && value === 0) {
         throw new RangeError(`Bone ${name} cannot have zero ${key}`);
