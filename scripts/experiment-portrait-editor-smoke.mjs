@@ -250,6 +250,7 @@ try{
   const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
   assert.equal(manifest.layers.length,35);
   assert.equal(manifest.status,"all-images-present-pivots-unverified");
+  await page.getByRole("button",{name:"companion",exact:true}).click();
   const selectedLayerPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
   const selectedLayerDownload=await selectedLayerPromise;
