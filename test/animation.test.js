@@ -56,6 +56,19 @@ test("registered layers keep their bind position and respond to bone transforms"
   assert.ok(element.style.transform.includes("matrix(1, 0, 0, 1, 0, 0)"));
 });
 
+test("registerBone refuses duplicate bone registration without replacing the original layer", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  const first = { style: {} };
+  const duplicate = { style: {} };
+  assert.equal(controller.registerBone("head", first), true);
+  const originalTransform = first.style.transform;
+  assert.equal(controller.registerBone("head", duplicate), false);
+  assert.equal(controller.bones.get("head").element, first);
+  assert.equal(first.style.transform, originalTransform);
+  assert.deepEqual(duplicate.style, {});
+});
+
 test("registerBone rejects a parent that does not match the skeleton", () => {
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
