@@ -12,6 +12,10 @@ test("approved master portrait has face reactions authored in its source coordin
   assert.match(html, /M623 196 Q632 209 641 196/);
   assert.match(css, /character-portrait\.face-tap \.portrait-expression \.expression-tap/);
   assert.match(css, /character-portrait\.face-win \.portrait-expression \.expression-win/);
+  assert.ok(css.includes(".portrait-expression .expression-tap,"));
+  assert.ok(css.includes(".portrait-expression .expression-win{opacity:0"));
+  assert.ok(css.includes(".character-portrait.face-tap .portrait-expression .expression-tap{opacity:1}"));
+  assert.ok(css.includes(".character-portrait.face-win .portrait-expression .expression-win{opacity:1}"));
   assert.match(css, /pointer-events:none/);
 });
 
