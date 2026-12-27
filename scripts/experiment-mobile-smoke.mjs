@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
+import { createRequire } from "node:module";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE_PATH || "/tmp/dragon-playwright/node_modules/playwright");
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "/tmp/dragon-playwright/node_modules/playwright");
 const server = spawn("python3", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], {
   cwd: process.cwd(), stdio: "ignore"
 });
@@ -29,7 +31,7 @@ try {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
 
-  await page.addInitScript(() => localStorage.setItem("dragon-squish-total-v1", "498"));
+  await page.addInitScript(() => { if (localStorage.getItem("dragon-squish-total-v1") === null) localStorage.setItem("dragon-squish-total-v1", "498"); });
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
   assert.equal(await page.locator("#squish-button").isDisabled(), true, "tap must be disabled before a round starts");
