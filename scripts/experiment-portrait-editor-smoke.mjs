@@ -197,6 +197,17 @@ try{
   }
   // Validate the ZIP central directory, end record, CRC-32 values, and embedded draft manifest.
   const crc32=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};
+
+  const buildStoredZip=entries=>{
+    const locals=[],centrals=[];let offset=0;
+    for(const [name,dataValue] of entries){
+      const nameBytes=Buffer.from(name,"utf8"),data=Buffer.from(dataValue),crc=crc32(data);
+      const local=Buffer.alloc(30+nameBytes.length+data.length);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt16LE(0x0800,6);local.writeUInt32LE(crc,14);local.writeUInt32LE(data.length,18);local.writeUInt32LE(data.length,22);local.writeUInt16LE(nameBytes.length,26);nameBytes.copy(local,30);data.copy(local,30+nameBytes.length);locals.push(local);
+      const central=Buffer.alloc(46+nameBytes.length);central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(0x0800,8);central.writeUInt32LE(crc,16);central.writeUInt32LE(data.length,20);central.writeUInt32LE(data.length,24);central.writeUInt16LE(nameBytes.length,28);central.writeUInt32LE(offset,42);nameBytes.copy(central,46);centrals.push(central);offset+=local.length;
+    }
+    const directorySize=centrals.reduce((sum,item)=>sum+item.length,0),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(directorySize,12);end.writeUInt32LE(offset,16);
+    return Buffer.concat([...locals,...centrals,end]);
+  };
   let eocd=-1;
   for(let i=zip.length-22;i>=Math.max(0,zip.length-65557);i--){if(zip.readUInt32LE(i)===0x06054b50){eocd=i;break;}}
   assert.notEqual(eocd,-1,"ZIP must contain an end-of-central-directory record");
@@ -258,6 +269,37 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
+  // Stage 30: legacy manifests omit visibility/opacity and must restore safe defaults.
+  const legacyManifest={...draft,layers:draft.layers.map(({visible,opacity,...layer})=>layer)};
+  const legacyEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(legacyManifest),"utf8"):data]);
+  const legacyZip=buildStoredZip(legacyEntries);
+  await page.locator("#import-zip").setInputFiles({name:"legacy-no-layer-state.zip",mimeType:"application/zip",buffer:legacyZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"));
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),true,"legacy ZIP without visibility must default to visible");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
+  assert.equal(await page.locator("#opacity-value").innerText(),"100%","legacy opacity default label must match the control");
+  // Restore the current-format archive before testing malformed optional state fields.
+  await page.locator("#import-zip").setInputFiles({name:"current-format-reset.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"));
+  const mutateManifest=mutate=>{
+    const entries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(mutate(JSON.parse(data.toString("utf8")))),"utf8"):data]);
+    return buildStoredZip(entries);
+  };
+  const invalidVisibleZip=mutateManifest(manifest=>{manifest.layers[0].visible="false";return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"invalid-visible-state.zip",mimeType:"application/zip",buffer:invalidVisibleZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层可见状态格式无效：root"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid visibility metadata must preserve all current layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"invalid visibility metadata must preserve the existing hidden root state");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","invalid visibility metadata must preserve the existing pelvis opacity");
+  const invalidOpacityZip=mutateManifest(manifest=>{manifest.layers[1].opacity=1.5;return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"invalid-opacity-state.zip",mimeType:"application/zip",buffer:invalidOpacityZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层透明度必须是 0 到 1 之间的有限数值：pelvis"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid opacity metadata must preserve all current layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"invalid opacity metadata must preserve root visibility");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","invalid opacity metadata must preserve the existing pelvis opacity");
   // A corrupted central-directory CRC must be rejected without partially replacing the restored 35-layer session.
   const corruptedZip=Buffer.from(zip);
   corruptedZip.writeUInt32LE((corruptedZip.readUInt32LE(centralOffset+16)^0xffffffff)>>>0,centralOffset+16);
