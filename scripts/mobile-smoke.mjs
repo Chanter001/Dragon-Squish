@@ -171,7 +171,9 @@ try {
   }
   await page.locator("#start-button").click();
   assert.equal(await page.locator("#squish-button").isDisabled(), false, "threshold round should start before tapping");
-  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
+  // This threshold fixture validates the reward transition, not the CDP touch transport
+  // (which is already exercised repeatedly above). Use a trusted browser click here.
+  await page.locator("#squish-button").click();
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1000");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
@@ -184,7 +186,8 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "1498"));
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
-  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
+  await page.locator("#squish-button").click();
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1500");
   assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="full"]').click();
