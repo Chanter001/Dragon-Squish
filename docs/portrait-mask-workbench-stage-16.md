@@ -126,3 +126,11 @@ Stage 28 validation gate: **passed**.
 - Mobile Chromium smoke verifies that ZIP restore immediately selects the first canonical bone and that the selected-name display, layer-list selection, and restored pivot controls agree before any manual reselection.
 - Also retains the full-size composite PNG, 35-layer manifest, selected-layer byte-exact export, and malformed-ZIP atomic-preservation checks.
 - Verified by GitHub Actions run 52154290021 (commit 9d7b053874770d5dd0e1437132ccca4894c14f5a), completed / success; the complete isolate-candidate job passed, including the mobile Chromium editor smoke, game smoke, animation tests, and companion/cloud diagnostics.
+
+
+## Stage 29 — portable visibility and opacity state
+
+- Extends the ZIP draft manifest with each layer's visibility boolean and opacity value (0–1).
+- ZIP import validates optional state fields strictly and restores them; older backups without these fields remain compatible with visible/100% defaults.
+- Mobile Chromium smoke exports a hidden root layer and a pelvis layer at 35% opacity, inspects the manifest values, restores the ZIP, and verifies the visibility checkbox and opacity control/label match.
+- Validation: pending GitHub Actions run.
