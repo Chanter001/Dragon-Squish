@@ -130,6 +130,16 @@ try{
   const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
   assert.equal(manifest.layers.length,35);
   assert.equal(manifest.status,"all-images-present-pivots-unverified");
+  const selectedLayerPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const selectedLayerDownload=await selectedLayerPromise;
+  assert.equal(selectedLayerDownload.suggestedFilename(),"companion.png","single-layer export should use the selected bone name");
+  const selectedLayerPath=await selectedLayerDownload.path();
+  const selectedLayerBytes=await readFile(selectedLayerPath);
+  assert.equal(selectedLayerBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a","single-layer export should remain a PNG");
+  assert.equal(selectedLayerBytes.readUInt32BE(16),1254,"single-layer export must retain full canvas width");
+  assert.equal(selectedLayerBytes.readUInt32BE(20),1254,"single-layer export must retain full canvas height");
+  assert.ok(selectedLayerBytes.length>100,"single-layer export should contain image data");
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
