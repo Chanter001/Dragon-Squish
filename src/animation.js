@@ -62,8 +62,19 @@ function relativeAffineTransform(world, bind) {
   return { a, b, c, d, x, y };
 }
 
-function affineCss(transform) {
-  return `matrix(${cssNumber(transform.a)}, ${cssNumber(transform.b)}, ${cssNumber(transform.c)}, ${cssNumber(transform.d)}, ${cssNumber(transform.x)}, ${cssNumber(transform.y)})`;
+function affineCss(transform, geometry = null) {
+  // CSS applies transform-origin around the authored pivot. The rig matrix
+  // already maps centered canvas coordinates, so compensate its translation
+  // to keep the resulting CSS transform exactly equal to that affine map.
+  let x = transform.x;
+  let y = transform.y;
+  if (geometry) {
+    const pivotX = geometry.pivotX - geometry.canvasWidth / 2;
+    const pivotY = geometry.pivotY - geometry.canvasHeight / 2;
+    x += pivotX - transform.a * pivotX - transform.c * pivotY;
+    y += pivotY - transform.b * pivotX - transform.d * pivotY;
+  }
+  return `matrix(${cssNumber(transform.a)}, ${cssNumber(transform.b)}, ${cssNumber(transform.c)}, ${cssNumber(transform.d)}, ${cssNumber(x)}, ${cssNumber(y)})`;
 }
 
 function validateLayerGeometry(geometry) {
@@ -143,7 +154,7 @@ export class CharacterAnimationController {
       const world = this.rig.getWorld(definition.name);
       const delta = relativeAffineTransform(world, bone.bind);
       bone.element.style.transform =
-        `translate(-50%, -50%) ${affineCss(delta)} ${bone.baseTransform}`;
+        `translate(-50%, -50%) ${affineCss(delta, bone.geometry)} ${bone.baseTransform}`;
     }
 
     // The facial SVG uses the same full-canvas coordinates as the head layer.
@@ -164,7 +175,7 @@ export class CharacterAnimationController {
       this.expressionOverlay.style.transformOrigin =
         `${pivotX / canvasWidth * 100}% ${pivotY / canvasHeight * 100}%`;
       this.expressionOverlay.style.transform =
-        `translate(-50%, -50%) ${affineCss(delta)}`;
+        `translate(-50%, -50%) ${affineCss(delta, head.geometry)}`;
     } else if (this.expressionOverlay) {
       this.expressionOverlay.style.transform = "";
     }
