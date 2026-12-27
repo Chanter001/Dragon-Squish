@@ -55,6 +55,39 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "498"));
   await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
+
+  // Check common narrow phones and landscape orientation for horizontal overflow
+  // and keep the primary touch controls comfortably reachable.
+  for (const viewport of [
+    { width: 320, height: 720 },
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+    { width: 844, height: 390 }
+  ]) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => ({
+      viewportWidth: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      tap: (() => {
+        const rect = document.querySelector("#squish-button").getBoundingClientRect();
+        return { width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+      })(),
+      start: (() => {
+        const rect = document.querySelector("#start-button").getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      })()
+    }));
+    assert.ok(layout.documentWidth <= layout.viewportWidth,
+      `horizontal overflow at ${viewport.width}x${viewport.height}: ${JSON.stringify(layout)}`);
+    assert.ok(layout.tap.width >= 44 && layout.tap.height >= 44,
+      "character touch target must remain at least 44x44 CSS pixels");
+    assert.ok(layout.start.height >= 44,
+      "round start button must remain at least 44 CSS pixels tall");
+    assert.ok(layout.tap.left >= 0 && layout.tap.right <= layout.viewportWidth,
+      "character touch target must remain inside the viewport");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.locator("#timer").innerText(), "30s");
   assert.equal(await page.locator("#squish-button").isDisabled(), true);
 
