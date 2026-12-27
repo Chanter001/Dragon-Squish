@@ -51,6 +51,10 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     }
     const width = bytes.readUInt32BE(16);
     const height = bytes.readUInt32BE(20);
+    const colorType = bytes[25];
+    if (colorType !== 4 && colorType !== 6) {
+      errors.push(`Bone ${String(layer.bone)} PNG must include an alpha channel for transparent compositing (PNG color type 4 or 6).`);
+    }
     if (width !== layer.width || height !== layer.height) {
       errors.push(`Bone ${String(layer.bone)} PNG is ${width}x${height}, manifest declares ${layer.width}x${layer.height}.`);
     }
