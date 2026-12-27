@@ -28,3 +28,9 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .mask-canvas-wrap canvas{transform-origin:center center;will-change:transform}
 .mask-controls button[disabled]{opacity:.35;cursor:not-allowed}
 #mask-zoom-value{min-width:42px;color:var(--pink);font-size:10px;text-align:center}
+
+/* Presentation-only backgrounds; never paint into the mask canvas. */
+.mask-canvas-wrap[data-mask-background="checker"]{background-color:#322a3c;background-image:linear-gradient(45deg,#ffffff12 25%,transparent 25%),linear-gradient(-45deg,#ffffff12 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ffffff12 75%),linear-gradient(-45deg,transparent 75%,#ffffff12 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
+.mask-canvas-wrap[data-mask-background="light"]{background:#f4f0e9;background-image:none}
+.mask-canvas-wrap[data-mask-background="dark"]{background:#111018;background-image:none}
+.preview-background-label{font-size:10px;color:var(--muted);padding:0 3px}
