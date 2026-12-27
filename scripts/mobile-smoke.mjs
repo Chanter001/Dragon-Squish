@@ -63,13 +63,20 @@ try {
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "500");
+
+  // Keyboard activation must remain available immediately after a touch.
+  await page.locator("#squish-button").focus();
+  await page.keyboard.press("Enter");
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "502");
+
   await page.locator("#squish-button").click({ button: "right" });
-  assert.equal((await page.locator("#round-score").innerText()).trim(), "002", "right click must not score");
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "004", "right click must not score");
 
   // Two concurrent touch contacts must each produce exactly one +2 score.
   await dispatchTouches(context, page, page.locator("#squish-button"), [[-12, 0], [12, 0]]);
-  assert.equal((await page.locator("#round-score").innerText()).trim(), "006");
-  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "504");
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "008");
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "506");
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
 
   await page.locator('[data-reward="encourage"]').click();
