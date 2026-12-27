@@ -457,7 +457,7 @@ $("exportAll").onclick=async()=>{
 
 $("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
-$("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json")};
+$("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",current,draft:draft.map(p=>[p[0],p[1]]),bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json");$("status").textContent="工作进度已导出：包含35层状态、当前骨骼与未闭合选区草稿。"};
 $("manifest").onclick=()=>{
  saveFields();
  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
@@ -473,6 +473,8 @@ $("import").onchange=async e=>{try{
  const file=e.target.files?.[0];if(!file)throw Error("没有选择文件");
  const data=JSON.parse(await file.text());
  if(data.width!==W||data.height!==H||!data.bones||typeof data.bones!=="object")throw Error("画布尺寸或数据格式不匹配");
+ const nextCurrent=data.current??"root";if(!bones.some(([name])=>name===nextCurrent))throw Error("当前骨骼无效："+nextCurrent);
+ const nextDraft=data.draft??[];if(!Array.isArray(nextDraft)||nextDraft.length>10000||nextDraft.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H))throw Error("未闭合选区草稿无效");
  const staged={};const zOrders=new Set();
  for(const [name] of bones){
   const part=data.bones[name];if(!part)throw Error("缺少骨骼数据："+name);
@@ -483,7 +485,7 @@ $("import").onchange=async e=>{try{
   staged[name]={polygons:part.polygons.map(poly=>poly.map(p=>[p[0],p[1]])),brushStrokes:brushStrokes.map(st=>({mode:st.mode,radius:st.radius,points:st.points.map(p=>[p[0],p[1]])})),pivotX:part.pivotX,pivotY:part.pivotY,zIndex:part.zIndex};
  }
  for(const [name] of bones)state[name]=staged[name];
- draft=[];undoStack.length=0;redoStack.length=0;loadFields();redraw();updateHistoryButtons();$("status").textContent="工作进度已完整校验并载入 · 35 个骨骼";
+ current=nextCurrent;select.value=current;draft=nextDraft.map(p=>[p[0],p[1]]);undoStack.length=0;redoStack.length=0;loadFields();redraw();updateHistoryButtons();$("status").textContent="工作进度已完整校验并载入 · 35 个骨骼 · 当前："+current+" · 草稿点："+draft.length;
  }catch(err){$("status").textContent="导入失败，原工作进度未更改："+err.message}finally{e.target.value=""}};
 document.addEventListener("keydown",event=>{
  const target=event.target;
