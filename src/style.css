@@ -218,3 +218,16 @@
 .combo-indicator.combo-fire.show{animation:combo-fire-pulse .55s ease-in-out infinite alternate}
 @keyframes combo-fire-pulse{from{filter:brightness(1);box-shadow:0 8px 24px #ff5c9c44}to{filter:brightness(1.18);box-shadow:0 8px 32px #ff5c9c88,0 0 26px #ff86b877}}
 @media(prefers-reduced-motion:reduce){.combo-indicator.combo-fire.show{animation:none}}
+
+/* A compact gallery makes saved reward milestones visible and revisitable. */
+.saved-collection{margin-top:18px;padding:14px;border:1px solid #ffffff14;border-radius:16px;background:#ffffff06}
+.saved-collection-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.saved-collection-heading h3{margin:0;color:#f8e8f2;font-size:12px}
+.saved-collection-heading>span{color:var(--pink2);font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
+.saved-collection-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.saved-collection-empty{grid-column:1/-1;margin:0;padding:10px 4px;color:#93869f;font-size:10px;line-height:1.6}
+.saved-reward-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:11px;border:1px solid #ffadd044;border-radius:12px;background:linear-gradient(145deg,#ff91bd14,#c39bff0a);color:var(--text);text-align:left;cursor:pointer}
+.saved-reward-card strong{font-size:11px}
+.saved-reward-card small{font-size:9px;line-height:1.5;color:#c5aec5}
+.saved-reward-card:active{transform:scale(.98)}
+.saved-reward-card:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
