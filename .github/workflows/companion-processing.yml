@@ -19,6 +19,7 @@ on:
       - "scripts/experiment-companion-cloud-loop.py"
       - "scripts/experiment-companion-cloud-touch-response.py"
       - "scripts/experiment-companion-cloud-combined-motion.py"
+      - "scripts/experiment-mobile-smoke.mjs"
       - "src/companion-animation.js"
       - "test/**"
       - "src/rig.js"
