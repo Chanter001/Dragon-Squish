@@ -163,3 +163,26 @@ test("rejects decoded PNGs whose pixel dimensions differ from the shared rig can
   assert.equal(root.master.hidden, false);
   assert.equal(root.children.length, 0);
 });
+
+test("normalizes synchronous image construction and src assignment failures", async () => {
+  const cases = [
+    class ThrowingConstructorImage {
+      constructor() { throw new Error("simulated image constructor failure"); }
+    },
+    class ThrowingSourceImage extends FakeImage {
+      set src(value) { throw new Error("simulated src assignment failure"); }
+    }
+  ];
+
+  for (const ImageCtor of cases) {
+    const root = makeRoot();
+    const result = await loadPortraitLayers({
+      root, controller: controllerStub(), ImageCtor,
+      fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+    });
+    assert.equal(result.mounted, false);
+    assert.equal(result.reason, "layer-load-failed");
+    assert.equal(root.master.hidden, false);
+    assert.equal(root.children.length, 0);
+  }
+});
