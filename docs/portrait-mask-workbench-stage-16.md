@@ -1,4 +1,4 @@
-# Portrait mask workbench — stages 16 to 21
+# Portrait mask workbench — stages 16 to 22
 
 ## Stage 16 — editing history and viewport
 
@@ -42,7 +42,17 @@ Stage 19 validation gate: **passed**.
 
 Stage 20 validation gate: **passed**.
 
-## Stage 21 — byte-exact single-layer export (implementation in progress)
+## Stage 21 — byte-exact single-layer export
+
+- Mobile Chromium smoke compares the downloaded selected-layer PNG byte-for-byte with the original imported fixture.
+- This verifies that the export path does not recompress, resize, or otherwise mutate source PNG bytes.
+- Verified by GitHub Actions run 52151104556 (commit 6510c54b48aafb35c45db6b723ffdce2d3fd3148), completed / success.
+
+Stage 21 validation gate: **passed**.
+
+## Stage 22 — byte-exact ZIP layer packaging (implementation in progress)
+
+- Extends ZIP smoke coverage to parse each stored PNG entry and compare all 35 exported layers byte-for-byte with the imported source fixture.
 
 - Extends the mobile Chromium smoke to compare the downloaded selected-layer PNG byte-for-byte with the original imported fixture.
 - This verifies that the export path does not recompress, resize, or otherwise mutate source PNG bytes.
