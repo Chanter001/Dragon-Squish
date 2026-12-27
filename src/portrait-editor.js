@@ -67,6 +67,12 @@ async function removeSavedMaskDraft(bone){
     tx.onerror=()=>reject(tx.error||new Error("删除本地草稿失败"));
   });
 }
+function invalidateMaskEditorState(bone){
+  maskDraftEpochs.set(bone,(maskDraftEpochs.get(bone)||0)+1);
+  maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);
+  if(selected===bone){maskDraft=null;maskLoadVersion++;$("mask-save").disabled=true;updateHistoryButtons();}
+  removeSavedMaskDraft(bone).catch(error=>note("旧蒙版草稿清理失败："+error.message,true));
+}
 function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
 function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
 function applyMaskView(){maskPreview.style.transform=`translate(${maskPanX}px,${maskPanY}px) scale(${maskZoom})`;$("mask-zoom-value").textContent=Math.round(maskZoom*100)+"%";}
@@ -131,6 +137,7 @@ async function importFiles(files){
     try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{if(isLatestImport())ignored.push(file.name+"（无法解码）");continue;}
     if(!isLatestImport()){bitmap.close?.();continue;}
     layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);
+    invalidateMaskEditorState(bone);
     const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
     layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627});
     selected=bone;accepted++;
@@ -328,6 +335,7 @@ async function importZipBackup(file){
     }
     // Ownership transfers only after render succeeds; old bitmaps/URLs are now safe to release.
     for(const [,layer] of previousLayers){revoke(layer);layer.bitmap.close?.();}
+    for(const bone of BONES)invalidateMaskEditorState(bone);
     staged.clear();
     note("ZIP 备份恢复完成：35 层 PNG 已解码，骨骼顺序与 Pivot 已恢复；Pivot 仍需视觉验收。");
   }catch(error){for(const layer of staged.values()){revoke(layer);layer.bitmap.close?.();}throw error;}
