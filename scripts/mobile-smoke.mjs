@@ -443,6 +443,12 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.equal(qualityReport.layers.length, 35);
   assert.equal(qualityReport.layers[0].bone, "root");
   assert.ok(qualityReport.layers.every(layer => layer.pixels.visible > 0 && layer.pixels.bounds));
+  await workbench.locator("#auditComposite").click();
+  await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("最大单像素叠层数 35"));
+  const overlapStatus = await workbench.locator("#status").innerText();
+  assert.match(overlapStatus, /35层重叠像素/);
+  assert.match(overlapStatus, /最大单像素叠层数 35/);
+  assert.match(overlapStatus, /重叠可能是正常遮挡/);
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
   }
