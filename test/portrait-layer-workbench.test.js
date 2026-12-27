@@ -85,8 +85,9 @@ test("workbench exports a structured quality report for all 35 layers", () => {
   assert.match(html, /id="exportAudit">导出35层质量报告/);
   assert.match(html, /function buildLayerQualityReport\(\)/);
   assert.match(html, /reportType:"dragon-squish-portrait-layer-quality"/);
-  assert.match(html, /schemaVersion:1/);
+  assert.match(html, /schemaVersion:2/);
   assert.match(html, /totalLayers:layers\.length/);
+  assert.match(html, /duplicateSilhouettes:duplicateSilhouetteCount/);
   assert.match(html, /layersMissingSelections:/);
   assert.match(html, /visibleRatio:pixels\.ratio/);
   assert.match(html, /touchesCanvasEdge:pixels\.touches/);
@@ -96,6 +97,14 @@ test("workbench exports a structured quality report for all 35 layers", () => {
   assert.match(html, /报告不代表美术完整性验收/);
 });
 
+
+test("35-layer quality report detects identical alpha silhouettes and verifies hash matches pixel-by-pixel", () => {
+  assert.match(html, /const alphaMask=new Uint8Array\(W\*H\)/);
+  assert.match(html, /hashA=Math\.imul\(hashA\^alpha,16777619\)/);
+  assert.match(html, /candidate\.mask\.every\(\(alpha,index\)=>alpha===layer\.silhouette\.mask\[index\]\)/);
+  assert.match(html, /duplicate-alpha-silhouette:/);
+  assert.match(html, /duplicateSilhouettes:duplicateSilhouetteCount/);
+});
 
 test("overlap heatmap visualizes uncovered, single, multi-layer and coverage-boundary hints", () => {
   assert.match(html, /id="toggleHeatmap" aria-pressed="false">重叠热力图/);
