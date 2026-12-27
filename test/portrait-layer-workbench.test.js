@@ -128,3 +128,18 @@ test("overlap heatmap can be exported as a full-size PNG without changing projec
   assert.match(html, /1254×1254 重叠热力图 PNG/);
   assert.match(html, /颜色不是美术错误判定/);
 });
+
+
+test("workbench provides undo, redo and draft-cancel keyboard shortcuts without intercepting form fields", () => {
+  const start = html.indexOf('document.addEventListener("keydown"');
+  const end = html.indexOf("source.onload=", start);
+  const implementation = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /target\?\.closest\?\.\("input,select,textarea,\[contenteditable='true'\]"\)/);
+  assert.match(implementation, /event\.ctrlKey\|\|event\.metaKey/);
+  assert.match(implementation, /event\.key\.toLowerCase\(\)==="z"\|\|event\.key\.toLowerCase\(\)==="y"/);
+  assert.match(implementation, /event\.key\.toLowerCase\(\)==="y"\|\|\(event\.key\.toLowerCase\(\)==="z"&&event\.shiftKey\)/);
+  assert.match(implementation, /else undo\(\)/);
+  assert.match(implementation, /event\.key==="Escape"&&draft\.length/);
+  assert.match(implementation, /已取消当前未闭合选区/);
+});
