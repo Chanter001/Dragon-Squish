@@ -27,8 +27,10 @@ async function readSavedMaskDraft(bone){
   });
 }
 const maskSaveQueues=new Map();
+let maskSaveVersion=0,maskCompletedSaveVersion=0;
 function persistMaskDraft(bone,draft){
   if(!bone||!draft)return Promise.resolve();
+  const saveVersion=++maskSaveVersion;
   const previous=maskSaveQueues.get(bone)||Promise.resolve();
   const next=previous.catch(()=>{}).then(async()=>{
     const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
@@ -37,7 +39,11 @@ function persistMaskDraft(bone,draft){
     return new Promise((resolve,reject)=>{
       const tx=db.transaction("drafts","readwrite");
       tx.objectStore("drafts").put({blob,savedAt:Date.now()},bone);
-      tx.oncomplete=()=>resolve();
+      tx.oncomplete=()=>{
+        maskCompletedSaveVersion=Math.max(maskCompletedSaveVersion,saveVersion);
+        document.documentElement.dataset.maskSavedVersion=String(maskCompletedSaveVersion);
+        resolve();
+      };
       tx.onerror=()=>reject(tx.error||new Error("本地草稿写入失败"));
       tx.onabort=()=>reject(tx.error||new Error("本地草稿写入中断"));
     });
