@@ -326,7 +326,7 @@ try{
   });
   // Restore the current-format archive before testing malformed optional state fields.
   await page.locator("#import-zip").setInputFiles({name:"current-format-reset.zip",mimeType:"application/zip",buffer:zip});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"));
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成")&&document.querySelector('[aria-label="root 可见"]')?.checked===false,{timeout:10000});
   const replacementAudit=await page.evaluate(()=>{
     URL.revokeObjectURL=window.__stage32OriginalRevoke;
     ImageBitmap.prototype.close=window.__stage32OriginalBitmapClose;
