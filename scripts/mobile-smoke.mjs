@@ -512,11 +512,10 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
       else if (pixels[i] === 215 && pixels[i + 1] === 80) colors.overlap4Plus++;
       else if (pixels[i] === 80 && pixels[i + 1] === 235) colors.boundary++;
     }
-    return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors };
+    return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors, gaps: latestCoverageGaps };
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
-  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels; diagnostics: " + JSON.stringify({ ...heatmapDiagnostics, gaps: latestCoverageGaps }));
-  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
+  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels; diagnostics: " + JSON.stringify(heatmapDiagnostics));
   for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
     assert.ok(heatmapDiagnostics.colors[category] > 0,
       "heatmap should render " + category + " pixels: " + JSON.stringify(heatmapDiagnostics.colors));
