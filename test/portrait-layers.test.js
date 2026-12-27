@@ -5,6 +5,8 @@ import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 
 function completeManifest() {
   return {
+    width: 1254,
+    height: 1254,
     layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
       bone: bone.name,
       src: `./assets/portrait-layers/${bone.name}.png`,
@@ -21,6 +23,19 @@ test("portrait layer manifest requires every unique bone, shared canvas and pivo
   const result = validatePortraitLayerManifest(completeManifest());
   assert.equal(result.valid, true);
   assert.deepEqual(result.canvas, { width: 1254, height: 1254 });
+});
+
+test("portrait layer manifest requires the approved top-level canvas dimensions", () => {
+  const missing = completeManifest();
+  delete missing.width;
+  const wrong = completeManifest();
+  wrong.width = 1024;
+  wrong.height = 1024;
+  for (const manifest of [missing, wrong]) {
+    const result = validatePortraitLayerManifest(manifest);
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error => error.includes("must declare the approved 1254x1254 canvas dimensions")));
+  }
 });
 
 test("portrait layer manifest rejects missing and duplicate bones", () => {
