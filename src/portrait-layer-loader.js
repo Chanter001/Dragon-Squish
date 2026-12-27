@@ -31,12 +31,21 @@ export async function loadPortraitLayers({
   if (!master) return { mounted: false, reason: "master-portrait-missing" };
 
   const ordered = [...manifest.layers].sort((a, b) => a.zIndex - b.zIndex);
+  // Image construction and src assignment can throw synchronously in browsers
+  // (for example under memory pressure or a patched image implementation).
+  // Normalize those failures to the same per-layer null result as onerror so
+  // Promise.all never rejects and the master portrait remains the safe fallback.
   const decoded = await Promise.all(ordered.map(layer => new Promise(resolve => {
-    const image = new ImageCtor();
-    image.onload = () => resolve({ layer, image });
-    image.onerror = () => resolve(null);
-    image.src = layer.src;
-    if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+    let image;
+    try {
+      image = new ImageCtor();
+      image.onload = () => resolve({ layer, image });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+      if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+    } catch {
+      resolve(null);
+    }
   })));
   if (decoded.some(item => !item)) {
     return { mounted: false, reason: "layer-load-failed" };
