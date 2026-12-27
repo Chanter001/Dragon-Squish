@@ -184,7 +184,8 @@ $("import").onchange=async e=>{try{
   if(!Array.isArray(part.polygons)||!Number.isInteger(part.pivotX)||!Number.isInteger(part.pivotY)||part.pivotX<0||part.pivotX>=W||part.pivotY<0||part.pivotY>=H||!Number.isInteger(part.zIndex))throw Error("骨骼参数无效："+name);
   if(zOrders.has(part.zIndex))throw Error("Z 顺序重复："+part.zIndex);zOrders.add(part.zIndex);
   for(const poly of part.polygons){if(!Array.isArray(poly)||poly.length<3||poly.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H))throw Error("多边形坐标无效："+name)}
-  staged[name]={polygons:part.polygons.map(poly=>poly.map(p=>[p[0],p[1]])),pivotX:part.pivotX,pivotY:part.pivotY,zIndex:part.zIndex};
+  const brushStrokes=part.brushStrokes??[];if(!Array.isArray(brushStrokes)||brushStrokes.some(st=>!st||!["paint","erase"].includes(st.mode)||!Number.isFinite(st.radius)||st.radius<1||st.radius>200||!Array.isArray(st.points)||!st.points.length||st.points.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H)))throw Error("笔刷数据无效："+name);
+  staged[name]={polygons:part.polygons.map(poly=>poly.map(p=>[p[0],p[1]])),brushStrokes:brushStrokes.map(st=>({mode:st.mode,radius:st.radius,points:st.points.map(p=>[p[0],p[1]])})),pivotX:part.pivotX,pivotY:part.pivotY,zIndex:part.zIndex};
  }
  for(const [name] of bones)state[name]=staged[name];
  draft=[];undoStack.length=0;redoStack.length=0;loadFields();redraw();updateHistoryButtons();$("status").textContent="工作进度已完整校验并载入 · 35 个骨骼";
