@@ -456,12 +456,14 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   await overlapDownload.saveAs(overlapReportPath);
   const overlapReport = JSON.parse(readFileSync(overlapReportPath, "utf8"));
   assert.equal(overlapReport.reportType, "dragon-squish-composite-overlap-audit");
-  assert.equal(overlapReport.schemaVersion, 1);
+  assert.equal(overlapReport.schemaVersion, 2);
   assert.equal(overlapReport.canvas.width, 1254);
   assert.equal(overlapReport.overlap.layerCount, 35);
   assert.equal(overlapReport.overlap.maxLayersPerPixel, 35);
   assert.ok(overlapReport.overlap.overlapPixels > 0);
   assert.ok(overlapReport.overlap.distribution["4+"] > 0);
+  assert.ok(overlapReport.coverageGaps && Number.isInteger(overlapReport.coverageGaps.totalRegions), "overlap report must include connected coverage gap statistics");
+  assert.equal(overlapReport.coverageGaps.connectivity, 8);
   assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
   // Find fully visible source-image patches so heatmap classes are tested on real artwork pixels.
