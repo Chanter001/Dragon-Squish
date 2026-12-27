@@ -69,7 +69,7 @@ try{
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>window.__stage40Started===true,{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:small});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("PNG 文件不完整"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("尺寸 16×16"),{timeout:10000});
   await page.evaluate(()=>window.__stage40Release());
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
