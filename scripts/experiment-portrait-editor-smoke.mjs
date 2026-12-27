@@ -191,6 +191,7 @@ try{
   assert.equal(selectedLayerBytes.readUInt32BE(16),1254,"single-layer export must retain full canvas width");
   assert.equal(selectedLayerBytes.readUInt32BE(20),1254,"single-layer export must retain full canvas height");
   assert.ok(selectedLayerBytes.length>100,"single-layer export should contain image data");
+  assert.deepEqual(selectedLayerBytes,red,"single-layer export must preserve every byte of the imported PNG without recompression or preview-side effects");
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
