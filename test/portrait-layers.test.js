@@ -91,7 +91,8 @@ test("portrait layer manifest rejects a uniformly scaled canvas that differs fro
 test("portrait layer manifest rejects reused image files and bone/file mismatches", () => {
   const manifest = completeManifest();
   manifest.layers[1].src = manifest.layers[0].src;
-  manifest.layers[2].src = "./assets/portrait-layers/not-the-tail.png";
+  const tailTip = manifest.layers.find(layer => layer.bone === "tail-tip");
+  tailTip.src = "./assets/portrait-layers/not-the-tail.png";
   const result = validatePortraitLayerManifest(manifest);
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.startsWith("Duplicate image source")));
