@@ -45,9 +45,15 @@ async function importFiles(files){
     const bone=basename(file.name);
     if(!BONES.includes(bone)){ignored.push(file.name+"（文件名不匹配）");continue;}
     if(file.type&&file.type!=="image/png"){ignored.push(file.name+"（不是 PNG）");continue;}
+    if(file.size<24){ignored.push(file.name+"（PNG 文件不完整）");continue;}
+    const header=new Uint8Array(await file.slice(0,24).arrayBuffer());
+    const signature=[137,80,78,71,13,10,26,10];
+    if(!signature.every((value,index)=>header[index]===value)){ignored.push(file.name+"（PNG 签名无效）");continue;}
+    const dimensions=new DataView(header.buffer,header.byteOffset,header.byteLength);
+    const width=dimensions.getUint32(16,false),height=dimensions.getUint32(20,false);
+    if(width!==WIDTH||height!==HEIGHT){ignored.push(file.name+`（尺寸 ${width}×${height}）`);continue;}
     let bitmap;
-    try{bitmap=await createImageBitmap(file);}catch{ignored.push(file.name+"（无法解码）");continue;}
-    if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();ignored.push(file.name+`（尺寸 ${bitmap.width}×${bitmap.height}）`);continue;}
+    try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{ignored.push(file.name+"（无法解码）");continue;}
     const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
     layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627});
     selected=bone;accepted++;
@@ -84,7 +90,20 @@ $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!
 $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
 function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
 $("remove-layer").addEventListener("click",()=>{const l=layers.get(selected);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(selected);note("已移除 "+selected);render();});
-$("export-composite").addEventListener("click",()=>canvas.toBlob(blob=>{if(blob)download(blob,"dragon-portrait-composite.png");else note("合成 PNG 导出失败。",true);},"image/png"));
+async function exportComposite(){
+  const output=document.createElement("canvas");output.width=WIDTH;output.height=HEIGHT;
+  const outputContext=output.getContext("2d",{alpha:true});
+  for(const bone of order){
+    const layer=layers.get(bone);if(!layer?.visible)continue;
+    const fullSize=await createImageBitmap(layer.blob);
+    try{outputContext.globalAlpha=layer.opacity;outputContext.drawImage(fullSize,0,0,WIDTH,HEIGHT);}
+    finally{fullSize.close?.();}
+  }
+  const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
+  if(!blob)throw new Error("浏览器无法编码合成 PNG");
+  download(blob,"dragon-portrait-composite.png");
+}
+$("export-composite").addEventListener("click",()=>exportComposite().catch(error=>note("合成 PNG 导出失败："+error.message,true)));
 $("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
 $("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
 window.addEventListener("beforeunload",()=>{for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();});
