@@ -267,14 +267,14 @@ function buildOverlapHeatmap(){
  sourceContext.drawImage(source,0,0,W,H);
  const sourceAlpha=sourceContext.getImageData(0,0,W,H).data;
  for(const [bone] of bones){
-  const pixels=layerCanvas(bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  const pixels=layerMaskCanvas(bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
   for(let i=0,p=0;i<pixels.length;i+=4,p++)if(pixels[i+3]>0&&coverage[p]<255)coverage[p]++;
  }
  const out=document.createElement("canvas");out.width=W;out.height=H;
  const context=out.getContext("2d"),image=context.createImageData(W,H),data=image.data;
  for(let p=0;p<coverage.length;p++){
-  if(sourceAlpha[p*4+3]===0)continue;
   const count=coverage[p],i=p*4;
+  if(count===0&&sourceAlpha[i+3]===0)continue;
   if(count===0){data[i]=255;data[i+1]=55;data[i+2]=70;data[i+3]=220;}
   else if(count===1){data[i]=60;data[i+1]=150;data[i+2]=255;data[i+3]=145;}
   else if(count===2){data[i]=40;data[i+1]=220;data[i+2]=145;data[i+3]=165;}
@@ -284,12 +284,12 @@ function buildOverlapHeatmap(){
  // Cyan marks show where adjacent source-visible pixels have different layer counts.
  // This is a coverage boundary hint, not a semantic seam detector.
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const p=y*W+x,i=p*4;if(sourceAlpha[i+3]===0||coverage[p]===0)continue;
+  const p=y*W+x,i=p*4;if(coverage[p]===0)continue;
   const count=coverage[p];
-  const changed=(x>0&&sourceAlpha[(p-1)*4+3]>0&&coverage[p-1]!==count)||
-   (x<W-1&&sourceAlpha[(p+1)*4+3]>0&&coverage[p+1]!==count)||
-   (y>0&&sourceAlpha[(p-W)*4+3]>0&&coverage[p-W]!==count)||
-   (y<H-1&&sourceAlpha[(p+W)*4+3]>0&&coverage[p+W]!==count);
+  const changed=(x>0&&coverage[p-1]!==count)||
+   (x<W-1&&coverage[p+1]!==count)||
+   (y>0&&coverage[p-W]!==count)||
+   (y<H-1&&coverage[p+W]!==count);
   if(changed){data[i]=80;data[i+1]=235;data[i+2]=255;data[i+3]=235;}
  }
  context.putImageData(image,0,0);
@@ -361,11 +361,14 @@ function zipStore(entries){
  return new Blob([...chunks,directory,end],{type:"application/zip"});
 }
 function canvasBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 编码失败")),"image/png"))}
-function layerCanvas(name){
+function layerMaskCanvas(name){
  const s=state[name],mask=document.createElement("canvas");mask.width=W;mask.height=H;const m=mask.getContext("2d");
  for(const poly of s.polygons){m.beginPath();m.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)m.lineTo(...poly[i]);m.closePath();m.fill()}
  for(const stroke of (s.brushStrokes||[])){m.globalCompositeOperation=stroke.mode==="erase"?"destination-out":"source-over";m.strokeStyle="#fff";m.fillStyle="#fff";m.lineWidth=stroke.radius*2;m.lineCap="round";m.lineJoin="round";m.beginPath();stroke.points.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p));if(stroke.points.length===1){m.beginPath();m.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);m.fill()}else m.stroke()}
- const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(mask,0,0);return out;
+ return mask;
+}
+function layerCanvas(name){
+ const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(layerMaskCanvas(name),0,0);return out;
 }
 $("exportAll").onclick=async()=>{
  try{
