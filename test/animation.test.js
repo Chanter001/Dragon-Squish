@@ -295,3 +295,31 @@ test("explicit pose and manual bone edits cancel stale animation frames", () => 
     else globalThis.cancelAnimationFrame = previousCancel;
   }
 });
+
+
+test("applyPose rejects invalid or unknown entries without partially changing the rig", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  controller.applyPose({ head: { rotation: 9 }, tailBase: { rotation: 20 } });
+  const beforeHead = controller.rig.getLocal("head");
+  const beforeTail = controller.rig.getLocal("tail-base");
+  assert.throws(() => controller.applyPose({
+    head: { rotation: 30 }, "tail-base": { x: 12, rotation: Number.NaN }
+  }), TypeError);
+  assert.throws(() => controller.applyPose({
+    head: { rotation: 30 }, missing: { x: 1 }
+  }), /Unknown bone/);
+  assert.deepEqual(controller.rig.getLocal("head"), beforeHead);
+  assert.deepEqual(controller.rig.getLocal("tail-base"), beforeTail);
+});
+
+test("manual bone edits reject non-finite values and zero scales without changing pose", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  controller.registerBone("head", { style: {} });
+  controller.applyPose({ head: { x: 7, rotation: 4 } });
+  const before = controller.rig.getLocal("head");
+  assert.throws(() => controller.setBoneTransform("head", { x: Number.POSITIVE_INFINITY }), TypeError);
+  assert.throws(() => controller.setBoneTransform("head", { scaleX: 0 }), RangeError);
+  assert.deepEqual(controller.rig.getLocal("head"), before);
+});
