@@ -180,6 +180,16 @@ try {
   assert.equal(await workbench.locator("#redo").isDisabled(), true);
 
   const layerCanvas = workbench.locator("#canvas");
+  const fitWidth = await layerCanvas.evaluate(el => el.getBoundingClientRect().width);
+  await workbench.locator("#zoomRange").fill("180");
+  assert.equal(await workbench.locator("#zoomLevel").innerText(), "180%");
+  const enlargedWidth = await layerCanvas.evaluate(el => el.getBoundingClientRect().width);
+  assert.ok(enlargedWidth > fitWidth * 1.7, "zoom control must enlarge the actual drawing canvas");
+  await workbench.locator("#zoomIn").click();
+  assert.equal(await workbench.locator("#zoomLevel").innerText(), "190%");
+  await workbench.locator("#resetView").click();
+  assert.equal(await workbench.locator("#zoomLevel").innerText(), "100%");
+
   await layerCanvas.click({ position: { x: 90, y: 90 } });
   await layerCanvas.click({ position: { x: 180, y: 90 } });
   await layerCanvas.click({ position: { x: 130, y: 180 } });
