@@ -55,3 +55,8 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 37 adds a shared batch generation across ZIP restore and standalone PNG imports. Starting a newer import invalidates a ZIP that is still parsing or decoding; the stale ZIP closes staged resources and cannot replace the active session. Starting a ZIP invalidates pending per-bone PNG imports. The regression test delays the first ZIP image decode, imports a newer PNG, then verifies the newer layer survives and a subsequent full ZIP roundtrip still restores successfully.
 - Latest verified Stage 37 run: [52161408571](https://github.com/Chanter001/Dragon-Squish/actions/runs/52161408571) — completed successfully.
+
+
+- Stage 38 freezes the ZIP export snapshot synchronously before the first asynchronous PNG Blob read. The snapshot captures the ordered bone list, Blob references, pivots, visibility, opacity, availability, and completeness status. Later imports or editor metadata changes cannot mix a newer state into the in-progress archive.
+- Regression coverage delays the first PNG read, changes root Pivot and replaces the root PNG while export is paused, then checks the downloaded ZIP still contains the original click-time PNG bytes and Pivot metadata.
+- Latest verified Stage 38 run: [52162028244](https://github.com/Chanter001/Dragon-Squish/actions/runs/52162028244) — completed successfully.
