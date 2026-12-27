@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { createRequire } from "node:module";
+
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||"/tmp/dragon-playwright/node_modules/playwright");
+const server=spawn("python3",["-m","http.server","4173","--bind","127.0.0.1"],{cwd:process.cwd(),stdio:"ignore"});
+let browser;
+try{
+  let ready=false;
+  for(let i=0;i<40;i++){try{const r=await fetch("http://127.0.0.1:4173/portrait-editor.html");if(r.ok){ready=true;break;}}catch{}await delay(250);}
+  assert.equal(ready,true,"portrait editor server did not start");
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
+  const page=await context.newPage(),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
+  assert.match(await page.title(),/35 层编辑器/);
+  const pngs=await page.evaluate(()=>{
+    const make=color=>{const c=document.createElement("canvas");c.width=1254;c.height=1254;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,1254,1254);return c.toDataURL("image/png").split(",")[1];};
+    return {red:make("#ff0000"),blue:make("#0000ff"),small:(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];})()};
+  });
+  const red=Buffer.from(pngs.red,"base64"),blue=Buffer.from(pngs.blue,"base64"),small=Buffer.from(pngs.small,"base64");
+  await page.locator("#layer-files").setInputFiles([
+    {name:"root.png",mimeType:"image/png",buffer:red},
+    {name:"pelvis.png",mimeType:"image/png",buffer:blue}
+  ]);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="2 / 35 层");
+  let pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[0,0,255,255],"later z-order layer should appear above root");
+  await page.locator("#pivot-x").fill("600");
+  await page.locator("#pivot-x").dispatchEvent("change");
+  assert.equal(await page.locator("#pivot-x").inputValue(),"600");
+  await page.locator("#move-up").click();
+  pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[255,0,0,255],"moving root above pelvis should update composite order");
+  await page.locator('[aria-label="root 可见"]').uncheck();
+  pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[0,0,255,255],"visibility toggle should update composite");
+  await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:small});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent?.includes("尺寸 16×16"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"2 / 35 层","wrong-sized image must not be accepted");
+  const bones=["spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
+  await page.locator("#layer-files").setInputFiles(bones.map(name=>({name:name+".png",mimeType:"image/png",buffer:red})));
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
+  assert.equal(await page.locator("#export-manifest").isDisabled(),false,"manifest export should unlock only after all 35 layers exist");
+  const zipPromise=page.waitForEvent("download");
+  await page.locator("#export-zip").click();
+  const zipDownload=await zipPromise,zipPath=await zipDownload.path();
+  const {readFile}=await import("node:fs/promises");
+  const zip=await readFile(zipPath);
+  assert.equal(zip.readUInt32LE(0),0x04034b50,"ZIP must begin with a valid local file header");
+  assert.ok(zip.includes(Buffer.from("assets/portrait-layers/root.png")),"ZIP should preserve the manifest's asset directory layout");
+  const compositePromise=page.waitForEvent("download");
+  await page.locator("#export-composite").click();
+  const composite=await compositePromise,compositePath=await composite.path();
+  assert.equal((await readFile(compositePath)).subarray(0,8).toString("hex"),"89504e470d0a1a0a","composite export should be a PNG");
+  const manifestPromise=page.waitForEvent("download");
+  await page.locator("#export-manifest").click();
+  const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
+  const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
+  assert.equal(manifest.layers.length,35);
+  assert.equal(manifest.status,"all-images-present-pivots-unverified");
+  assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
+  console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
+  await context.close();
+}finally{if(browser)await browser.close();server.kill("SIGTERM");}
