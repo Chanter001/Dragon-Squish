@@ -466,28 +466,32 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.equal(overlapReport.coverageGaps.connectivity, 8);
   assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
-  // Find fully visible source-image patches so heatmap classes are tested on real artwork pixels.
+  // Build full-canvas masks, then erase local holes to produce deterministic coverage counts on visible artwork.
   const heatmapPatches = await workbench.evaluate(() => {
     const sourceCanvas = document.createElement("canvas"); sourceCanvas.width = W; sourceCanvas.height = H;
     const sourceContext = sourceCanvas.getContext("2d", {willReadFrequently:true});
     sourceContext.drawImage(source, 0, 0, W, H);
     const alpha = sourceContext.getImageData(0, 0, W, H).data;
     const patches = [];
-    for (let y = 1; y < H - 12 && patches.length < 4; y += 6) {
-      for (let x = 1; x < W - 12 && patches.length < 4; x += 6) {
+    for (let y = 1; y < H - 12 && patches.length < 6; y += 5) {
+      for (let x = 1; x < W - 12 && patches.length < 6; x += 5) {
         let solid = true;
         for (let py = y; py < y + 10 && solid; py++) for (let px = x; px < x + 10; px++) {
           if (alpha[(py * W + px) * 4 + 3] === 0) { solid = false; break; }
         }
-        if (solid && patches.every(p => Math.abs(p.x - x) > 14 || Math.abs(p.y - y) > 14)) patches.push({x,y});
+        if (solid && patches.every(p => Math.abs(p.x - x) > 18 || Math.abs(p.y - y) > 18)) patches.push({x,y});
       }
     }
-    if (patches.length !== 4) throw new Error("Could not find four fully visible 10x10 source patches for deterministic heatmap test");
-    const rect = p => [[p.x,p.y],[p.x+10,p.y],[p.x+10,p.y+10],[p.x,p.y+10]];
-    bones.forEach(([name]) => { state[name].polygons = []; state[name].brushStrokes = []; });
-    for (let level = 1; level <= 4; level++) {
-      for (let boneIndex = 0; boneIndex < level; boneIndex++) state[bones[boneIndex][0]].polygons.push(rect(patches[level - 1]));
-    }
+    if (patches.length !== 6) throw new Error("Could not find six separated visible 10x10 source patches");
+    bones.forEach(([name], index) => {
+      state[name].polygons = [[[0,0],[1253,0],[1253,1253],[0,1253]]];
+      state[name].brushStrokes = [];
+      for (let level = 1; level <= 4; level++) {
+        if (index >= level) state[name].brushStrokes.push({mode:"erase",radius:7,points:[[patches[level-1].x+5,patches[level-1].y+5]]});
+      }
+      state[name].brushStrokes.push({mode:"erase",radius:7,points:[[patches[4].x+5,patches[4].y+5]]});
+    });
+    // A sixth patch is retained for the disconnected-component test below.
     return patches;
   });
   await workbench.locator("#toggleHeatmap").click();
@@ -509,6 +513,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
   assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
+  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
   for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
     assert.ok(heatmapDiagnostics.colors[category] > 0,
       "heatmap should render " + category + " pixels: " + JSON.stringify(heatmapDiagnostics.colors));
@@ -520,7 +525,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
     const alpha = sourceContext.getImageData(0, 0, W, H).data;
     const coverage = new Uint8Array(W * H);
     for (let p = 0; p < coverage.length; p++) if (alpha[p * 4 + 3] > 0) coverage[p] = 1;
-    for (const patch of patches.slice(0, 2)) {
+    for (const patch of [patches[4], patches[5]]) {
       for (let y = patch.y; y < patch.y + 5; y++) for (let x = patch.x; x < patch.x + 5; x++) coverage[y * W + x] = 0;
     }
     const result = analyzeCoverageGaps(coverage, alpha);
