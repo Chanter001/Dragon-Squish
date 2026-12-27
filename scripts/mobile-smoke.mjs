@@ -206,6 +206,9 @@ try {
     return best;
   });
   assert.ok(brushPoint, "source image must contain an opaque pixel for mask editing test");
+  // Playwright boundingBox() is frame-relative, while PointerEvent.clientY is viewport-relative.
+  // Bring the canvas into view before converting source coordinates to client coordinates.
+  await layerCanvas.scrollIntoViewIfNeeded();
   const brushBounds = await layerCanvas.boundingBox();
   const toScreen = ([x, y]) => ({
     x: brushBounds.x + x * brushBounds.width / 1254,
