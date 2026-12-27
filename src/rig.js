@@ -129,18 +129,40 @@ export class SkeletonRig {
     const bone = this.bones.get(name);
     if (!bone) return null;
     const local = bone.local;
-    if (!bone.parent) return { ...local };
+    const angle = local.rotation * Math.PI / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const localMatrix = {
+      a: cos * local.scaleX,
+      b: sin * local.scaleX,
+      c: -sin * local.scaleY,
+      d: cos * local.scaleY,
+      x: local.x,
+      y: local.y
+    };
+    if (!bone.parent) {
+      return {
+        ...local,
+        ...localMatrix
+      };
+    }
 
     const parent = this.getWorld(bone.parent);
-    const angle = parent.rotation * Math.PI / 180;
-    const x = local.x * parent.scaleX;
-    const y = local.y * parent.scaleY;
+    const a = parent.a * localMatrix.a + parent.c * localMatrix.b;
+    const b = parent.b * localMatrix.a + parent.d * localMatrix.b;
+    const c = parent.a * localMatrix.c + parent.c * localMatrix.d;
+    const d = parent.b * localMatrix.c + parent.d * localMatrix.d;
+    const x = parent.a * localMatrix.x + parent.c * localMatrix.y + parent.x;
+    const y = parent.b * localMatrix.x + parent.d * localMatrix.y + parent.y;
+    // Keep the legacy decomposed fields for callers that only need an
+    // approximate orientation/scale. Rendering uses the exact affine matrix.
     return {
-      x: parent.x + x * Math.cos(angle) - y * Math.sin(angle),
-      y: parent.y + x * Math.sin(angle) + y * Math.cos(angle),
-      rotation: parent.rotation + local.rotation,
-      scaleX: parent.scaleX * local.scaleX,
-      scaleY: parent.scaleY * local.scaleY
+      x,
+      y,
+      rotation: Math.atan2(b, a) * 180 / Math.PI,
+      scaleX: Math.hypot(a, b),
+      scaleY: Math.hypot(c, d) * (a * d - b * c < 0 ? -1 : 1),
+      a, b, c, d
     };
   }
 
