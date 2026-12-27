@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="exportOverlapAudit">导出拼合与重叠报告</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="exportOverlapAudit">导出拼合与重叠报告</button><button id="toggleHeatmap" aria-pressed="false">重叠热力图</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -59,7 +59,7 @@ const bones=[
 const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d");
 const source=new Image();source.src="../assets/银白龙姬与云灵伙伴(2).png";
 const state=Object.fromEntries(bones.map(([name])=>[name,{polygons:[],brushStrokes:[],pivotX:627,pivotY:627,zIndex:bones.findIndex(x=>x[0]===name)}]));
-let current="root",draft=[],show=true,solo=false,previewLayer=false,previewComposite=false,compositeCanvas=null,zoom=1,tool="polygon",activeStroke=null;
+let current="root",draft=[],show=true,solo=false,previewLayer=false,previewComposite=false,previewHeatmap=false,compositeCanvas=null,heatmapCanvas=null,zoom=1,tool="polygon",activeStroke=null;
 const undoStack=[],redoStack=[];
 const HISTORY_LIMIT=80;
 function snapshot(){return JSON.stringify({state,draft,current})}
@@ -73,14 +73,14 @@ for(const [name,parent] of bones){const o=document.createElement("option");o.val
 function saveFields(){const s=state[current];s.pivotX=+$("pivotX").value;s.pivotY=+$("pivotY").value;s.zIndex=+$("zIndex").value}
 function loadFields(){const s=state[current];$("pivotX").value=s.pivotX;$("pivotY").value=s.pivotY;$("zIndex").value=s.zIndex}
 function redraw(){
- ctx.clearRect(0,0,W,H);if(previewComposite&&compositeCanvas){ctx.globalAlpha=1;ctx.drawImage(compositeCanvas,0,0,W,H)}else if(previewLayer){ctx.globalAlpha=1;ctx.drawImage(layerCanvas(current),0,0,W,H)}else if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);ctx.globalAlpha=1;
+ ctx.clearRect(0,0,W,H);if(previewComposite&&compositeCanvas){ctx.globalAlpha=1;ctx.drawImage(compositeCanvas,0,0,W,H)}else if(previewLayer){ctx.globalAlpha=1;ctx.drawImage(layerCanvas(current),0,0,W,H)}else if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);if(previewHeatmap&&heatmapCanvas){ctx.globalAlpha=.78;ctx.drawImage(heatmapCanvas,0,0,W,H)}ctx.globalAlpha=1;
  if(show&&!previewLayer){for(const [name,s] of Object.entries(state)){if(solo&&name!==current)continue;ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}for(const stroke of (s.brushStrokes||[])){ctx.strokeStyle=stroke.mode==="erase"?"#ff6464":"#55e6a5";ctx.lineWidth=stroke.radius*2;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();stroke.points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(stroke.points.length===1){ctx.beginPath();ctx.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill()}else ctx.stroke()}}}
  if(draft.length){ctx.strokeStyle="#ff75ad";ctx.fillStyle="rgba(255,80,150,.18)";path(draft);ctx.fill();ctx.stroke();for(const p of draft){ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill()}}
  if(!previewLayer){const p=state[current];ctx.beginPath();ctx.arc(p.pivotX,p.pivotY,9,0,Math.PI*2);ctx.strokeStyle="#ff5757";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(p.pivotX-15,p.pivotY);ctx.lineTo(p.pivotX+15,p.pivotY);ctx.moveTo(p.pivotX,p.pivotY-15);ctx.lineTo(p.pivotX,p.pivotY+15);ctx.stroke();}
 }
 function path(points){if(!points.length)return;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);if(points.length>2)ctx.closePath()}
 function coords(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(W,Math.round((e.clientX-r.left)*W/r.width))),Math.max(0,Math.min(H,Math.round((e.clientY-r.top)*H/r.height)))]}
-canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;if(previewComposite||previewLayer){previewComposite=false;previewLayer=false;$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").setAttribute("aria-pressed","false")}const point=coords(e);if(tool==="polygon"){pushHistory();draft.push(point);redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点";return}pushHistory();activeStroke={mode:tool==="eraser"?"erase":"paint",radius:+$("brushSize").value,points:[point]};state[current].brushStrokes.push(activeStroke);if(e.isTrusted&&canvas.setPointerCapture)canvas.setPointerCapture(e.pointerId);redraw()});
+canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;if(previewComposite||previewLayer||previewHeatmap){previewComposite=false;previewLayer=false;previewHeatmap=false;$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").setAttribute("aria-pressed","false");$("toggleHeatmap").setAttribute("aria-pressed","false")}const point=coords(e);if(tool==="polygon"){pushHistory();draft.push(point);redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点";return}pushHistory();activeStroke={mode:tool==="eraser"?"erase":"paint",radius:+$("brushSize").value,points:[point]};state[current].brushStrokes.push(activeStroke);if(e.isTrusted&&canvas.setPointerCapture)canvas.setPointerCapture(e.pointerId);redraw()});
 canvas.addEventListener("pointermove",e=>{if(!activeStroke)return;activeStroke.points.push(coords(e));redraw()});
 function finishStroke(){if(!activeStroke)return;activeStroke=null;redraw();$("status").textContent=current+"：笔刷笔迹已保存"}
 canvas.addEventListener("pointerup",finishStroke);canvas.addEventListener("pointercancel",finishStroke);
@@ -94,7 +94,7 @@ select.onchange=()=>{saveFields();pushHistory();current=select.value;draft=[];lo
 for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=>{saveFields();pushHistory()});$(id).onchange=()=>{saveFields();redraw();updateHistoryButtons()}}
 $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};$("solo").onclick=()=>{solo=!solo;$("solo").textContent=solo?"显示全部骨骼":"仅看当前骨骼";redraw()};
-$("previewLayer").onclick=()=>{previewLayer=!previewLayer;previewComposite=false;$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
+$("previewLayer").onclick=()=>{previewLayer=!previewLayer;previewComposite=false;previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
 function buildComposite(){
  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length)throw Error("尚缺少 "+missing.length+" 个骨骼选区："+missing.join(", "));
@@ -107,7 +107,7 @@ function buildComposite(){
 $("previewComposite").onclick=()=>{
  if(previewComposite){previewComposite=false;$("previewComposite").setAttribute("aria-pressed","false");$("status").textContent="已返回原图工作视图。";redraw();return}
  try{
-  compositeCanvas=buildComposite();previewComposite=true;previewLayer=false;
+  compositeCanvas=buildComposite();previewComposite=true;previewLayer=false;previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");
   $("previewComposite").setAttribute("aria-pressed","true");$("previewLayer").setAttribute("aria-pressed","false");
   $("status").textContent="35层已按 Z 顺序拼合预览。请检查轮廓、接缝、缺损和遮挡；这不是自动视觉验收。";redraw();
  }catch(err){$("status").textContent="暂不能拼合预览："+err.message}
@@ -258,6 +258,52 @@ $("exportOverlapAudit").onclick=()=>{
   download(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),"portrait-composite-overlap-audit.json");
   $("status").textContent="已导出拼合与重叠报告：重叠像素 "+report.overlap.overlapPixels+"；最大叠层数 "+report.overlap.maxLayersPerPixel+"；覆盖率 "+report.coverage.coverage.toFixed(3)+"%。请结合预览人工复核。";
  }catch(err){$("status").textContent="拼合与重叠报告导出失败："+err.message}
+};
+function buildOverlapHeatmap(){
+ buildComposite();
+ const coverage=new Uint8Array(W*H);
+ const sourceCanvas=document.createElement("canvas");sourceCanvas.width=W;sourceCanvas.height=H;
+ const sourceContext=sourceCanvas.getContext("2d",{willReadFrequently:true});
+ sourceContext.drawImage(source,0,0,W,H);
+ const sourceAlpha=sourceContext.getImageData(0,0,W,H).data;
+ for(const [bone] of bones){
+  const pixels=layerCanvas(bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  for(let i=0,p=0;i<pixels.length;i+=4,p++)if(pixels[i+3]>0&&coverage[p]<255)coverage[p]++;
+ }
+ const out=document.createElement("canvas");out.width=W;out.height=H;
+ const context=out.getContext("2d"),image=context.createImageData(W,H),data=image.data;
+ for(let p=0;p<coverage.length;p++){
+  if(sourceAlpha[p*4+3]===0)continue;
+  const count=coverage[p],i=p*4;
+  if(count===0){data[i]=255;data[i+1]=55;data[i+2]=70;data[i+3]=220;}
+  else if(count===1){data[i]=60;data[i+1]=150;data[i+2]=255;data[i+3]=145;}
+  else if(count===2){data[i]=40;data[i+1]=220;data[i+2]=145;data[i+3]=165;}
+  else if(count===3){data[i]=255;data[i+1]=205;data[i+2]=55;data[i+3]=185;}
+  else{data[i]=215;data[i+1]=80;data[i+2]=255;data[i+3]=195;}
+ }
+ // Cyan marks show where adjacent source-visible pixels have different layer counts.
+ // This is a coverage boundary hint, not a semantic seam detector.
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const p=y*W+x,i=p*4;if(sourceAlpha[i+3]===0||coverage[p]===0)continue;
+  const count=coverage[p];
+  const changed=(x>0&&sourceAlpha[(p-1)*4+3]>0&&coverage[p-1]!==count)||
+   (x<W-1&&sourceAlpha[(p+1)*4+3]>0&&coverage[p+1]!==count)||
+   (y>0&&sourceAlpha[(p-W)*4+3]>0&&coverage[p-W]!==count)||
+   (y<H-1&&sourceAlpha[(p+W)*4+3]>0&&coverage[p+W]!==count);
+  if(changed){data[i]=80;data[i+1]=235;data[i+2]=255;data[i+3]=235;}
+ }
+ context.putImageData(image,0,0);
+ return out;
+}
+$("toggleHeatmap").onclick=()=>{
+ if(previewHeatmap){previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");$("status").textContent="已关闭重叠热力图，原图与选区未更改。";redraw();return}
+ try{
+  heatmapCanvas=buildOverlapHeatmap();previewHeatmap=true;previewLayer=false;previewComposite=false;
+  $("previewLayer").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");
+  $("toggleHeatmap").setAttribute("aria-pressed","true");
+  $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=相邻覆盖层数变化（疑似接缝提示）。仅辅助定位，不代表美术判定。";
+  redraw();
+ }catch(err){$("status").textContent="重叠热力图生成失败："+err.message}
 };
 $("auditComposite").onclick=()=>{
  try{
