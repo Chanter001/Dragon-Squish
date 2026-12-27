@@ -148,8 +148,16 @@ export class CharacterAnimationController {
     this.rig = new SkeletonRig();
     this.reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     this.motionTimer = null;
+    this.idleResumeTimer = null;
+    this.idleLoopActive = false;
     this.frameId = null;
     this.pose = new Map();
+    this.visibilityTarget = typeof document === "undefined" ? null : document;
+    this.onVisibilityChange = () => {
+      if (this.visibilityTarget?.hidden) this.stopIdleLoop();
+      else if (this.state === "idle") this.startIdleLoop();
+    };
+    this.visibilityTarget?.addEventListener?.("visibilitychange", this.onVisibilityChange);
   }
 
   registerBone(name, element, parent = null, geometry = null) {
@@ -340,33 +348,37 @@ export class CharacterAnimationController {
     if (!Object.hasOwn(POSES, state)) throw new RangeError(`Unknown animation state: ${state}`);
     if (!this.root) return;
     this.state = state;
+    this.stopIdleLoop();
+    clearTimeout(this.idleResumeTimer);
+    this.idleResumeTimer = null;
     clearTimeout(this.motionTimer);
     this.root.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
+    const returnToIdle = (duration) => {
+      this.state = "idle";
+      this.animateTo("idle", duration);
+      if (!this.reducedMotion) this.resumeIdleAfter(duration);
+    };
     this.animateTo(state, state === "tap" ? 110 : 220);
     if (state === "tap") {
       this.root.classList.add("bounce", "squish", "face-tap");
       this.motionTimer = setTimeout(() => {
         this.root?.classList.remove("bounce", "squish", "face-tap");
-        this.state = "idle";
-        this.animateTo("idle", this.reducedMotion ? 0 : 180);
+        returnToIdle(this.reducedMotion ? 0 : 180);
       }, 380);
     } else if (state === "squish") {
       this.root.classList.add("squish");
       this.motionTimer = setTimeout(() => {
         this.root?.classList.remove("squish");
-        this.state = "idle";
-        this.animateTo("idle", this.reducedMotion ? 0 : 180);
+        returnToIdle(this.reducedMotion ? 0 : 180);
       }, 200);
     } else if (state === "win") {
       this.root.classList.add("win", "face-win");
       this.motionTimer = setTimeout(() => {
         this.root?.classList.remove("win", "face-win");
-        this.state = "idle";
-        this.animateTo("idle", this.reducedMotion ? 0 : 220);
+        returnToIdle(this.reducedMotion ? 0 : 220);
       }, 760);
     } else if (state === "idle") {
-      this.root.classList.remove("bounce", "squish", "win", "face-tap", "face-win");
-      this.animateTo("idle", this.reducedMotion ? 0 : 180);
+      returnToIdle(this.reducedMotion ? 0 : 180);
     }
   }
 
@@ -399,6 +411,9 @@ export class CharacterAnimationController {
 
   reset() {
     clearTimeout(this.motionTimer);
+    clearTimeout(this.idleResumeTimer);
+    this.idleResumeTimer = null;
+    this.stopIdleLoop();
     if (this.frameId !== null) cancelAnimationFrame(this.frameId);
     this.frameId = null;
     this.state = "idle";
