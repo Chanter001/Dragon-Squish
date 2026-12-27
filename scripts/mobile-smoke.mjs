@@ -483,14 +483,17 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
       }
     }
     if (patches.length !== 6) throw new Error("Could not find six separated visible 10x10 source patches");
-    bones.forEach(([name], index) => {
-      state[name].polygons = [[[0,0],[1253,0],[1253,1253],[0,1253]]];
+    bones.forEach(([name]) => {
+      // Give every bone a tiny valid mask so the composite can be built.
+      state[name].polygons = [[[0,0],[2,0],[2,2],[0,2]]];
       state[name].brushStrokes = [];
-      for (let level = 1; level <= 4; level++) {
-        if (index >= level) state[name].brushStrokes.push({mode:"erase",radius:7,points:[[patches[level-1].x+5,patches[level-1].y+5]]});
-      }
-      state[name].brushStrokes.push({mode:"erase",radius:7,points:[[patches[4].x+5,patches[4].y+5]]});
     });
+    // Construct 1/2/3/4-layer patches directly; leave patches 5 and 6 uncovered.
+    for (let level = 1; level <= 4; level++) {
+      const patch = patches[level - 1];
+      const rect = [[patch.x,patch.y],[patch.x+10,patch.y],[patch.x+10,patch.y+10],[patch.x,patch.y+10]];
+      for (let boneIndex = 0; boneIndex < level; boneIndex++) state[bones[boneIndex][0]].polygons.push(rect);
+    }
     // A sixth patch is retained for the disconnected-component test below.
     return patches;
   });
