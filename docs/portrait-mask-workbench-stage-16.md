@@ -78,12 +78,14 @@ Stage 23 validation gate: **passed**.
 
 Stage 24 validation gate: **passed**.
 
+Stage 25 validation gate: **passed**.
+
 ## Stage 25 — corrupted ZIP rejection and atomic restore
 
 - Extends the mobile Chromium smoke with a deliberately corrupted central-directory CRC.
 - Verifies the import is rejected with a clear local/central mismatch error.
 - Confirms the existing 35-layer session and non-default root pivot coordinates remain unchanged after rejection.
-- Validation is pending; do not mark passed until the complete GitHub Actions run succeeds.
+- Verified by GitHub Actions run 52152792517 (commit 0a4675d8d6ffc0dab8ab28f2932226b215bbfd7b), completed / success; the complete isolate-candidate job passed, including the corrupted-ZIP rejection and state-preservation assertions.
 
 ## Validation gate
 
