@@ -1,0 +1,91 @@
+const WIDTH=1254,HEIGHT=1254;
+const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
+const layers=new Map();
+let order=[...BONES],selected=null,master=null;
+const $=id=>document.getElementById(id);
+const canvas=$("preview"),ctx=canvas.getContext("2d",{alpha:true});
+const note=(message,isError=false)=>{$("notice").textContent=message;$("notice").style.color=isError?"#ffb0b0":"#ffd0e4";};
+const basename=name=>name.split(/[\\/]/).pop().replace(/\.png$/i,"").toLowerCase();
+const revoke=layer=>{if(layer?.url)URL.revokeObjectURL(layer.url);};
+function render(){
+  ctx.clearRect(0,0,WIDTH,HEIGHT);
+  if($("show-master").checked&&master){ctx.save();ctx.globalAlpha=.34;ctx.drawImage(master,0,0,WIDTH,HEIGHT);ctx.restore();}
+  for(const bone of order){const layer=layers.get(bone);if(!layer?.visible)continue;ctx.save();ctx.globalAlpha=layer.opacity;ctx.drawImage(layer.bitmap,0,0,WIDTH,HEIGHT);ctx.restore();}
+  $("canvas-count").textContent=`${layers.size} / 35 层`;
+  $("export-composite").disabled=layers.size===0;
+  $("export-zip").disabled=layers.size===0;
+  $("export-manifest").disabled=layers.size!==35;
+  $("check-count").textContent=`${layers.size} / 35 个骨骼 PNG 已导入`;
+  $("check-size").textContent=layers.size? "所有已导入图层均为 1254 × 1254":"统一画布尺寸尚未检查";
+  $("check-pivot").textContent="Pivot 均为临时中心值或人工输入，尚未逐个视觉验收";
+  renderList();renderSettings();
+}
+function renderList(){
+  const list=$("layer-list");list.replaceChildren();
+  for(const bone of order){
+    const layer=layers.get(bone);const row=document.createElement("div");row.className="layer-row"+(selected===bone?" selected":"");
+    const visible=document.createElement("input");visible.type="checkbox";visible.checked=!!layer?.visible;visible.disabled=!layer;visible.setAttribute("aria-label",bone+" 可见");
+    visible.addEventListener("change",()=>{layer.visible=visible.checked;render();});
+    const name=document.createElement("button");name.type="button";name.textContent=bone;name.addEventListener("click",()=>{selected=bone;render();});
+    const state=document.createElement("span");state.className="layer-state"+(layer?" ready":"");state.textContent=layer?"已导入":"待导入";
+    row.append(visible,name,state);list.append(row);
+  }
+}
+function renderSettings(){
+  const layer=layers.get(selected);$("selected-name").textContent=layer?selected:"尚未选择图层";
+  for(const id of ["layer-opacity","pivot-x","pivot-y","move-up","move-down","remove-layer"])$(id).disabled=!layer;
+  if(!layer){$("opacity-value").textContent="100%";$("layer-opacity").value=100;return;}
+  $("layer-opacity").value=Math.round(layer.opacity*100);$("opacity-value").textContent=`${Math.round(layer.opacity*100)}%`;
+  $("pivot-x").value=layer.pivotX;$("pivot-y").value=layer.pivotY;
+  const index=order.indexOf(selected);$("move-up").disabled=index<=0;$("move-down").disabled=index===order.length-1;
+}
+async function importFiles(files){
+  let accepted=0,ignored=[];
+  for(const file of files){
+    const bone=basename(file.name);
+    if(!BONES.includes(bone)){ignored.push(file.name+"（文件名不匹配）");continue;}
+    if(file.type&&file.type!=="image/png"){ignored.push(file.name+"（不是 PNG）");continue;}
+    let bitmap;
+    try{bitmap=await createImageBitmap(file);}catch{ignored.push(file.name+"（无法解码）");continue;}
+    if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();ignored.push(file.name+`（尺寸 ${bitmap.width}×${bitmap.height}）`);continue;}
+    const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
+    layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627});
+    selected=bone;accepted++;
+  }
+  $("layer-files").value="";
+  render();
+  note(`成功导入 ${accepted} 层。${ignored.length?" 未导入："+ignored.join("、"):""}`,ignored.length>0);
+}
+function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
+function zipStore(entries){
+  const encoder=new TextEncoder();const locals=[],centrals=[];let offset=0;
+  for(const entry of entries){
+    const name=encoder.encode(entry.name),data=entry.data,crc=crc32(data),local=new Uint8Array(30+name.length+data.length),lv=new DataView(local.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);local.set(name,30);local.set(data,30+name.length);locals.push(local);
+    const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,name.length,true);cv.setUint32(42,offset,true);central.set(name,46);centrals.push(central);offset+=local.length;
+  }
+  const centralSize=centrals.reduce((sum,x)=>sum+x.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+  return new Blob([...locals,...centrals,end],{type:"application/zip"});
+}
+async function buildEntries(){
+  const entries=[];
+  for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
+  const draft={canvas:{width:WIDTH,height:HEIGHT},status:layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l?.pivotX??null,pivotY:l?.pivotY??null,available:!!l};})};
+  entries.push({name:"portrait-layers.draft.json",data:encoderBytes(JSON.stringify(draft,null,2))});
+  return entries;
+}
+const encoderBytes=value=>new TextEncoder().encode(value);
+$("layer-files").addEventListener("change",event=>importFiles([...event.target.files]));
+$("show-master").addEventListener("change",async()=>{if(!master){try{master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());}catch{note("无法载入主立绘参考图。",true);}}render();});
+$("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
+$("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotX;});
+$("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotY;});
+$("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
+function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
+$("remove-layer").addEventListener("click",()=>{const l=layers.get(selected);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(selected);note("已移除 "+selected);render();});
+$("export-composite").addEventListener("click",()=>canvas.toBlob(blob=>{if(blob)download(blob,"dragon-portrait-composite.png");else note("合成 PNG 导出失败。",true);},"image/png"));
+$("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
+$("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
+window.addEventListener("beforeunload",()=>{for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();});
+render();
