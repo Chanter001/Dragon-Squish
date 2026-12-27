@@ -117,3 +117,20 @@ test("facial expression overlay follows the registered head layer transform", as
     else globalThis.window = previousWindow;
   }
 });
+
+
+test("world matrices preserve affine shear from rotated non-uniform parent scale", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null, scaleX: 2, scaleY: 1, rotation: 90 },
+    { name: "child", parent: "root", x: 5, y: 0, rotation: 45 }
+  ]);
+  const matrix = rig.getWorldMatrix("child");
+  const root2 = Math.SQRT1_2;
+  assert.ok(Math.abs(matrix.a + root2) < 1e-9);
+  assert.ok(Math.abs(matrix.b - 2 * root2) < 1e-9);
+  assert.ok(Math.abs(matrix.c + root2) < 1e-9);
+  assert.ok(Math.abs(matrix.d + 2 * root2) < 1e-9);
+  assert.equal(matrix.e, 0);
+  assert.equal(matrix.f, 10);
+  assert.equal(rig.getWorldMatrix("missing"), null);
+});
