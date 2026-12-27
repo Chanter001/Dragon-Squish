@@ -202,3 +202,12 @@ test("left and right wings remain independently controllable from the chest anch
   assert.equal(right.scaleY, 1.1);
   assert.ok(left.x < 0 && right.x > 0);
 });
+
+
+test("setLocal validates a complete patch before changing any transform", () => {
+  const rig = new SkeletonRig();
+  const before = rig.getLocal("head");
+  assert.throws(() => rig.setLocal("head", { x: 25, rotation: Number.NaN }), TypeError);
+  assert.throws(() => rig.setLocal("head", { y: 12, scaleX: 0 }), RangeError);
+  assert.deepEqual(rig.getLocal("head"), before);
+});
