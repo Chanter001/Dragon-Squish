@@ -22,8 +22,28 @@ jobs:
           node-version: 20
       - name: Run project tests
         run: npm test
+  mobile-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: npm install --prefix /tmp/dragon-playwright playwright@1.56.1 --no-save --no-package-lock
+      - name: Install Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/dragon-playwright-browsers
+        run: /tmp/dragon-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run mobile browser end-to-end smoke test
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/dragon-playwright/node_modules/playwright
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/dragon-playwright-browsers
+        run: node scripts/mobile-smoke.mjs
   deploy:
-    needs: test
+    needs: [test, mobile-smoke]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
