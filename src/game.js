@@ -12,8 +12,8 @@ const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score
 const animation=new CharacterAnimationController(ui.character);
 const comboIndicator=$("combo-indicator");
 let comboCount=0,lastTapAt=0,comboTimerId=null;
-function resetCombo(){clearTimeout(comboTimerId);comboTimerId=null;comboCount=0;lastTapAt=0;comboIndicator?.classList.remove("show");if(comboIndicator)comboIndicator.textContent="";}
-function updateCombo(now){comboCount=now-lastTapAt<=1100?comboCount+1:1;lastTapAt=now;clearTimeout(comboTimerId);if(comboCount>=3&&comboIndicator){comboIndicator.textContent=`连击 ×${comboCount}`;comboIndicator.classList.add("show");}else if(comboIndicator){comboIndicator.classList.remove("show");comboIndicator.textContent="";}comboTimerId=setTimeout(resetCombo,1100);}
+function resetCombo(){clearTimeout(comboTimerId);comboTimerId=null;comboCount=0;lastTapAt=0;comboIndicator?.classList.remove("show","combo-hot","combo-fire");if(comboIndicator)comboIndicator.textContent="";}
+function updateCombo(now){comboCount=now-lastTapAt<=1100?comboCount+1:1;lastTapAt=now;clearTimeout(comboTimerId);if(comboCount>=3&&comboIndicator){const tier=comboCount>=10?"combo-fire":comboCount>=5?"combo-hot":"";comboIndicator.textContent=`${comboCount>=10?"火热连击":comboCount>=5?"连击升温":"连击"} ×${comboCount}`;comboIndicator.classList.add("show");comboIndicator.classList.toggle("combo-hot",tier==="combo-hot"||tier==="combo-fire");comboIndicator.classList.toggle("combo-fire",tier==="combo-fire");}else if(comboIndicator){comboIndicator.classList.remove("show","combo-hot","combo-fire");comboIndicator.textContent="";}comboTimerId=setTimeout(resetCombo,1100);}
 const stage=$("character-stage");
 function showTapPoints(){const mark=document.createElement("span");mark.className="tap-points";mark.textContent="+2";mark.setAttribute("aria-hidden","true");const spread=(Math.random()-.5)*54;mark.style.setProperty("--tap-spread",`${spread}px`);stage.append(mark);mark.addEventListener("animationend",()=>mark.remove(),{once:true});}
 // Every visible vector part is a sibling layer positioned at its skeleton bind
