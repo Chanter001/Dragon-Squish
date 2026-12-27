@@ -279,6 +279,7 @@ with zipfile.ZipFile(path) as archive:
     project = json.loads(archive.read("portrait-layer-work.json"))
     assert len(project["bones"]) == 35, "project JSON must contain all 35 bones"
     assert len(project["bones"]["root"]["polygons"]) == 1, "root polygon missing from saved project"
+    assert len(project["bones"]["root"]["brushStrokes"]) >= 1, "brush stroke missing from saved project JSON"
 print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and manifest gate")
 `, zipPath], { encoding: "utf8" });
     assert.equal(verify.status, 0, verify.stderr || verify.stdout);
