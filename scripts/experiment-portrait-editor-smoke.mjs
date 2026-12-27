@@ -147,12 +147,16 @@ try{
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
   maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"mask draft should survive page reload via IndexedDB; restored center alpha="+maskAlpha);
+  // Reload clears in-memory imported layers; restore the four fixtures before Stage 34.
+  // The prior neck save was intentionally verified across reload via IndexedDB, not as an imported layer.
+  await page.locator("#layer-files").setInputFiles(initialFixtures);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层",{timeout:10000});
   // Stage 34: removing a layer invalidates pending autosaves and deletes its persisted draft.
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   await page.locator("#mask-save").click();
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="6 / 35 层",{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
   await page.locator("#remove-layer").click();
   await page.waitForFunction(async()=>{
     const request=indexedDB.open("dragon-portrait-mask-drafts",1);
@@ -160,7 +164,7 @@ try{
     const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("ear-left");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
     return !saved;
   },{timeout:10000});
-  assert.equal(await page.locator("#canvas-count").innerText(),"5 / 35 层","removing a bone must remove its imported layer");
+  assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","removing a bone must remove its imported layer");
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing the selected bone must disable saving its stale draft");
   await page.locator("#mask-zoom-in").click();
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
