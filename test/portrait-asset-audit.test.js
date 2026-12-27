@@ -86,6 +86,19 @@ test("portrait asset audit rejects PNG layers without alpha transparency", async
     await writeFile(file, opaque);
     const result = await validatePortraitAssets({ root });
     assert.equal(result.valid, false);
-    assert.ok(result.errors.some(error => error.includes("must include an alpha channel")));
+    assert.ok(result.errors.some(error => error.includes("must support transparency")));
+  });
+});
+
+
+test("portrait asset audit accepts indexed PNGs with a tRNS transparency chunk", async () => {
+  await fixture(async root => {
+    const file = join(root, "assets/portrait-layers/head.png");
+    const indexed = png(1254, 1254);
+    indexed[25] = 3;
+    const transparencyChunkMarker = Buffer.from([0, 0, 0, 0, 116, 82, 78, 83, 0, 0, 0, 0]);
+    await writeFile(file, Buffer.concat([indexed, transparencyChunkMarker]));
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, true, result.errors.join("\\n"));
   });
 });
