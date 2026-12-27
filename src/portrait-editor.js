@@ -97,6 +97,7 @@ function renderList(){
 function renderSettings(){
   const layer=layers.get(selected);$("selected-name").textContent=layer?selected:"尚未选择图层";
   for(const id of ["layer-opacity","pivot-x","pivot-y","move-up","move-down","remove-layer"])$(id).disabled=!layer;
+  $("export-selected-layer").disabled=!layer;
   if(!layer){$("opacity-value").textContent="100%";$("layer-opacity").value=100;return;}
   $("layer-opacity").value=Math.round(layer.opacity*100);$("opacity-value").textContent=`${Math.round(layer.opacity*100)}%`;
   $("pivot-x").value=layer.pivotX;$("pivot-y").value=layer.pivotY;
@@ -251,6 +252,7 @@ async function exportComposite(){
   download(blob,"dragon-portrait-composite.png");
 }
 $("export-composite").addEventListener("click",()=>exportComposite().catch(error=>note("合成 PNG 导出失败："+error.message,true)));
+$("export-selected-layer").addEventListener("click",()=>{const layer=layers.get(selected);if(!layer){note("请先选择已导入或已保存的骨骼图层。",true);return;}download(layer.blob,selected+".png");note("已导出 "+selected+".png（保留原始 1254 × 1254 PNG 字节）。");});
 $("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
 $("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
 window.addEventListener("beforeunload",()=>{for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();});
