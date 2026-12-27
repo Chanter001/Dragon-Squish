@@ -42,6 +42,30 @@ const POSES = {
 const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);
 const cssNumber = (value) => Number(value.toFixed(6));
 
+function relativeAffineTransform(world, bind) {
+  const determinant = bind.a * bind.d - bind.b * bind.c;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) {
+    throw new RangeError("Cannot render a bone with a singular bind transform.");
+  }
+  const inverse = {
+    a: bind.d / determinant,
+    b: -bind.b / determinant,
+    c: -bind.c / determinant,
+    d: bind.a / determinant
+  };
+  const a = world.a * inverse.a + world.c * inverse.b;
+  const b = world.b * inverse.a + world.d * inverse.b;
+  const c = world.a * inverse.c + world.c * inverse.d;
+  const d = world.b * inverse.c + world.d * inverse.d;
+  const x = world.x - (a * bind.x + c * bind.y);
+  const y = world.y - (b * bind.x + d * bind.y);
+  return { a, b, c, d, x, y };
+}
+
+function affineCss(transform) {
+  return `matrix(${cssNumber(transform.a)}, ${cssNumber(transform.b)}, ${cssNumber(transform.c)}, ${cssNumber(transform.d)}, ${cssNumber(transform.x)}, ${cssNumber(transform.y)})`;
+}
+
 function validateLayerGeometry(geometry) {
   if (!geometry) return null;
   const { canvasWidth, canvasHeight, pivotX, pivotY } = geometry;
@@ -117,13 +141,9 @@ export class CharacterAnimationController {
       const bone = this.bones.get(definition.name);
       if (!bone) continue;
       const world = this.rig.getWorld(definition.name);
-      const dx = world.x - bone.bind.x;
-      const dy = world.y - bone.bind.y;
-      const rotation = world.rotation - bone.bind.rotation;
-      const scaleX = world.scaleX / bone.bind.scaleX;
-      const scaleY = world.scaleY / bone.bind.scaleY;
+      const delta = relativeAffineTransform(world, bone.bind);
       bone.element.style.transform =
-        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY}) ${bone.baseTransform}`;
+        `translate(-50%, -50%) ${affineCss(delta)} ${bone.baseTransform}`;
     }
 
     // The facial SVG uses the same full-canvas coordinates as the head layer.
@@ -131,11 +151,7 @@ export class CharacterAnimationController {
     const head = this.bones.get("head");
     if (this.expressionOverlay && head?.geometry) {
       const world = this.rig.getWorld("head");
-      const dx = world.x - head.bind.x;
-      const dy = world.y - head.bind.y;
-      const rotation = world.rotation - head.bind.rotation;
-      const scaleX = world.scaleX / head.bind.scaleX;
-      const scaleY = world.scaleY / head.bind.scaleY;
+      const delta = relativeAffineTransform(world, head.bind);
       const { canvasWidth, canvasHeight, pivotX, pivotY } = head.geometry;
       this.expressionOverlay.style.position = "absolute";
       this.expressionOverlay.style.left = "50%";
@@ -148,7 +164,7 @@ export class CharacterAnimationController {
       this.expressionOverlay.style.transformOrigin =
         `${pivotX / canvasWidth * 100}% ${pivotY / canvasHeight * 100}%`;
       this.expressionOverlay.style.transform =
-        `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rotation}deg) scale(${scaleX}, ${scaleY})`;
+        `translate(-50%, -50%) ${affineCss(delta)}`;
     } else if (this.expressionOverlay) {
       this.expressionOverlay.style.transform = "";
     }
