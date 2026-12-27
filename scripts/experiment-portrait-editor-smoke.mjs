@@ -166,6 +166,9 @@ try{
   },{timeout:10000});
   assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","removing a bone must remove its imported layer");
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing the selected bone must disable saving its stale draft");
+  // Reinitialize a fresh preview draft before testing pan; removal correctly clears the stale canvas.
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
   await page.locator("#mask-zoom-in").click();
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
   await page.locator("#mask-zoom-reset").click();
