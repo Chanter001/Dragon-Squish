@@ -117,3 +117,30 @@ test("facial expression overlay follows the registered head layer transform", as
     else globalThis.window = previousWindow;
   }
 });
+
+
+test("skeleton rejects disconnected roots and invalid bind transforms", () => {
+  assert.throws(() => new SkeletonRig([
+    { name: "root-a", parent: null },
+    { name: "root-b", parent: null }
+  ]), /exactly one root/);
+  assert.throws(() => new SkeletonRig([
+    { name: "root", parent: null },
+    { name: "child", parent: "root", rotation: Number.NaN }
+  ]), /Invalid rotation/);
+  assert.throws(() => new SkeletonRig([
+    { name: "root", parent: null, scaleX: 0 }
+  ]), /cannot have zero scaleX/);
+});
+
+test("default 35-bone skeleton has one connected root and finite nonzero bind transforms", () => {
+  const rig = new SkeletonRig();
+  const roots = [...rig.bones.values()].filter(bone => bone.parent === null);
+  assert.equal(roots.length, 1);
+  assert.equal(roots[0].name, "root");
+  for (const bone of rig.bones.values()) {
+    for (const value of Object.values(bone.local)) assert.ok(Number.isFinite(value));
+    assert.notEqual(bone.local.scaleX, 0);
+    assert.notEqual(bone.local.scaleY, 0);
+  }
+});
