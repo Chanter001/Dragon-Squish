@@ -23,7 +23,7 @@ jobs:
       - name: Run project tests
         run: npm test
   mobile-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
