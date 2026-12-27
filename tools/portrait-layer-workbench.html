@@ -266,10 +266,11 @@ function buildCompositeQualityReport(){
  if(!compositeCanvas)compositeCanvas=buildComposite();
  return {
   reportType:"dragon-squish-composite-overlap-audit",
-  schemaVersion:1,
+  schemaVersion:2,
   generatedAt:new Date().toISOString(),
   canvas:{width:W,height:H},
   coverage:auditCompositePixels(compositeCanvas),
+  coverageGaps:latestCoverageGaps,
   overlap:auditCompositeOverlap(),
   limitations:["像素重叠可能是正常的骨骼遮挡，不自动判定为错误。","像素覆盖和重叠统计不能识别所有接缝、缺失区域或被遮挡后需要补画的内容。","请结合Z顺序、拼合预览和原图人工复核。"]
  };
@@ -292,6 +293,7 @@ function buildOverlapHeatmap(){
   const pixels=layerMaskCanvas(bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
   for(let i=0,p=0;i<pixels.length;i+=4,p++)if(pixels[i+3]>0&&coverage[p]<255)coverage[p]++;
  }
+ latestCoverageGaps=analyzeCoverageGaps(coverage,sourceAlpha);
  const out=document.createElement("canvas");out.width=W;out.height=H;
  const context=out.getContext("2d"),image=context.createImageData(W,H),data=image.data;
  for(let p=0;p<coverage.length;p++){
@@ -315,6 +317,9 @@ function buildOverlapHeatmap(){
   if(changed){data[i]=80;data[i+1]=235;data[i+2]=255;data[i+3]=235;}
  }
  context.putImageData(image,0,0);
+ context.save();context.font="bold 16px system-ui";context.textAlign="center";context.textBaseline="middle";
+ for(const region of latestCoverageGaps.regions){const x=region.centroid.x,y=region.centroid.y;context.beginPath();context.arc(x,y,11,0,Math.PI*2);context.fillStyle="#17131f";context.fill();context.strokeStyle="#ff9b55";context.lineWidth=2;context.stroke();context.fillStyle="#fff";context.fillText(String(region.id),x,y)}
+ context.restore();
  return out;
 }
 $("toggleHeatmap").onclick=()=>{
@@ -323,7 +328,8 @@ $("toggleHeatmap").onclick=()=>{
   heatmapCanvas=buildOverlapHeatmap();previewHeatmap=true;previewLayer=false;previewComposite=false;
   $("previewLayer").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");
   $("toggleHeatmap").setAttribute("aria-pressed","true");
-  const largest=latestCoverageGaps.regions[0];\n  $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=覆盖层数变化。疑似未覆盖区域 "+latestCoverageGaps.totalRegions+" 块（8邻域）；"+(largest?"最大区域 "+largest.area+" px²，范围 "+largest.bounds.width+"×"+largest.bounds.height+"，编号见图。":"未发现未覆盖区域。")+" 仅辅助定位，不代表美术判定。";
+  const largest=latestCoverageGaps.regions[0];
+  $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=覆盖层数变化。疑似未覆盖区域 "+latestCoverageGaps.totalRegions+" 块（8邻域）；"+(largest?"最大区域 "+largest.area+" px²，范围 "+largest.bounds.width+"×"+largest.bounds.height+"，编号见图。":"未发现未覆盖区域。")+" 仅辅助定位，不代表美术判定。";
   redraw();
  }catch(err){$("status").textContent="重叠热力图生成失败："+err.message}
 };
