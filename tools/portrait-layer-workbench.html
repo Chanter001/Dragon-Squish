@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -59,7 +59,7 @@ const bones=[
 const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d");
 const source=new Image();source.src="../assets/银白龙姬与云灵伙伴(2).png";
 const state=Object.fromEntries(bones.map(([name])=>[name,{polygons:[],brushStrokes:[],pivotX:627,pivotY:627,zIndex:bones.findIndex(x=>x[0]===name)}]));
-let current="root",draft=[],show=true,solo=false,zoom=1,tool="polygon",activeStroke=null;
+let current="root",draft=[],show=true,solo=false,previewLayer=false,zoom=1,tool="polygon",activeStroke=null;
 const undoStack=[],redoStack=[];
 const HISTORY_LIMIT=80;
 function snapshot(){return JSON.stringify({state,draft,current})}
@@ -73,10 +73,10 @@ for(const [name,parent] of bones){const o=document.createElement("option");o.val
 function saveFields(){const s=state[current];s.pivotX=+$("pivotX").value;s.pivotY=+$("pivotY").value;s.zIndex=+$("zIndex").value}
 function loadFields(){const s=state[current];$("pivotX").value=s.pivotX;$("pivotY").value=s.pivotY;$("zIndex").value=s.zIndex}
 function redraw(){
- ctx.clearRect(0,0,W,H);if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);ctx.globalAlpha=1;
- if(show){for(const [name,s] of Object.entries(state)){if(solo&&name!==current)continue;ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}for(const stroke of (s.brushStrokes||[])){ctx.strokeStyle=stroke.mode==="erase"?"#ff6464":"#55e6a5";ctx.lineWidth=stroke.radius*2;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();stroke.points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(stroke.points.length===1){ctx.beginPath();ctx.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill()}else ctx.stroke()}}}
+ ctx.clearRect(0,0,W,H);if(previewLayer){ctx.globalAlpha=1;ctx.drawImage(layerCanvas(current),0,0,W,H)}else if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);ctx.globalAlpha=1;
+ if(show&&!previewLayer){for(const [name,s] of Object.entries(state)){if(solo&&name!==current)continue;ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}for(const stroke of (s.brushStrokes||[])){ctx.strokeStyle=stroke.mode==="erase"?"#ff6464":"#55e6a5";ctx.lineWidth=stroke.radius*2;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();stroke.points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(stroke.points.length===1){ctx.beginPath();ctx.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill()}else ctx.stroke()}}}
  if(draft.length){ctx.strokeStyle="#ff75ad";ctx.fillStyle="rgba(255,80,150,.18)";path(draft);ctx.fill();ctx.stroke();for(const p of draft){ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill()}}
- const p=state[current];ctx.beginPath();ctx.arc(p.pivotX,p.pivotY,9,0,Math.PI*2);ctx.strokeStyle="#ff5757";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(p.pivotX-15,p.pivotY);ctx.lineTo(p.pivotX+15,p.pivotY);ctx.moveTo(p.pivotX,p.pivotY-15);ctx.lineTo(p.pivotX,p.pivotY+15);ctx.stroke();
+ if(!previewLayer){const p=state[current];ctx.beginPath();ctx.arc(p.pivotX,p.pivotY,9,0,Math.PI*2);ctx.strokeStyle="#ff5757";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(p.pivotX-15,p.pivotY);ctx.lineTo(p.pivotX+15,p.pivotY);ctx.moveTo(p.pivotX,p.pivotY-15);ctx.lineTo(p.pivotX,p.pivotY+15);ctx.stroke();}
 }
 function path(points){if(!points.length)return;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);if(points.length>2)ctx.closePath()}
 function coords(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(W,Math.round((e.clientX-r.left)*W/r.width))),Math.max(0,Math.min(H,Math.round((e.clientY-r.top)*H/r.height)))]}
@@ -94,6 +94,7 @@ select.onchange=()=>{saveFields();pushHistory();current=select.value;draft=[];lo
 for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=>{saveFields();pushHistory()});$(id).onchange=()=>{saveFields();redraw();updateHistoryButtons()}}
 $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};$("solo").onclick=()=>{solo=!solo;$("solo").textContent=solo?"显示全部骨骼":"仅看当前骨骼";redraw()};
+$("previewLayer").onclick=()=>{previewLayer=!previewLayer;$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
 const stage=$("stage");
 function applyZoom(next,keepCenter=true){
  const oldWidth=canvas.getBoundingClientRect().width;
