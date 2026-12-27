@@ -2,6 +2,9 @@ const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map();
 let order=[...BONES],selected=null,master=null;
+let maskDraft=null,maskMode="erase",maskPainting=false;
+const maskDrafts=new Map();
+const maskPreview=$("mask-preview"),maskPreviewCtx=maskPreview.getContext("2d",{alpha:true});
 const $=id=>document.getElementById(id);
 const canvas=$("preview"),ctx=canvas.getContext("2d",{alpha:true});
 const note=(message,isError=false)=>{$("notice").textContent=message;$("notice").style.color=isError?"#ffb0b0":"#ffd0e4";};
@@ -26,7 +29,7 @@ function renderList(){
     const layer=layers.get(bone);const row=document.createElement("div");row.className="layer-row"+(selected===bone?" selected":"");
     const visible=document.createElement("input");visible.type="checkbox";visible.checked=!!layer?.visible;visible.disabled=!layer;visible.setAttribute("aria-label",bone+" 可见");
     visible.addEventListener("change",()=>{layer.visible=visible.checked;render();});
-    const name=document.createElement("button");name.type="button";name.textContent=bone;name.addEventListener("click",()=>{selected=bone;render();});
+    const name=document.createElement("button");name.type="button";name.textContent=bone;name.addEventListener("click",()=>{selected=bone;render();if(master)loadMaskForSelected();});
     const state=document.createElement("span");state.className="layer-state"+(layer?" ready":"");state.textContent=layer?"已导入":"待导入";
     row.append(visible,name,state);list.append(row);
   }
@@ -62,6 +65,61 @@ async function importFiles(files){
   render();
   note(`成功导入 ${accepted} 层。${ignored.length?" 未导入："+ignored.join("、"):""}`,ignored.length>0);
 }
+
+async function loadMaskForSelected(){
+  if(!selected){note("请先在骨骼列表中选择一个部位。",true);return;}
+  try{
+    if(!master)master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());
+    if(!maskDrafts.has(selected)){
+      const draft=document.createElement("canvas");draft.width=WIDTH;draft.height=HEIGHT;
+      const draftCtx=draft.getContext("2d",{alpha:true});
+      const existing=layers.get(selected);
+      if(existing?.blob){
+        const bitmap=await createImageBitmap(existing.blob);
+        draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);bitmap.close?.();
+      }else draftCtx.drawImage(master,0,0,WIDTH,HEIGHT);
+      maskDrafts.set(selected,draft);
+    }
+    maskDraft=maskDrafts.get(selected);
+    renderMaskPreview();
+    $("mask-save").disabled=false;
+    note("已载入 "+selected+" 的遮罩草稿。擦除非目标区域后，保存为独立透明 PNG。");
+  }catch(error){note("无法载入遮罩底图："+error.message,true);}
+}
+function renderMaskPreview(){
+  maskPreviewCtx.clearRect(0,0,WIDTH,HEIGHT);
+  if(maskDraft)maskPreviewCtx.drawImage(maskDraft,0,0);
+}
+function setMaskMode(mode){
+  maskMode=mode;
+  $("mask-erase").setAttribute("aria-pressed",String(mode==="erase"));
+  $("mask-restore").setAttribute("aria-pressed",String(mode==="restore"));
+}
+function paintMask(event){
+  if(!maskPainting||!maskDraft)return;
+  const rect=maskPreview.getBoundingClientRect();
+  const x=(event.clientX-rect.left)*WIDTH/rect.width;
+  const y=(event.clientY-rect.top)*HEIGHT/rect.height;
+  const radius=Number($("mask-brush-size").value)/2;
+  const ctx=maskDraft.getContext("2d");
+  ctx.save();
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.closePath();
+  if(maskMode==="erase"){ctx.globalCompositeOperation="destination-out";ctx.fill();}
+  else{ctx.clip();ctx.drawImage(master,0,0,WIDTH,HEIGHT);}
+  ctx.restore();
+  renderMaskPreview();
+}
+async function saveMaskDraft(){
+  if(!selected||!maskDraft)return;
+  const blob=await new Promise(resolve=>maskDraft.toBlob(resolve,"image/png"));
+  if(!blob){note("遮罩 PNG 编码失败。",true);return;}
+  const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
+  const old=layers.get(selected);
+  revoke(old);old?.bitmap.close?.();
+  layers.set(selected,{bone:selected,blob,bitmap,url:URL.createObjectURL(blob),visible:old?.visible??true,opacity:old?.opacity??1,pivotX:old?.pivotX??627,pivotY:old?.pivotY??627});
+  render();
+  note("已保存 "+selected+" 的透明 PNG。请检查边缘与遮挡区域；Pivot 仍需单独校准。");
+}
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
 function zipStore(entries){
@@ -83,6 +141,15 @@ async function buildEntries(){
 }
 const encoderBytes=value=>new TextEncoder().encode(value);
 $("layer-files").addEventListener("change",event=>importFiles([...event.target.files]));
+$("load-mask-source").addEventListener("click",loadMaskForSelected);
+$("mask-erase").addEventListener("click",()=>setMaskMode("erase"));
+$("mask-restore").addEventListener("click",()=>setMaskMode("restore"));
+$("mask-brush-size").addEventListener("input",event=>$("mask-brush-value").textContent=event.target.value+" px");
+$("mask-save").addEventListener("click",()=>saveMaskDraft().catch(error=>note("遮罩保存失败："+error.message,true)));
+maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPainting=true;maskPreview.setPointerCapture(event.pointerId);paintMask(event);});
+maskPreview.addEventListener("pointermove",paintMask);
+maskPreview.addEventListener("pointerup",()=>{maskPainting=false;});
+maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;});
 $("show-master").addEventListener("change",async()=>{if(!master){try{master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());}catch{note("无法载入主立绘参考图。",true);}}render();});
 $("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
 $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotX;});
