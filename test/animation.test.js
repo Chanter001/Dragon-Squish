@@ -387,3 +387,37 @@ test("animation durations must be finite and non-negative", () => {
   controller.animateTo("tap", 0);
   assert.equal(controller.rig.getLocal("head").rotation, -7);
 });
+
+
+test("tap, squish and win animate the complete accessory chains", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+
+  controller.play("tap");
+  assert.equal(controller.rig.getLocal("forearm-left").rotation, -18);
+  assert.equal(controller.rig.getLocal("hand-right").rotation, 8);
+  assert.equal(controller.rig.getLocal("hair-bang-left").rotation, -12);
+  assert.equal(controller.rig.getLocal("ear-right").rotation, 24);
+
+  controller.play("squish");
+  assert.equal(controller.rig.getLocal("spine").scaleY, 0.82);
+  assert.equal(controller.rig.getLocal("wing-left").scaleY, 0.9);
+
+  controller.play("win");
+  assert.equal(controller.rig.getLocal("forearm-right").rotation, 42);
+  assert.equal(controller.rig.getLocal("hand-left").rotation, -18);
+  assert.equal(controller.rig.getLocal("hair-bang-right").rotation, 14);
+  assert.equal(controller.rig.getLocal("ear-left").rotation, -28);
+  controller.reset();
+});
+
+test("unknown animation states are rejected without changing the current pose", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  controller.play("tap");
+  const before = controller.rig.getLocal("head");
+  assert.throws(() => controller.play("dance"), /Unknown animation state/);
+  assert.throws(() => controller.animateTo("fly", 100), /Unknown animation state/);
+  assert.deepEqual(controller.rig.getLocal("head"), before);
+  controller.reset();
+});
