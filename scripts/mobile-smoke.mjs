@@ -264,6 +264,33 @@ try {
   const restoredAlpha = await workbench.evaluate(([x, y]) =>
     layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
   assert.ok(restoredAlpha > 0, "undo must restore the erased brush mask");
+
+  // A second touch must never append points to or terminate another pointer's stroke.
+  const pointerOwnership = await workbench.evaluate(([x, y]) => {
+    setTool("paint");
+    const rect = canvas.getBoundingClientRect();
+    const client = (px, py) => ({
+      clientX: rect.left + px * rect.width / W,
+      clientY: rect.top + py * rect.height / H
+    });
+    const dispatch = (type, pointerId, px, py) => canvas.dispatchEvent(new PointerEvent(type, {
+      ...client(px, py), pointerId, pointerType: "touch", bubbles: true
+    }));
+    dispatch("pointerdown", 41, x, y);
+    dispatch("pointermove", 42, x + 20, y + 20);
+    const unrelatedMovePoints = activeStroke.points.length;
+    dispatch("pointerup", 42, x + 20, y + 20);
+    const survivedUnrelatedUp = !!activeStroke;
+    dispatch("pointermove", 41, x + 10, y + 10);
+    const ownedMovePoints = activeStroke.points.length;
+    dispatch("pointerup", 41, x + 10, y + 10);
+    return { unrelatedMovePoints, survivedUnrelatedUp, ownedMovePoints, finished: activeStroke === null };
+  }, brushPoint);
+  assert.equal(pointerOwnership.unrelatedMovePoints, 1, "unrelated pointer must not append brush points");
+  assert.equal(pointerOwnership.survivedUnrelatedUp, true, "unrelated pointer must not finish active stroke");
+  assert.equal(pointerOwnership.ownedMovePoints, 2, "owning pointer must append brush points");
+  assert.equal(pointerOwnership.finished, true, "owning pointer must finish its brush stroke");
+
   await workbench.locator("#auditLayer").click();
   assert.match(await workbench.locator("#status").innerText(), /root：可见像素 .*范围 .*位置/);
   await workbench.locator("#previewLayer").click();
