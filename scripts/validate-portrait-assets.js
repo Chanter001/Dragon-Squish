@@ -102,19 +102,19 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
   try {
     realRoot = await realpath(root);
   } catch (error) {
-    return { valid: false, errors: [\`Cannot resolve project root: \${error.message}\`] };
+    return { valid: false, errors: [`Cannot resolve project root: ${error.message}`] };
   }
   let manifest;
   try {
     const realManifestFile = await realpath(manifestFile);
     const manifestRelative = relative(realRoot, realManifestFile);
     if (!manifestRelative || manifestRelative === ".." ||
-        manifestRelative.startsWith(\`..\${sep}\`) || isAbsolute(manifestRelative)) {
+        manifestRelative.startsWith(`..${sep}`) || isAbsolute(manifestRelative)) {
       return { valid: false, errors: ["Portrait manifest path escapes the project root."] };
     }
     manifest = JSON.parse(await readFile(realManifestFile, "utf8"));
   } catch (error) {
-    return { valid: false, errors: [\`Cannot read portrait manifest: \${error.message}\`] };
+    return { valid: false, errors: [`Cannot read portrait manifest: ${error.message}`] };
   }
 
   const structural = validatePortraitLayerManifest(manifest);
@@ -128,22 +128,22 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     try {
       const realAssetPath = await realpath(assetPath);
       const fromRoot = relative(realRoot, realAssetPath);
-      if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(\`..\${sep}\`) || isAbsolute(fromRoot)) {
-        errors.push(\`Bone \${String(layer.bone)} asset path escapes the project root.\`);
+      if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+        errors.push(`Bone ${String(layer.bone)} asset path escapes the project root.`);
         continue;
       }
       bytes = await readFile(realAssetPath);
     } catch {
-      errors.push(\`Missing image for bone \${String(layer.bone)}: \${layer.src}\`);
+      errors.push(`Missing image for bone ${String(layer.bone)}: ${layer.src}`);
       continue;
     }
     const png = inspectPng(bytes);
     if (!png) {
-      errors.push(\`Bone \${String(layer.bone)} does not have a valid PNG chunk envelope (IHDR, IDAT, IEND).\`);
+      errors.push(`Bone ${String(layer.bone)} does not have a valid PNG chunk envelope (IHDR, IDAT, IEND).`);
       continue;
     }
     if (png.width !== layer.width || png.height !== layer.height) {
-      errors.push(\`Bone \${String(layer.bone)} PNG is \${png.width}x\${png.height}, manifest declares \${layer.width}x\${layer.height}.\`);
+      errors.push(`Bone ${String(layer.bone)} PNG is ${png.width}x${png.height}, manifest declares ${layer.width}x${layer.height}.`);
     }
   }
   return { valid: errors.length === 0, errors, layerCount: Array.isArray(manifest?.layers) ? manifest.layers.length : 0, canvas: structural.canvas };
@@ -157,6 +157,6 @@ if (invoked) {
     for (const error of result.errors) console.error(" - " + error);
     process.exitCode = 1;
   } else {
-    console.log(\`Portrait assets valid: \${result.layerCount} layers, \${result.canvas.width}x\${result.canvas.height}.\`);
+    console.log(`Portrait assets valid: ${result.layerCount} layers, ${result.canvas.width}x${result.canvas.height}.`);
   }
 }
