@@ -37,8 +37,8 @@ function png(width, height, { colorType = 6, transparency = false } = {}) {
     }
   }
   const parts = [Buffer.from([137,80,78,71,13,10,26,10]), chunk("IHDR", header)];
-  if (colorType === 3) parts.push(chunk("PLTE", Buffer.from([255,255,255])));
-  if (transparency) parts.push(chunk("tRNS", Buffer.from([0])));
+  if (colorType === 3) parts.push(chunk("PLTE", Buffer.from([0,0,0,255,255,255])));
+  if (transparency) parts.push(chunk("tRNS", Buffer.from([0,255])));
   parts.push(chunk("IDAT", deflateSync(scanlines)), chunk("IEND", Buffer.alloc(0)));
   return Buffer.concat(parts);
 }
@@ -144,16 +144,12 @@ test("portrait asset audit rejects corrupted PNG chunk checksums", async () => {
 test("portrait asset audit rejects alpha-capable PNGs whose pixels are all opaque", async () => {
   await fixture(async root => {
     const file = join(root, "assets/portrait-layers/head.png");
-    const opaque = png(1254, 1254);
-    for (let y = 0; y < 1254; y++) opaque[0]; // keep fixture construction deterministic
-    const headerEnd = opaque.indexOf(Buffer.from("IDAT")) + 4;
-    const compressedLength = opaque.readUInt32BE(headerEnd);
-    const compressedStart = headerEnd + 4;
-    const { inflateSync, deflateSync } = await import("node:zlib");
-    const raw = inflateSync(opaque.subarray(compressedStart, compressedStart + compressedLength));
-    for (let y = 0; y < 1254; y++) for (let x = 0; x < 1254; x++) raw[y * (1 + 1254 * 4) + 1 + x * 4 + 3] = 255;
-    const rebuilt = pngFromRaw(1254, 1254, raw);
-    await writeFile(file, rebuilt);
+    const raw = Buffer.alloc(1254 * (1 + 1254 * 4));
+    for (let y = 0; y < 1254; y++) {
+      const row = y * (1 + 1254 * 4);
+      for (let x = 0; x < 1254; x++) raw[row + 1 + x * 4 + 3] = 255;
+    }
+    await writeFile(file, pngFromRaw(1254, 1254, raw));
     const result = await validatePortraitAssets({ root });
     assert.equal(result.valid, false);
     assert.ok(result.errors.some(error => error.includes("both transparent and visible pixels")));
