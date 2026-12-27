@@ -485,3 +485,51 @@ test("reduced motion disables the continuous idle loop", () => {
   assert.equal(controller.startIdleLoop(), false);
   assert.equal(controller.idleLoopActive, false);
 });
+
+
+test("idle loop waits for portrait setup and follows page visibility", () => {
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const previousRequest = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  let nextId = 1;
+  let visibilityHandler = null;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.document = {
+    hidden: false,
+    addEventListener(type, callback) {
+      if (type === "visibilitychange") visibilityHandler = callback;
+    }
+  };
+  globalThis.requestAnimationFrame = callback => {
+    const id = nextId++;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    controller.reducedMotion = false;
+    visibilityHandler();
+    assert.equal(frames.size, 0, "visibility events must not start idle motion before setup");
+    assert.equal(controller.idleReady, false);
+    controller.startIdleLoop();
+    assert.equal(frames.size, 1);
+    globalThis.document.hidden = true;
+    visibilityHandler();
+    assert.equal(frames.size, 0, "hidden pages must cancel the pending frame");
+    globalThis.document.hidden = false;
+    visibilityHandler();
+    assert.equal(frames.size, 1, "visible pages resume the ready idle loop");
+    controller.reset();
+    assert.equal(frames.size, 0);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+  }
+});
