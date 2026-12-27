@@ -138,7 +138,7 @@ test("world matrices preserve affine shear from rotated non-uniform parent scale
 
 test("affine matrix helpers compose and invert transforms", async () => {
   const { multiplyAffineMatrices, invertAffineMatrix } = await import("../src/rig.js");
-  const transform = { a: 0, b: 2, c:: -3, d: 0, e: 7, f: -4 };
+  const transform = { a: 0, b: 2, c: -3, d: 0, e: 7, f: -4 };
   const inverse = invertAffineMatrix(transform);
   const identity = multiplyAffineMatrices(transform, inverse);
   for (const key of ["a", "b", "c", "d", "e", "f"]) {
