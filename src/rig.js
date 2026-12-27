@@ -59,9 +59,22 @@ export class SkeletonRig {
       });
     }
 
+    const roots = [...this.bones.values()].filter(bone => bone.parent === null);
+    if (roots.length !== 1) {
+      throw new Error(`Skeleton must have exactly one root bone; found ${roots.length}`);
+    }
+
     for (const bone of this.bones.values()) {
       if (bone.parent && !this.bones.has(bone.parent)) {
         throw new Error(`Missing parent bone: ${bone.parent}`);
+      }
+      for (const key of TRANSFORM_KEYS) {
+        if (!Number.isFinite(bone.local[key])) {
+          throw new TypeError(`Invalid ${key} for bone ${bone.name}`);
+        }
+        if ((key === "scaleX" || key === "scaleY") && bone.local[key] === 0) {
+          throw new RangeError(`Bone ${bone.name} cannot have zero ${key}`);
+        }
       }
     }
     this.validateAcyclic();
