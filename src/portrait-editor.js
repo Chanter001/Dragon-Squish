@@ -204,7 +204,7 @@ async function saveMaskDraft(){
   if(!bone||!draft)return;
   const epoch=layerEpochs.get(bone)||0,saveVersion=(maskLayerSaveVersions.get(bone)||0)+1;
   maskLayerSaveVersions.set(bone,saveVersion);
-  const isCurrent=()=>selected===bone&&maskDrafts.get(bone)===draft&&(layerEpochs.get(bone)||0)===epoch&&maskLayerSaveVersions.get(bone)===saveVersion;
+  const isCurrent=()=>maskDrafts.get(bone)===draft&&(layerEpochs.get(bone)||0)===epoch&&maskLayerSaveVersions.get(bone)===saveVersion;
   const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
   if(!blob)throw new Error("遮罩 PNG 编码失败");
   let persistenceError=null;
