@@ -279,9 +279,25 @@ try{
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
   assert.equal(await page.locator("#opacity-value").innerText(),"100%","legacy opacity default label must match the control");
+  // Stage 32: successful replacement releases every resource owned by the previous live session.
+  await page.evaluate(()=>{
+    window.__stage32ResourceAudit={revoked:[],closed:[]};
+    window.__stage32OriginalRevoke=URL.revokeObjectURL;
+    URL.revokeObjectURL=function(url){window.__stage32ResourceAudit.revoked.push(url);return window.__stage32OriginalRevoke.call(this,url);};
+    window.__stage32OriginalBitmapClose=ImageBitmap.prototype.close;
+    ImageBitmap.prototype.close=function(){window.__stage32ResourceAudit.closed.push(this);return window.__stage32OriginalBitmapClose.call(this);};
+  });
   // Restore the current-format archive before testing malformed optional state fields.
   await page.locator("#import-zip").setInputFiles({name:"current-format-reset.zip",mimeType:"application/zip",buffer:zip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"));
+  const replacementAudit=await page.evaluate(()=>{
+    URL.revokeObjectURL=window.__stage32OriginalRevoke;
+    ImageBitmap.prototype.close=window.__stage32OriginalBitmapClose;
+    return {revoked:window.__stage32ResourceAudit.revoked,closed:window.__stage32ResourceAudit.closed.length};
+  });
+  assert.equal(replacementAudit.revoked.length,35,"successful ZIP replacement must revoke all 35 previous layer object URLs");
+  assert.equal(new Set(replacementAudit.revoked).size,35,"successful ZIP replacement must revoke each previous layer URL exactly once");
+  assert.equal(replacementAudit.closed,35,"successful ZIP replacement must close all 35 previous layer bitmaps");
   const mutateManifest=mutate=>{
     const entries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(mutate(JSON.parse(data.toString("utf8")))),"utf8"):data]);
     return buildStoredZip(entries);
