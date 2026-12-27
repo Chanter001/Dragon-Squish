@@ -14,8 +14,8 @@ function pngCrc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// Validate chunk boundaries, CRCs, IHDR semantics, contiguous IDAT data,
-// and the terminal IEND marker. This is structural validation, not full decode.
+// Validate PNG chunk structure and ordering. Pixel decompression/filter validation
+// is intentionally separate; this function does not claim a full image decode.
 export function inspectPng(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
       !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
@@ -23,7 +23,11 @@ export function inspectPng(bytes) {
   let offset = 8;
   let width;
   let height;
+  let bitDepth;
+  let colorType;
   let sawHeader = false;
+  let sawPalette = false;
+  let paletteEntries = 0;
   let sawImageData = false;
   let endedImageData = false;
   let sawEnd = false;
@@ -42,8 +46,8 @@ export function inspectPng(bytes) {
       if (type !== "IHDR" || length !== 13) return null;
       width = bytes.readUInt32BE(offset + 8);
       height = bytes.readUInt32BE(offset + 12);
-      const bitDepth = bytes[offset + 16];
-      const colorType = bytes[offset + 17];
+      bitDepth = bytes[offset + 16];
+      colorType = bytes[offset + 17];
       const compression = bytes[offset + 18];
       const filter = bytes[offset + 19];
       const interlace = bytes[offset + 20];
@@ -61,6 +65,18 @@ export function inspectPng(bytes) {
       return null;
     }
 
+    if (type === "PLTE") {
+      if (sawPalette || sawImageData || colorType === 0 || colorType === 4 ||
+          length === 0 || length > 768 || length % 3 !== 0) return null;
+      paletteEntries = length / 3;
+      if (colorType === 3 && paletteEntries > 2 ** bitDepth) return null;
+      sawPalette = true;
+    }
+
+    // Unknown critical chunks (uppercase first byte) cannot safely be ignored.
+    const knownChunks = new Set(["IHDR", "PLTE", "IDAT", "IEND"]);
+    if (!knownChunks.has(type) && type[0] === type[0].toUpperCase()) return null;
+
     if (type === "IDAT") {
       if (endedImageData) return null;
       sawImageData = true;
@@ -69,7 +85,8 @@ export function inspectPng(bytes) {
     }
 
     if (type === "IEND") {
-      if (length !== 0 || !sawImageData || chunkEnd !== bytes.length) return null;
+      if (length !== 0 || !sawImageData || chunkEnd !== bytes.length ||
+          (colorType === 3 && !sawPalette)) return null;
       sawEnd = true;
       break;
     }
@@ -85,24 +102,25 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
   try {
     realRoot = await realpath(root);
   } catch (error) {
-    return { valid: false, errors: [`Cannot resolve project root: ${error.message}`] };
+    return { valid: false, errors: [\`Cannot resolve project root: \${error.message}\`] };
   }
   let manifest;
   try {
     const realManifestFile = await realpath(manifestFile);
     const manifestRelative = relative(realRoot, realManifestFile);
     if (!manifestRelative || manifestRelative === ".." ||
-        manifestRelative.startsWith(`..${sep}`) || isAbsolute(manifestRelative)) {
+        manifestRelative.startsWith(\`..\${sep}\`) || isAbsolute(manifestRelative)) {
       return { valid: false, errors: ["Portrait manifest path escapes the project root."] };
     }
     manifest = JSON.parse(await readFile(realManifestFile, "utf8"));
   } catch (error) {
-    return { valid: false, errors: [`Cannot read portrait manifest: ${error.message}`] };
+    return { valid: false, errors: [\`Cannot read portrait manifest: \${error.message}\`] };
   }
 
   const structural = validatePortraitLayerManifest(manifest);
   const errors = [...structural.errors];
-  for (const layer of manifest.layers ?? []) {
+  const layers = Array.isArray(manifest?.layers) ? manifest.layers : [];
+  for (const layer of layers) {
     if (!layer || typeof layer.src !== "string") continue;
     const relativeAsset = layer.src.replace(/^\.\//, "");
     const assetPath = resolve(realRoot, relativeAsset);
@@ -110,25 +128,25 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     try {
       const realAssetPath = await realpath(assetPath);
       const fromRoot = relative(realRoot, realAssetPath);
-      if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
-        errors.push(`Bone ${String(layer.bone)} asset path escapes the project root.`);
+      if (!fromRoot || fromRoot === ".." || fromRoot.startsWith(\`..\${sep}\`) || isAbsolute(fromRoot)) {
+        errors.push(\`Bone \${String(layer.bone)} asset path escapes the project root.\`);
         continue;
       }
       bytes = await readFile(realAssetPath);
     } catch {
-      errors.push(`Missing image for bone ${String(layer.bone)}: ${layer.src}`);
+      errors.push(\`Missing image for bone \${String(layer.bone)}: \${layer.src}\`);
       continue;
     }
     const png = inspectPng(bytes);
     if (!png) {
-      errors.push(`Bone ${String(layer.bone)} does not have a valid PNG chunk envelope (IHDR, IDAT, IEND).`);
+      errors.push(\`Bone \${String(layer.bone)} does not have a valid PNG chunk envelope (IHDR, IDAT, IEND).\`);
       continue;
     }
     if (png.width !== layer.width || png.height !== layer.height) {
-      errors.push(`Bone ${String(layer.bone)} PNG is ${png.width}x${png.height}, manifest declares ${layer.width}x${layer.height}.`);
+      errors.push(\`Bone \${String(layer.bone)} PNG is \${png.width}x\${png.height}, manifest declares \${layer.width}x\${layer.height}.\`);
     }
   }
-  return { valid: errors.length === 0, errors, layerCount: manifest.layers?.length ?? 0, canvas: structural.canvas };
+  return { valid: errors.length === 0, errors, layerCount: Array.isArray(manifest?.layers) ? manifest.layers.length : 0, canvas: structural.canvas };
 }
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -139,6 +157,6 @@ if (invoked) {
     for (const error of result.errors) console.error(" - " + error);
     process.exitCode = 1;
   } else {
-    console.log(`Portrait assets valid: ${result.layerCount} layers, ${result.canvas.width}x${result.canvas.height}.`);
+    console.log(\`Portrait assets valid: \${result.layerCount} layers, \${result.canvas.width}x\${result.canvas.height}.\`);
   }
 }
