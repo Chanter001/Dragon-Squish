@@ -272,9 +272,20 @@ async function importZipBackup(file){
       const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
       staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:true,opacity:1,pivotX,pivotY});stagedOrder.push(bone);
     }
-    for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}
+    // Keep the previous session alive until the staged session has rendered successfully.
+    const previousLayers=[...layers.entries()],previousOrder=order,previousSelected=selected;
     layers.clear();for(const [bone,layer] of staged)layers.set(bone,layer);
-    order=stagedOrder;selected=order[0]||null;render();
+    order=stagedOrder;selected=order[0]||null;
+    try{render();}
+    catch(renderError){
+      layers.clear();for(const [bone,layer] of previousLayers)layers.set(bone,layer);
+      order=previousOrder;selected=previousSelected;
+      try{render();}catch{}
+      throw new Error("恢复后的界面渲染失败，已回滚到导入前状态："+renderError.message);
+    }
+    // Ownership transfers only after render succeeds; old bitmaps/URLs are now safe to release.
+    for(const [,layer] of previousLayers){revoke(layer);layer.bitmap.close?.();}
+    staged.clear();
     note("ZIP 备份恢复完成：35 层 PNG 已解码，骨骼顺序与 Pivot 已恢复；Pivot 仍需视觉验收。");
   }catch(error){for(const layer of staged.values()){revoke(layer);layer.bitmap.close?.();}throw error;}
 }
