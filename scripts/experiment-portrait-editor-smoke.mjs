@@ -39,7 +39,9 @@ try{
   pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(pixel,[0,0,255,255],"visibility toggle should update composite");
   await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:small});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent?.includes("尺寸 16×16"));
+  await page.waitForFunction(()=>{const text=document.querySelector("#notice")?.textContent||"";return text.includes("尺寸 16×16")||text.includes("无法解码")||text.includes("文件名不匹配");});
+  const rejectionNotice=await page.locator("#notice").innerText();
+  assert.match(rejectionNotice,/尺寸 16×16/,"wrong-sized image should be rejected with its actual dimensions; notice: "+rejectionNotice);
   assert.equal(await page.locator("#canvas-count").innerText(),"2 / 35 层","wrong-sized image must not be accepted");
   const bones=["spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
   await page.locator("#layer-files").setInputFiles(bones.map(name=>({name:name+".png",mimeType:"image/png",buffer:red})));
