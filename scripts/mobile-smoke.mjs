@@ -528,6 +528,10 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
     assert.ok(heatmapDiagnostics.colors[category] > 0,
       "heatmap should render " + category + " pixels: " + JSON.stringify(heatmapDiagnostics.colors));
   }
+  await workbench.locator("#focusLargestGap").click();
+  assert.equal(await workbench.locator("#zoomRange").inputValue(), "200",
+    "largest-gap navigation should zoom in for inspection");
+  assert.match(await workbench.locator("#status").innerText(), /已定位最大疑似缺口/);
   const gapDiagnostics = await workbench.evaluate((patches) => {
     const sourceCanvas = document.createElement("canvas"); sourceCanvas.width = W; sourceCanvas.height = H;
     const sourceContext = sourceCanvas.getContext("2d", {willReadFrequently:true});
