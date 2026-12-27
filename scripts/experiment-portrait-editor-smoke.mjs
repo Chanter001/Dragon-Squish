@@ -62,7 +62,9 @@ try{
   await page.locator("#mask-undo").click();
   maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.equal(maskAlpha,0,"undo should reverse the restore stroke");
+  const completedSaveBeforeRedo=Number(await page.locator("html").getAttribute("data-mask-saved-version")||0);
   await page.locator("#mask-redo").click();
+  await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,completedSaveBeforeRedo,{timeout:10000});
   maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
   await page.waitForFunction(async()=>{
