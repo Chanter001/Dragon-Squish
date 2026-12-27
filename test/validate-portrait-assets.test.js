@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectPng } from "../scripts/validate-portrait-assets.js";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inspectPng, validatePortraitAssets } from "../scripts/validate-portrait-assets.js";
 
 function crc32(bytes) {
   let crc = 0xffffffff;
@@ -117,4 +120,18 @@ test("PNG inspector rejects chunk types with a lowercase reserved bit", () => {
   assert.equal(inspectPng(pngFixture(10, 10, {
     beforeData: [chunk("abct", Buffer.alloc(0))]
   })), null);
+});
+
+
+test("asset validator reports malformed manifest layers without crashing", async () => {
+  const root = await mkdtemp(join(tmpdir(), "dragon-portrait-"));
+  try {
+    await writeFile(join(root, "manifest.json"), JSON.stringify({ layers: {} }));
+    const result = await validatePortraitAssets({ root, manifestPath: "manifest.json" });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error => error.includes("layers array")));
+    assert.equal(result.layerCount, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
