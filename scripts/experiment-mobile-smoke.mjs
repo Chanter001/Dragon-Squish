@@ -38,8 +38,26 @@ try {
   assert.equal(await page.locator("#timer").innerText(), "30s");
   await page.locator("#start-button").click();
   assert.equal(await page.locator("#squish-button").isDisabled(), false, "tap must enable after starting");
+  await page.evaluate(() => {
+    window.__tapEvents = [];
+    const target = document.querySelector("#squish-button");
+    for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click"]) {
+      target.addEventListener(type, event => window.__tapEvents.push({
+        type, pointerType: event.pointerType || null, pointerId: event.pointerId ?? null,
+        detail: event.detail ?? null, isTrusted: event.isTrusted
+      }), true);
+    }
+  });
   await page.locator("#squish-button").tap();
+  console.log("After first physical tap:", JSON.stringify(await page.evaluate(() => ({
+    score: document.querySelector("#round-score").textContent,
+    events: window.__tapEvents
+  }))));
   await page.locator("#squish-button").tap();
+  console.log("After second physical tap:", JSON.stringify(await page.evaluate(() => ({
+    score: document.querySelector("#round-score").textContent,
+    events: window.__tapEvents
+  }))));
   assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
   assert.match(await page.locator("#total-score").innerText(), /502/);
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
