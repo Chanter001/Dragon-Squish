@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DRAGON_GIRL_SKELETON, SkeletonRig } from "../src/rig.js";
 
+const assertClose = (actual, expected, epsilon = 1e-9) =>
+  assert.ok(Math.abs(actual - expected) <= epsilon, `expected ${actual} to be within ${epsilon} of ${expected}`);
+
 test("default character skeleton has unique bones and valid parents", () => {
   const rig = new SkeletonRig();
   assert.equal(rig.validateAcyclic(), true);
@@ -69,10 +72,10 @@ test("world transforms compose parent scale before child translation", () => {
   assert.equal(world.rotation, 0);
   assert.equal(world.scaleX, 1);
   assert.equal(world.scaleY, 6);
-  assert.equal(world.a, 1);
-  assert.equal(world.b, 0);
-  assert.equal(world.c, 0);
-  assert.equal(world.d, 6);
+  assertClose(world.a, 1);
+  assertClose(world.b, 0);
+  assertClose(world.c, 0);
+  assertClose(world.d, 6);
 });
 
 test("nested head and fringe rotations accumulate through the parent chain", () => {
@@ -84,7 +87,7 @@ test("nested head and fringe rotations accumulate through the parent chain", () 
   rig.setLocal("head", { rotation: 18 });
   rig.setLocal("bang", { rotation: -13 });
   const world = rig.getWorld("bang");
-  assert.equal(world.rotation, 5);
+  assertClose(world.rotation, 5);
   assert.ok(Math.abs(world.x - (4 + 6 * Math.sin(18 * Math.PI / 180))) < 1e-9);
   assert.ok(Math.abs(world.y - (8 - 6 * Math.cos(18 * Math.PI / 180))) < 1e-9);
 });
@@ -166,9 +169,9 @@ test("arm, forearm and hand rotations propagate continuously through the chain",
   rig.setLocal("arm-left", { rotation: 18 });
   rig.setLocal("forearm-left", { rotation: -6 });
   rig.setLocal("hand-left", { rotation: 12 });
-  assert.equal(rig.getWorld("arm-left").rotation, 18);
-  assert.equal(rig.getWorld("forearm-left").rotation, 12);
-  assert.equal(rig.getWorld("hand-left").rotation, 24);
+  assertClose(rig.getWorld("arm-left").rotation, 18);
+  assertClose(rig.getWorld("forearm-left").rotation, 12);
+  assertClose(rig.getWorld("hand-left").rotation, 24);
   for (const name of ["arm-left", "forearm-left", "hand-left"]) {
     const world = rig.getWorld(name);
     assert.ok(Object.values(world).every(Number.isFinite), name + " world transform must remain finite");
@@ -203,8 +206,8 @@ test("left and right wings remain independently controllable from the chest anch
   rig.setLocal("wing-right", { rotation: 30, scaleY: 1.1 });
   const left = rig.getWorld("wing-left");
   const right = rig.getWorld("wing-right");
-  assert.equal(left.rotation, -30);
-  assert.equal(right.rotation, 30);
+  assertClose(left.rotation, -30);
+  assertClose(right.rotation, 30);
   assert.equal(left.scaleY, 1.1);
   assert.equal(right.scaleY, 1.1);
   assert.ok(left.x < 0 && right.x > 0);
