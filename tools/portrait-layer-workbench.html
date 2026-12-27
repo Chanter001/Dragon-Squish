@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="auditLayer">检查当前图层像素</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -111,6 +111,32 @@ $("previewComposite").onclick=()=>{
   $("previewComposite").setAttribute("aria-pressed","true");$("previewLayer").setAttribute("aria-pressed","false");
   $("status").textContent="35层已按 Z 顺序拼合预览。请检查轮廓、接缝、缺损和遮挡；这不是自动视觉验收。";redraw();
  }catch(err){$("status").textContent="暂不能拼合预览："+err.message}
+};
+function auditLayerPixels(name){
+ const layer=layerCanvas(name),data=layer.getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
+ let visible=0,minX=W,minY=H,maxX=-1,maxY=-1;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(data[(y*W+x)*4+3]===0)continue;
+  visible++;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+ }
+ if(!visible)return {visible,ratio:0,bounds:null,touches:{left:false,top:false,right:false,bottom:false}};
+ const bounds={minX,minY,maxX,maxY,width:maxX-minX+1,height:maxY-minY+1};
+ return {
+  visible,
+  ratio:visible/(W*H),
+  bounds,
+  boundsAreaRatio:(bounds.width*bounds.height)/(W*H),
+  touches:{left:minX===0,top:minY===0,right:maxX===W-1,bottom:maxY===H-1}
+ };
+}
+$("auditLayer").onclick=()=>{
+ try{
+  saveFields();
+  const report=auditLayerPixels(current);
+  if(!report.visible){$("status").textContent=current+"：当前图层没有可见像素，请检查选区和橡皮擦笔迹。";return}
+  const b=report.bounds,edges=Object.entries(report.touches).filter(([,yes])=>yes).map(([edge])=>edge);
+  $("status").textContent=current+"：可见像素 "+report.visible+"（"+(report.ratio*100).toFixed(4)+"%）；范围 "+b.width+"×"+b.height+"，位置 ("+b.minX+","+b.minY+")；边缘接触："+(edges.length?edges.join("、"):"无")+"。边缘接触仅提示检查，不代表一定裁切。";
+ }catch(err){$("status").textContent="当前图层像素检查失败："+err.message}
 };
 function auditCompositePixels(composite){
  const master=document.createElement("canvas");master.width=W;master.height=H;
