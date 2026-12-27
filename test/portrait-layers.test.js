@@ -86,3 +86,14 @@ test("portrait layer manifest rejects a uniformly scaled canvas that differs fro
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes("approved master canvas dimensions (1254x1254)")));
 });
+
+
+test("portrait layer manifest rejects reused image files and bone/file mismatches", () => {
+  const manifest = completeManifest();
+  manifest.layers[1].src = manifest.layers[0].src;
+  manifest.layers[2].src = "./assets/portrait-layers/not-the-tail.png";
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.startsWith("Duplicate image source")));
+  assert.ok(result.errors.some(error => error.includes("must use its own dedicated tail-tip.png")));
+});
