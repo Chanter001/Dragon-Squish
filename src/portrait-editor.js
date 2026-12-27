@@ -159,7 +159,7 @@ maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.pr
 maskPreview.addEventListener("pointermove",paintMask);
 maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskDraft){const undo=historyFor(maskHistory,selected);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,selected).length=0;}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
 maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
-function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;to.push(maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();maskPreviewCtx.putImageData(snapshot,0,0);renderMaskPreview();}
+function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;const draftCtx=maskDraft.getContext("2d");to.push(draftCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();draftCtx.putImageData(snapshot,0,0);renderMaskPreview();}
 function setZoom(value){maskZoom=Math.max(1,Math.min(4,value));if(maskZoom===1){maskPanX=0;maskPanY=0;}applyMaskView();}
 $("mask-undo").addEventListener("click",()=>restoreHistory(maskHistory,maskRedo));
 $("mask-redo").addEventListener("click",()=>restoreHistory(maskRedo,maskHistory));
