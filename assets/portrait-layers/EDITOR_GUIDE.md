@@ -54,3 +54,8 @@ Replacing a bone's PNG clears that bone's in-memory mask draft, undo/redo histor
 ## Import validation and concurrent files
 
 A PNG import is not allowed to supersede an in-progress valid import until its file header, PNG signature, and full-canvas dimensions (1254×1254) have passed validation. A rejected same-bone file therefore cannot silently cancel a valid file that is still decoding. When multiple valid imports target the same bone, the newest valid request wins.
+
+
+## Master reference resource lifecycle
+
+The master portrait reference is loaded through one shared in-flight request. Repeated mask-source clicks or enabling the master preview while loading reuse the same bitmap rather than starting duplicate decodes. Switching the selected bone still cancels stale UI updates without discarding the shared master reference. The bitmap is released when the editor page is closed.
