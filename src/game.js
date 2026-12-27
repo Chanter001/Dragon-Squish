@@ -8,7 +8,6 @@ const STORAGE_KEY="dragon-squish-total-v1";
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action")};
 const animation=new CharacterAnimationController(ui.character);
-import("./portrait-layer-loader.js").then(({loadPortraitLayers})=>loadPortraitLayers({root:ui.character,controller:animation})).catch(()=>null).finally(()=>animation.startIdleLoop());
 const stage=$("character-stage");
 function showTapPoints(){const mark=document.createElement("span");mark.className="tap-points";mark.textContent="+2";mark.setAttribute("aria-hidden","true");const spread=(Math.random()-.5)*54;mark.style.setProperty("--tap-spread",`${spread}px`);stage.append(mark);mark.addEventListener("animationend",()=>mark.remove(),{once:true});}
 // Every visible vector part is a sibling layer positioned at its skeleton bind
@@ -16,6 +15,7 @@ function showTapPoints(){const mark=document.createElement("span");mark.classNam
 ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
   animation.registerBone(element.dataset.bone,element);
 });
+import("./portrait-layer-loader.js").then(({loadPortraitLayers})=>loadPortraitLayers({root:ui.character,controller:animation})).catch(()=>null).finally(()=>animation.startIdleLoop());
 let storage=null;
 try{storage=window.localStorage}catch{}
 let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
