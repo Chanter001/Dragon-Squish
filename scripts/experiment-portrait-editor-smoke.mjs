@@ -309,7 +309,7 @@ try{
   const legacyEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(legacyManifest),"utf8"):data]);
   const legacyZip=buildStoredZip(legacyEntries);
   await page.locator("#import-zip").setInputFiles({name:"legacy-no-layer-state.zip",mimeType:"application/zip",buffer:legacyZip});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"));
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成")&&document.querySelector('[aria-label="root 可见"]')?.checked===true,{timeout:10000});
   assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),true,"legacy ZIP without visibility must default to visible");
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
