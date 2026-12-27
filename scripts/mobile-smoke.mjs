@@ -267,6 +267,7 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
     const invalidPath = join(importDir, "invalid-duplicate-z.json");
     writeFileSync(invalidPath, JSON.stringify(invalidProject));
     await workbench.locator("#import").setInputFiles(invalidPath);
+    await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("导入失败，原工作进度未更改：Z 顺序重复"));
     assert.match(await workbench.locator("#status").innerText(), /导入失败，原工作进度未更改：Z 顺序重复/);
     assert.equal(await workbench.locator("#undo").isDisabled(), true,
       "rejected import must preserve the pre-import history state");
@@ -278,6 +279,7 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
     const invalidCoordinatesPath = join(importDir, "invalid-coordinates.json");
     writeFileSync(invalidCoordinatesPath, JSON.stringify(invalidCoordinates));
     await workbench.locator("#import").setInputFiles(invalidCoordinatesPath);
+    await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("导入失败，原工作进度未更改：多边形坐标无效"));
     assert.match(await workbench.locator("#status").innerText(), /导入失败，原工作进度未更改：多边形坐标无效/);
     assert.equal(await workbench.locator("#undo").isDisabled(), true);
   } finally {
