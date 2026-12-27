@@ -237,6 +237,15 @@ try{
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
   assert.match(await page.locator("#notice").innerText(),/ZIP 备份恢复完成/,"ZIP restore should report a successful recovery");
+  // A corrupted central-directory CRC must be rejected without partially replacing the restored 35-layer session.
+  const corruptedZip=Buffer.from(zip);
+  corruptedZip.writeUInt32LE((corruptedZip.readUInt32LE(centralOffset+16)^0xffffffff)>>>0,centralOffset+16);
+  await page.locator("#import-zip").setInputFiles({name:"corrupted.zip",mimeType:"application/zip",buffer:corruptedZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 本地与中央目录不一致"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","a rejected ZIP must not partially replace the current 35-layer session");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","a rejected ZIP must preserve the current root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","a rejected ZIP must preserve the current root pivot Y");
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
