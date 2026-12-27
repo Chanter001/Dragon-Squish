@@ -30,6 +30,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <button id="undo">撤销一个点</button>
 <button class="warn" id="clear">清除此骨骼选区</button>
 <button id="export">导出当前骨骼 PNG</button>
+<button class="primary" id="exportAll">打包导出已绘制图层 ZIP</button>
 <button id="project">导出工作进度 JSON</button>
 <button id="manifest">导出正式 Manifest JSON</button>
 <label for="import">导入工作进度 JSON</label><input id="import" type="file" accept="application/json">
@@ -79,6 +80,57 @@ $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};
 $("resetView").onclick=()=>{$("stage").scrollTo({top:0,left:0,behavior:"smooth"})};
 function download(blob,name){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+function crc32(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return (crc^0xffffffff)>>>0}
+function zipStore(entries){
+ const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
+ const date=new Date(),dosTime=(date.getHours()<<11)|(date.getMinutes()<<5)|(date.getSeconds()>>1);
+ const dosDate=((Math.max(1980,date.getFullYear())-1980)<<9)|((date.getMonth()+1)<<5)|date.getDate();
+ const u16=(v)=>new Uint8Array([v&255,(v>>>8)&255]);
+ const u32=(v)=>new Uint8Array([v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]);
+ const join=(parts)=>{const n=parts.reduce((s,p)=>s+p.length,0),out=new Uint8Array(n);let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out};
+ for(const entry of entries){
+  const name=enc.encode(entry.name),data=entry.data instanceof Uint8Array?entry.data:new Uint8Array(entry.data),crc=crc32(data);
+  const local=join([u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(dosTime),u16(dosDate),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name]);
+  chunks.push(local,data);
+  central.push(join([u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(dosTime),u16(dosDate),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]));
+  offset+=local.length+data.length;
+ }
+ const directory=join(central),end=join([u32(0x06054b50),u16(0),u16(0),u16(entries.length),u16(entries.length),u32(directory.length),u32(offset),u16(0)]);
+ return new Blob([...chunks,directory,end],{type:"application/zip"});
+}
+function canvasBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 编码失败")),"image/png"))}
+function layerCanvas(name){
+ const s=state[name],out=document.createElement("canvas");out.width=W;out.height=H;
+ const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();
+ for(const poly of s.polygons){c.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)c.lineTo(...poly[i]);c.closePath()}
+ c.fill("evenodd");return out;
+}
+$("exportAll").onclick=async()=>{
+ try{
+  saveFields();
+  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length);
+  if(!names.length){$("status").textContent="没有可导出的图层";return}
+  $("exportAll").disabled=true;
+  $("status").textContent="正在打包 "+names.length+" 个图层，请稍候……";
+  const entries=[];
+  for(const name of names){const blob=await canvasBlob(layerCanvas(name));entries.push({name:"portrait-layers/"+name+".png",data:new Uint8Array(await blob.arrayBuffer())})}
+  const project={width:W,height:H,source:"approved-master",bones:state};
+  entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
+  const missing=bones.filter(([name])=>!state[name].polygons.length).map(([name])=>name);
+  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
+  const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
+  const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
+  let manifestIncluded=false;
+  if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
+  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers are polygon masks copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Manifest included.":"Manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
+  entries.push({name:"README-layer-review.txt",data:new TextEncoder().encode(readme)});
+  download(zipStore(entries),"dragon-squish-portrait-layers.zip");
+  $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含正式 Manifest。":"未包含 Manifest（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
+ }catch(err){$("status").textContent="打包失败："+err.message}
+ finally{$("exportAll").disabled=false}
+};
+
 $("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length){$("status").textContent="当前骨骼没有选区";return}const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();for(const poly of s.polygons){c.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)c.lineTo(...poly[i]);c.closePath()}c.fill("evenodd");out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json")};
