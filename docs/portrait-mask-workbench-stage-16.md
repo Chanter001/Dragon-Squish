@@ -103,3 +103,14 @@ Stage 17 validation gate: **passed**.
 - The restore brush can only copy source pixels from the master portrait and cannot reconstruct occluded anatomy.
 - Local browser storage may be cleared by the user or browser; ZIP export remains the portable backup.
 - This workbench remains isolated to the experiment branch and is not a production deployment.
+
+
+## Stage 27 — strict manifest semantic validation
+
+- Parses the embedded manifest as fatal UTF-8 JSON and requires an object with the exact canvas dimensions and expected complete status.
+- Preflights the exact 36-file allowlist before decoding any PNG; unexpected, missing, or renamed archive entries are rejected.
+- Requires manifest layers to match the canonical 35-bone order, exact asset path, dimensions, z-index, and availability flags.
+- Validates nullable pivots as numeric finite coordinates inside the canvas before image decoding or state replacement.
+- Mobile Chromium smoke mutates the root pivot to an out-of-canvas value, recomputes both ZIP CRC fields, and verifies rejection preserves the existing 35 layers and pivot values.
+
+Stage 27 validation gate: **pending GitHub Actions**.
