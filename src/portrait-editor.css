@@ -23,3 +23,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .mask-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 
 .mask-canvas-wrap canvas{pointer-events:none}.mask-canvas-wrap.active canvas{pointer-events:auto}
+
+.mask-canvas-wrap{position:relative;touch-action:none}
+.mask-canvas-wrap canvas{transform-origin:center center;will-change:transform}
+.mask-controls button[disabled]{opacity:.35;cursor:not-allowed}
+#mask-zoom-value{min-width:42px;color:var(--pink);font-size:10px;text-align:center}
