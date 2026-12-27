@@ -233,6 +233,10 @@ try{
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
   await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
+  assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should expose the restored root pivot X immediately");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should expose the restored root pivot Y immediately");
+  assert.match(await page.locator("#layer-list .layer-row.selected button").innerText(),/^root$/,"layer-list selection should match the restored selected bone");
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
