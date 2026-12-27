@@ -246,3 +246,52 @@ test("reset cancels a pending animation frame and restores every registered bone
     else globalThis.cancelAnimationFrame = previousCancel;
   }
 });
+
+
+test("explicit pose and manual bone edits cancel stale animation frames", () => {
+  const previousWindow = globalThis.window;
+  const previousPerformance = globalThis.performance;
+  const previousRequest = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  let nextId = 1;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.performance = { now: () => 0 };
+  globalThis.requestAnimationFrame = callback => {
+    const id = nextId++;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    controller.reducedMotion = false;
+    const head = { style: {} };
+    controller.registerBone("head", head);
+
+    controller.animateTo("win", 200);
+    assert.equal(frames.size, 1);
+    controller.applyPose({ head: { rotation: 3 } });
+    assert.equal(frames.size, 0);
+    assert.equal(controller.frameId, null);
+    assert.equal(controller.rig.getLocal("head").rotation, 3);
+
+    controller.animateTo("win", 200);
+    assert.equal(frames.size, 1);
+    assert.equal(controller.setBoneTransform("head", { rotation: 5 }), true);
+    assert.equal(frames.size, 0);
+    assert.equal(controller.frameId, null);
+    assert.equal(controller.rig.getLocal("head").rotation, 5);
+    assert.ok(head.style.transform.includes("rotate(5deg)"));
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousPerformance === undefined) delete globalThis.performance;
+    else globalThis.performance = previousPerformance;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+    if (previousCancel === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = previousCancel;
+  }
+});
