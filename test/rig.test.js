@@ -63,9 +63,16 @@ test("world transforms compose parent scale before child translation", () => {
     { name: "root", parent: null, x: 10, y: 20, scaleX: 2, scaleY: 3, rotation: 0 },
     { name: "child", parent: "root", x: 5, y: 7, scaleX: 0.5, scaleY: 2 }
   ]);
-  assert.deepEqual(rig.getWorld("child"), {
-    x: 20, y: 41, rotation: 0, scaleX: 1, scaleY: 6
-  });
+  const world = rig.getWorld("child");
+  assert.equal(world.x, 20);
+  assert.equal(world.y, 41);
+  assert.equal(world.rotation, 0);
+  assert.equal(world.scaleX, 1);
+  assert.equal(world.scaleY, 6);
+  assert.equal(world.a, 1);
+  assert.equal(world.b, 0);
+  assert.equal(world.c, 0);
+  assert.equal(world.d, 6);
 });
 
 test("nested head and fringe rotations accumulate through the parent chain", () => {
@@ -107,7 +114,7 @@ test("facial expression overlay follows the registered head layer transform", as
     });
     controller.applyPose({ head: { rotation: 18, x: 4, y: -6 } });
     assert.ok(overlay.style.transformOrigin.includes("48.6443381180223") && overlay.style.transformOrigin.includes("15.151515151515152"));
-    assert.ok(overlay.style.transform.includes("rotate(18deg)"));
+    assert.ok(overlay.style.transform.includes("matrix("));
     assert.ok(overlay.style.transform.includes("translate("));
     assert.equal(overlay.style.transformOrigin, head.style.transformOrigin);
     assert.equal(overlay.style.width, "100%");
@@ -210,4 +217,37 @@ test("setLocal validates a complete patch before changing any transform", () => 
   assert.throws(() => rig.setLocal("head", { x: 25, rotation: Number.NaN }), TypeError);
   assert.throws(() => rig.setLocal("head", { y: 12, scaleX: 0 }), RangeError);
   assert.deepEqual(rig.getLocal("head"), before);
+});
+
+test("world matrices preserve shear from a rotated child under non-uniform parent scale", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null, scaleX: 2, scaleY: 1 },
+    { name: "child", parent: "root", rotation: 45 }
+  ]);
+  const world = rig.getWorld("child");
+  assert.ok(Math.abs(world.a - Math.SQRT2) < 1e-9);
+  assert.ok(Math.abs(world.b - Math.SQRT1_2) < 1e-9);
+  assert.ok(Math.abs(world.c + Math.SQRT2) < 1e-9);
+  assert.ok(Math.abs(world.d - Math.SQRT1_2) < 1e-9);
+  const columnDot = world.a * world.c + world.b * world.d;
+  assert.ok(Math.abs(columnDot + 1.5) < 1e-9, "non-orthogonal columns prove shear is retained");
+});
+
+test("world matrices compose nested translations through scaled and rotated ancestors", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null, x: 10, y: 20, rotation: 90, scaleX: 2, scaleY: 3 },
+    { name: "child", parent: "root", x: 5, y: 0 },
+    { name: "leaf", parent: "child", x: 0, y: 4 }
+  ]);
+  const world = rig.getWorld("leaf");
+  assert.ok(Math.abs(world.x - (-2)) < 1e-9);
+  assert.ok(Math.abs(world.y - 30) < 1e-9);
+});
+
+test("world matrix fields are finite and do not mutate authored local transforms", () => {
+  const rig = new SkeletonRig();
+  const before = rig.getLocal("hair-bang-left");
+  const world = rig.getWorld("hair-bang-left");
+  assert.ok(["a", "b", "c", "d", "x", "y"].every(key => Number.isFinite(world[key])));
+  assert.deepEqual(rig.getLocal("hair-bang-left"), before);
 });
