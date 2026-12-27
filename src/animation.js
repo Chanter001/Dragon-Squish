@@ -8,31 +8,59 @@ const POSES = {
     head: { rotation: -7, y: -3 },
     chest: { rotation: -4 },
     "arm-left": { rotation: -24 },
+    "forearm-left": { rotation: -18 },
+    "hand-left": { rotation: -8 },
     "arm-right": { rotation: 24 },
+    "forearm-right": { rotation: 18 },
+    "hand-right": { rotation: 8 },
     "tail-base": { rotation: 42 },
     "tail-mid": { rotation: 28 },
     "tail-tip": { rotation: -20 },
     "wing-left": { rotation: -19, scaleY: 0.96 },
     "wing-right": { rotation: 19, scaleY: 0.96 },
+    "hair-back": { rotation: 2 },
     "hair-side-left": { rotation: -12 },
     "hair-side-right": { rotation: 12 },
+    "hair-bang-left": { rotation: -12 },
+    "hair-bang-right": { rotation: 12 },
+    "ear-left": { rotation: -24 },
+    "ear-right": { rotation: 24 },
     "skirt-left": { rotation: -7 },
     "skirt-right": { rotation: 7 },
     companion: { x: 91, y: -78, rotation: 5 },
     "leg-left": { rotation: -5 },
     "leg-right": { rotation: 5 }
   },
+  squish: {
+    spine: { scaleX: 1.12, scaleY: 0.82, y: 3 },
+    pelvis: { scaleX: 1.04, scaleY: 0.96, y: 2 },
+    head: { rotation: 2, y: 3 },
+    "wing-left": { rotation: -8, scaleY: 0.9 },
+    "wing-right": { rotation: 8, scaleY: 0.9 },
+    "tail-base": { rotation: 34 },
+    "tail-mid": { rotation: 22 },
+    "tail-tip": { rotation: -16 }
+  },
   win: {
     head: { rotation: 8, y: -8 },
     "arm-left": { rotation: -65 },
+    "forearm-left": { rotation: -42 },
+    "hand-left": { rotation: -18 },
     "arm-right": { rotation: 65 },
+    "forearm-right": { rotation: 42 },
+    "hand-right": { rotation: 18 },
     "tail-base": { rotation: 55 },
     "tail-mid": { rotation: 35 },
     "tail-tip": { rotation: -28 },
     "wing-left": { rotation: -34, scaleY: 1.08 },
     "wing-right": { rotation: 34, scaleY: 1.08 },
+    "hair-back": { rotation: -3 },
     "hair-side-left": { rotation: -17 },
     "hair-side-right": { rotation: 17 },
+    "hair-bang-left": { rotation: -14 },
+    "hair-bang-right": { rotation: 14 },
+    "ear-left": { rotation: -28 },
+    "ear-right": { rotation: 28 },
     "skirt-left": { rotation: -11 },
     "skirt-right": { rotation: 11 },
     companion: { x: 86, y: -92, rotation: -8 }
@@ -211,6 +239,7 @@ export class CharacterAnimationController {
   }
 
   animateTo(state, duration = 220) {
+    if (!Object.hasOwn(POSES, state)) throw new RangeError(`Unknown animation state: ${state}`);
     if (!Number.isFinite(duration) || duration < 0) {
       throw new RangeError("Animation duration must be a finite non-negative number.");
     }
@@ -244,6 +273,7 @@ export class CharacterAnimationController {
   }
 
   play(state = "idle") {
+    if (!Object.hasOwn(POSES, state)) throw new RangeError(`Unknown animation state: ${state}`);
     if (!this.root) return;
     this.state = state;
     clearTimeout(this.motionTimer);
