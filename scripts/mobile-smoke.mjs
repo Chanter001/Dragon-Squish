@@ -290,6 +290,12 @@ try {
   await workbench.locator("#clear").click();
   await workbench.locator("#undo").click();
   assert.match(await workbench.locator("#status").innerText(), /root/);
+
+  // Composite review must refuse incomplete rigs instead of presenting a misleading partial character.
+  await workbench.locator("#previewComposite").click();
+  assert.match(await workbench.locator("#status").innerText(), /尚缺少 34 个骨骼选区/);
+  await workbench.locator("#auditComposite").click();
+  assert.match(await workbench.locator("#status").innerText(), /尚缺少 34 个骨骼选区/);
   const downloadDir = mkdtempSync(join(tmpdir(), "dragon-squish-zip-"));
   try {
     const downloadPromise = workbench.waitForEvent("download");
