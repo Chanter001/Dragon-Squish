@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -228,6 +228,64 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
   } finally {
     rmSync(downloadDir, { recursive: true, force: true });
   }
+
+  // Validate the workbench's all-or-nothing import behavior with real file inputs.
+  const boneNames = [
+    "root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right",
+    "hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right",
+    "arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right",
+    "leg-left","shin-left","foot-left","leg-right","shin-right","foot-right",
+    "tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"
+  ];
+  const validProject = { width: 1254, height: 1254, source: "approved-master", bones: {} };
+  boneNames.forEach((name, index) => {
+    validProject.bones[name] = {
+      polygons: name === "root" ? [[[10,10],[40,10],[25,40]]] : [],
+      pivotX: 627, pivotY: 627, zIndex: index
+    };
+  });
+  const importDir = mkdtempSync(join(tmpdir(), "dragon-squish-import-"));
+  try {
+    const validPath = join(importDir, "valid.json");
+    writeFileSync(validPath, JSON.stringify(validProject));
+    await workbench.locator("#import").setInputFiles(validPath);
+    await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("35 个骨骼"));
+    assert.equal(await workbench.locator("#undo").isDisabled(), true, "successful import must reset history");
+
+    const invalidProject = structuredClone(validProject);
+    invalidProject.bones.companion.zIndex = invalidProject.bones.root.zIndex;
+    const invalidPath = join(importDir, "invalid-duplicate-z.json");
+    writeFileSync(invalidPath, JSON.stringify(invalidProject));
+    await workbench.locator("#import").setInputFiles(invalidPath);
+    assert.match(await workbench.locator("#status").innerText(), /导入失败，原工作进度未更改：Z 顺序重复/);
+    assert.equal(await workbench.locator("#undo").isDisabled(), true,
+      "rejected import must preserve the pre-import history state");
+    assert.equal(await workbench.locator("#redo").isDisabled(), true);
+
+    // A valid JSON document with an out-of-canvas polygon must also be rejected.
+    const invalidCoordinates = structuredClone(validProject);
+    invalidCoordinates.bones.root.polygons = [[[10,10],[40,10],[1254,40]]];
+    const invalidCoordinatesPath = join(importDir, "invalid-coordinates.json");
+    writeFileSync(invalidCoordinatesPath, JSON.stringify(invalidCoordinates));
+    await workbench.locator("#import").setInputFiles(invalidCoordinatesPath);
+    assert.match(await workbench.locator("#status").innerText(), /导入失败，原工作进度未更改：多边形坐标无效/);
+    assert.equal(await workbench.locator("#undo").isDisabled(), true);
+  } finally {
+    rmSync(importDir, { recursive: true, force: true });
+  }
+
+  // The history stack is capped at 80 undoable edits, even after many pointer actions.
+  for (let i = 0; i < 82; i++) {
+    await layerCanvas.click({ position: { x: 100 + (i % 20) * 3, y: 100 + Math.floor(i / 20) * 3 } });
+  }
+  let undoCount = 0;
+  while (!(await workbench.locator("#undo").isDisabled()) && undoCount < 100) {
+    await workbench.locator("#undo").click();
+    undoCount++;
+  }
+  assert.equal(undoCount, 80, "undo history must retain no more than 80 snapshots");
+  assert.equal(await workbench.locator("#undo").isDisabled(), true);
+
   assert.deepEqual(workbenchErrors, [], "workbench reported uncaught browser errors");
   await workbench.close();
 
