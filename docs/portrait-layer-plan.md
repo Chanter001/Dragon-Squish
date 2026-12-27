@@ -47,3 +47,7 @@ Until then, the single master portrait remains the only displayed character artw
 - Stage 35 adds per-bone layer epochs and save versions. A manual save that is still encoding or decoding when its layer is removed or replaced is discarded instead of recreating the removed layer. The save also captures the draft epoch before PNG encoding so it cannot enqueue a new IndexedDB write after removal has invalidated that draft.
 - The Stage 35 mobile Chromium regression test starts a manual save and immediately removes the same layer, then verifies that neither the imported layer nor its persisted draft reappears.
 - Latest verified experiment-branch run: [52160260756](https://github.com/Chanter001/Dragon-Squish/actions/runs/52160260756) — completed successfully. This is editor-engineering validation only; it does not approve or complete the 35 production art layers.
+
+
+- Stage 36 adds per-bone import request generations. When multiple PNG imports target the same bone, only the most recently requested import may commit after asynchronous file reading and image decoding. Stale decoded bitmaps are closed and discarded. The mobile Chromium smoke test deliberately delays the first decode, completes the second import first, and verifies that the newer image remains active.
+- Latest verified Stage 36 run: [52160646728](https://github.com/Chanter001/Dragon-Squish/actions/runs/52160646728) — completed successfully.
