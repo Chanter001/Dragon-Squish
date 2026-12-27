@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="exportOverlapAudit">导出拼合与重叠报告</button><button id="toggleHeatmap" aria-pressed="false">重叠热力图</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="exportOverlapAudit">导出拼合与重叠报告</button><button id="toggleHeatmap" aria-pressed="false">重叠热力图</button><button id="exportHeatmap">导出热力图 PNG</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -304,6 +304,16 @@ $("toggleHeatmap").onclick=()=>{
   $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=相邻覆盖层数变化（疑似接缝提示）。仅辅助定位，不代表美术判定。";
   redraw();
  }catch(err){$("status").textContent="重叠热力图生成失败："+err.message}
+};
+$("exportHeatmap").onclick=()=>{
+ try{
+  const heatmap=buildOverlapHeatmap();
+  heatmap.toBlob(blob=>{
+   if(!blob){$("status").textContent="热力图 PNG 编码失败";return}
+   download(blob,"portrait-overlap-heatmap.png");
+   $("status").textContent="已导出 1254×1254 重叠热力图 PNG。红=未覆盖，蓝=1层，绿=2层，黄=3层，紫=4层及以上，青色=覆盖层数变化提示。请人工复核；颜色不是美术错误判定。";
+  },"image/png");
+ }catch(err){$("status").textContent="热力图导出失败："+err.message}
 };
 $("auditComposite").onclick=()=>{
  try{
