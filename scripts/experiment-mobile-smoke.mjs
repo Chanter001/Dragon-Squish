@@ -69,6 +69,10 @@ try {
   }))));
   assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
 
+  // Secondary mouse buttons must not trigger a squeeze.
+  await page.locator("#squish-button").click({ button: "right" });
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "004", "right-click must not add points");
+
   // Exercise two simultaneous physical touch points in mobile Chromium.
   const tapBox = await page.locator("#squish-button").boundingBox();
   const touchSession = await context.newCDPSession(page);
@@ -175,7 +179,7 @@ try {
   assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
   await page.screenshot({ path: "companion-experiment/mobile-round-complete.png", fullPage: true });
 
-  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, cross-tab score/collection sync, no uncaught page errors.");
+  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, cross-tab score/collection sync, secondary-button filtering, no uncaught page errors.");
   await context.close();
 } finally {
   if (browser) await browser.close();
