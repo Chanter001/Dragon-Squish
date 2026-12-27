@@ -1,39 +1,28 @@
-# Portrait mask workbench — stage 16
+# Portrait mask workbench — stage 16 and 17
 
-## Scope
-
-This stage extends the manual mask editor with per-bone editing history and a navigable canvas viewport. It remains an experiment-only authoring tool; no production deployment or final art approval is implied.
-
-## Added controls
+## Stage 16 — editing history and viewport
 
 - Undo and redo are maintained independently for each selected bone.
-- Each completed pointer stroke captures a before-state. Undo/redo restore full-canvas pixel snapshots.
-- History is capped at 20 strokes per bone to bound memory use.
-- Zoom controls step by 25%, clamp from 100% to 400%, and reset pan offsets at 100%.
-- Pan mode routes pointer drags to viewport translation instead of painting. Middle-button drag is also supported.
-- The existing eraser and source-pixel restore brush remain unchanged.
+- Each completed pointer stroke captures a before-state; history is capped at 20 strokes per bone.
+- Zoom steps from 100% to 400% in 25% increments; pan mode and middle-button drag move the viewport only.
+- Mobile Chromium smoke covers eraser/restore undo and redo, zoom, pan, and drag translation.
 
-## Validation
+## Stage 17 — local draft recovery
 
-The mobile Chromium smoke test now checks:
-- eraser stroke, undo, and redo;
-- restore-brush stroke, undo, and redo;
-- zoom increment and reset;
-- pan-mode activation;
-- existing 35-bone import, invalid dimensions, visibility, z-order, pivot input, PNG composite, ZIP, and manifest export.
+- Mask drafts are stored as PNG Blobs in IndexedDB, keyed by bone name.
+- Completed brush strokes and undo/redo changes automatically persist the current bone's draft.
+- On selecting and loading a bone, the editor restores its saved local draft before falling back to an imported layer or the master portrait.
+- Removing a layer also clears its local draft record.
+- Draft persistence is local to the current browser profile and device; it is not cloud sync or a backup. Export the ZIP regularly for portable backup.
+- Undo/redo history remains in memory only; after reload, the latest draft is recovered but its previous stroke history is not.
 
-The history test assertions were corrected after reviewing the intended pixel-alpha transitions. The workflow run that began before that correction must not be treated as validating the corrected smoke script; a subsequent run is required.
+## Validation gate
 
-## Known limitations
+The mobile Chromium smoke test reloads the editor after a brush change, reopens the same bone, and verifies that the saved pixel alpha is restored from IndexedDB. The full workflow must pass before considering this stage validated.
 
-- Draft masks and their history are in-memory only. Closing or refreshing the page discards unsaved work.
-- Saving a mask replaces the current in-editor layer; users must export the ZIP to preserve the PNG outside the current browser session.
-- Zoom and pan are viewport navigation only; they do not change pixel coordinates or the exported image.
-- Pan uses a dedicated toggle; pinch-to-zoom and wheel zoom are not implemented.
-- Undo snapshots are full-resolution ImageData buffers, so the 20-step cap is a deliberate memory bound.
-- The restore brush can only copy pixels from the master portrait; it cannot reconstruct body regions hidden behind other anatomy or clothing.
-- The 35 independently separated, corrected PNG assets and measured pivots remain outstanding.
+## Remaining limitations
 
-## Next gate
-
-Run the corrected mobile Chromium workflow to completion. Then use the workbench on a genuinely separable, low-occlusion region and visually review its edge quality before treating any exported layer as production-ready.
+- The 35 independently separated and visually corrected production PNGs and measured pivots remain outstanding.
+- The restore brush can only copy source pixels from the master portrait and cannot reconstruct occluded anatomy.
+- Local browser storage may be cleared by the user or browser; ZIP export remains the portable backup.
+- This workbench remains isolated to the experiment branch and is not a production deployment.
