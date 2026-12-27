@@ -215,10 +215,21 @@ try {
   const end = toScreen([Math.min(1240, brushPoint[0] + 24), brushPoint[1]]);
   await workbench.locator("#toolBrush").click();
   await workbench.locator("#brushSize").evaluate(el => { el.value = "12"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  await workbench.mouse.move(start.x, start.y);
-  await workbench.mouse.down();
-  await workbench.mouse.move(end.x, end.y, { steps: 8 });
-  await workbench.mouse.up();
+  // Dispatch pointer events at exact canvas coordinates. This avoids mobile-emulation
+  // mouse/touch gesture arbitration while exercising the same production handlers.
+  await workbench.evaluate(({ start, end }) => {
+    const target = document.querySelector("#canvas");
+    const send = (type, point) => target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId: 7, pointerType: "mouse", isPrimary: true,
+      clientX: point.x, clientY: point.y, buttons: type === "pointerup" ? 0 : 1
+    }));
+    send("pointerdown", start);
+    for (let i = 1; i <= 8; i++) send("pointermove", {
+      x: start.x + (end.x - start.x) * i / 8,
+      y: start.y + (end.y - start.y) * i / 8
+    });
+    send("pointerup", end);
+  }, { start, end });
   const paintedAlpha = await workbench.evaluate(([x, y]) => {
     const pixel = layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data;
     return pixel[3];
