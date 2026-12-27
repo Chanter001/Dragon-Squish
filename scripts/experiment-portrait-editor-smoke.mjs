@@ -43,7 +43,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   let maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.ok(maskAlpha>200,"master portrait should initialize an opaque mask draft");
-  await page.locator("#mask-brush-size").fill("80");
+  await page.locator("#mask-brush-size").evaluate(el=>{el.value="80";el.dispatchEvent(new Event("input",{bubbles:true}));});
   const maskBox=await page.locator("#mask-preview").boundingBox();
   const px=maskBox.x+maskBox.width/2,py=maskBox.y+maskBox.height/2;
   await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
