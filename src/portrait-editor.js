@@ -8,7 +8,7 @@ let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
 const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
 const HISTORY_LIMIT=20;
 const MASK_DB_NAME="dragon-portrait-mask-drafts";
-let maskDbPromise=null;
+let maskDbPromise=null,masterLoadPromise=null;
 function openMaskDraftDb(){
   if(!("indexedDB" in window))return Promise.reject(new Error("当前浏览器不支持本地草稿存储"));
   if(!maskDbPromise)maskDbPromise=new Promise((resolve,reject)=>{
@@ -72,6 +72,19 @@ function invalidateMaskEditorState(bone){
   maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);
   if(selected===bone){maskDraft=null;maskLoadVersion++;$("mask-save").disabled=true;updateHistoryButtons();}
   removeSavedMaskDraft(bone).then(()=>{document.documentElement.dataset.maskInvalidatedBone=bone;}).catch(error=>note("旧蒙版草稿清理失败："+error.message,true));
+}
+async function ensureMasterLoaded(){
+  if(master)return master;
+  if(!masterLoadPromise){
+    masterLoadPromise=(async()=>{
+      const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png");
+      if(!response.ok)throw new Error("主立绘参考图请求失败："+response.status);
+      const bitmap=await createImageBitmap(await response.blob());
+      if(!master)master=bitmap;else bitmap.close?.();
+      return master;
+    })().finally(()=>{masterLoadPromise=null;});
+  }
+  return masterLoadPromise;
 }
 function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
 function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
@@ -156,11 +169,7 @@ async function loadMaskForSelected(){
   if(!bone){note("请先在骨骼列表中选择一个部位。",true);return;}
   const isCurrent=()=>loadVersion===maskLoadVersion&&selected===bone;
   try{
-    if(!master){
-      const source=await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob();
-      const bitmap=await createImageBitmap(source);
-      if(!master)master=bitmap;else bitmap.close?.();
-    }
+    await ensureMasterLoaded();
     if(!isCurrent())return;
     if(!maskDrafts.has(bone)){
       const draft=document.createElement("canvas");draft.width=WIDTH;draft.height=HEIGHT;
@@ -379,7 +388,7 @@ $("mask-zoom-out").addEventListener("click",()=>setZoom(maskZoom-.25));
 $("mask-zoom-reset").addEventListener("click",()=>setZoom(1));
 document.querySelectorAll("[data-mask-background]").forEach(button=>button.addEventListener("click",()=>setMaskBackground(button.dataset.maskBackground)));
 setMaskBackground("checker");
-$("show-master").addEventListener("change",async()=>{if(!master){try{master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());}catch{note("无法载入主立绘参考图。",true);}}render();});
+$("show-master").addEventListener("change",async()=>{if(!master){try{await ensureMasterLoaded();}catch(error){note("无法载入主立绘参考图："+error.message,true);}}render();});
 $("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
 $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotX;});
 $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotY;});
