@@ -162,7 +162,7 @@ export class CharacterAnimationController {
   }
 
   registerBone(name, element, parent = null, geometry = null) {
-    if (!name || !element || !this.rig.bones.has(name)) return false;
+    if (!name || !element || !this.rig.bones.has(name) || this.bones.has(name)) return false;
     const expectedParent = this.rig.bones.get(name).parent;
     if (parent !== null && parent !== expectedParent) {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
