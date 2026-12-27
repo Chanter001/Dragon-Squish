@@ -11,3 +11,13 @@ button,input{font:inherit}.editor-shell{width:min(1200px,calc(100% - 28px));marg
 .checklist{margin-top:16px}.checklist ul{margin:10px 0 0;padding-left:18px;color:#cbbfd4;font-size:11px;line-height:2}.checklist li::marker{color:var(--pink)}footer{padding:22px 3px 0;color:#9f92a9;font-size:10px;line-height:1.7}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 @media(max-width:760px){.workspace{grid-template-columns:1fr}.layers-panel{order:2}.layer-list{max-height:340px}.editor-header{gap:10px}.status-pill{display:none}.toolbar>*{flex:1 1 auto}.toolbar .toggle{flex:1 1 100%}.toolbar button,.file-button{min-height:40px;text-align:center}}
+
+.mask-workbench{margin:16px 0;background:linear-gradient(145deg,#2a2238,#201a2d);border:1px solid var(--line);border-radius:18px;padding:15px}
+.mask-workbench>.hint{margin:8px 0 12px}.mask-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.mask-controls button{border:1px solid #ffffff22;border-radius:9px;background:#ffffff0d;color:#fff;padding:9px 12px;font-size:10px;font-weight:800;cursor:pointer}
+.mask-controls button[aria-pressed="true"]{border-color:#ff9fc9;background:#ff9fc922;color:#ffd0e4}
+.mask-controls button:disabled{opacity:.4;cursor:not-allowed}
+.mask-controls label{display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 10px;color:#d8ccdf;font-size:10px;min-width:150px;flex:1}
+.mask-controls output{color:var(--pink);text-align:right}.mask-controls input{grid-column:1/-1;width:100%;accent-color:#ff9fc9}
+.mask-canvas-wrap{width:100%;max-width:640px;margin:auto;aspect-ratio:1;overflow:hidden;border-radius:12px;background-color:#322a3c;background-image:linear-gradient(45deg,#ffffff12 25%,transparent 25%),linear-gradient(-45deg,#ffffff12 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ffffff12 75%),linear-gradient(-45deg,transparent 75%,#ffffff12 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
+.mask-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
