@@ -69,17 +69,19 @@ function decodePngTransparency(inspected) {
   if ((colorType === 0 && transparency && transparency.length !== 2) || (colorType === 2 && transparency && transparency.length !== 6)) {
     return { valid: false, error: "PNG has an invalid tRNS transparency key" };
   }
-  const compressed = Buffer.concat(chunks.filter(chunk => chunk.type === "IDAT").map(chunk => chunk.data));
-  let raw;
-  try { raw = inflateSync(compressed); } catch { return { valid: false, error: "PNG image data cannot be decompressed" }; }
   const stride = width * channels;
   const expected = height * (stride + 1);
-  // A tiny compressed file must not be able to expand into hundreds of
-  // megabytes during validation. Approved 1254x1254 RGBA layers are ~6.3 MB.
+  // Check the expansion bound before inflateSync: a tiny compressed file must
+  // not be able to allocate hundreds of megabytes during validation.
+  // Approved 1254x1254 RGBA layers are approximately 6.3 MB decoded.
   const MAX_DECODED_PNG_BYTES = 64 * 1024 * 1024;
   if (!Number.isSafeInteger(expected) || expected > MAX_DECODED_PNG_BYTES) {
     return { valid: false, error: "PNG decoded pixel data exceeds the 64 MiB safety limit" };
   }
+  const compressed = Buffer.concat(chunks.filter(chunk => chunk.type === "IDAT").map(chunk => chunk.data));
+  let raw;
+  try { raw = inflateSync(compressed, { maxOutputLength: MAX_DECODED_PNG_BYTES }); }
+  catch { return { valid: false, error: "PNG image data cannot be decompressed within the 64 MiB safety limit" }; }
   if (raw.length !== expected) return { valid: false, error: "PNG decompressed pixel data has an invalid length" };
 
   let previous = Buffer.alloc(stride);
