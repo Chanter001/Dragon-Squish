@@ -485,6 +485,21 @@ $("import").onchange=async e=>{try{
  for(const [name] of bones)state[name]=staged[name];
  draft=[];undoStack.length=0;redoStack.length=0;loadFields();redraw();updateHistoryButtons();$("status").textContent="工作进度已完整校验并载入 · 35 个骨骼";
  }catch(err){$("status").textContent="导入失败，原工作进度未更改："+err.message}finally{e.target.value=""}};
+document.addEventListener("keydown",event=>{
+ const target=event.target;
+ if(target?.closest?.("input,select,textarea,[contenteditable='true']"))return;
+ const modifier=event.ctrlKey||event.metaKey;
+ if(modifier&&(event.key.toLowerCase()==="z"||event.key.toLowerCase()==="y")){
+  event.preventDefault();
+  if(event.key.toLowerCase()==="y"||(event.key.toLowerCase()==="z"&&event.shiftKey))redo();
+  else undo();
+  return;
+ }
+ if(event.key==="Escape"&&draft.length){
+  draft=[];redraw();
+  $("status").textContent="已取消当前未闭合选区；已保存图层与笔刷笔迹未更改。";
+ }
+});
 source.onload=()=>{$("status").textContent="原图已载入 · 1254×1254 · 35 个骨骼槽位";applyZoom(1,false);redraw();updateHistoryButtons()};
 source.onerror=()=>{$("status").textContent="原图加载失败：请从项目 tools/portrait-layer-workbench.html 路径打开，确保 assets 文件夹存在"};
 </script>
