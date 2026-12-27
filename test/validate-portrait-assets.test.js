@@ -62,3 +62,19 @@ test("PNG inspector rejects zero dimensions, duplicate headers and trailing byte
   assert.equal(inspectPng(duplicateHeader), null);
   assert.equal(inspectPng(Buffer.concat([valid, Buffer.from([0])])), null);
 });
+
+
+test("PNG inspector rejects a corrupted chunk CRC", () => {
+  const corrupt = pngFixture();
+  corrupt[corrupt.length - 5] ^= 0xff;
+  assert.equal(inspectPng(corrupt), null);
+});
+
+test("PNG inspector rejects illegal IHDR color-depth combinations", () => {
+  const invalid = pngFixture();
+  // IHDR data begins at byte 16; palette images cannot use a 16-bit depth.
+  invalid[24] = 16;
+  invalid[25] = 3;
+  invalid.writeUInt32BE(crc32(invalid.subarray(12, 29)), 29);
+  assert.equal(inspectPng(invalid), null);
+});
