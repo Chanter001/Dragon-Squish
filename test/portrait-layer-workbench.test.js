@@ -41,8 +41,19 @@ test("pixel coverage audit compares the rebuilt composite against the approved m
   assert.match(html, /不能替代遮挡区域补画检查/);
 });
 
+test("composite overlap audit counts per-pixel layer coverage without treating overlap as failure", () => {
+  assert.match(html, /function auditCompositeOverlap\(\)/);
+  assert.match(html, /const pixelCount=W\*H,coverage=new Uint8Array\(pixelCount\)/);
+  assert.match(html, /sourceOverlapPixels/);
+  assert.match(html, /overlapOutsideSourcePixels/);
+  assert.match(html, /maxLayersPerPixel/);
+  assert.match(html, /overlapRatioOfCoveredPixels/);
+  assert.match(html, /distribution/);
+  assert.match(html, /重叠可能是正常遮挡/);
+});
+
 test("pixel coverage audit is available as a dedicated workbench action", () => {
-  assert.match(html, /id="auditComposite">检查拼合覆盖/);
+  assert.match(html, /id="auditComposite">检查拼合与重叠/);
   assert.match(html, /\$\("auditComposite"\)\.onclick/);
 });
 
