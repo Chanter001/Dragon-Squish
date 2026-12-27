@@ -104,6 +104,9 @@ export class SkeletonRig {
       if (!Number.isFinite(transform[key])) {
         throw new TypeError(`Invalid ${key} for bone ${name}`);
       }
+      if ((key === "scaleX" || key === "scaleY") && transform[key] === 0) {
+        throw new RangeError(`Bone ${name} cannot have zero ${key}`);
+      }
       bone.local[key] = transform[key];
     }
     return true;
