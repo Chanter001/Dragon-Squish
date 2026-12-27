@@ -26,18 +26,24 @@ async function readSavedMaskDraft(bone){
     request.onerror=()=>reject(request.error||new Error("读取本地草稿失败"));
   });
 }
-async function persistMaskDraft(bone,draft){
-  if(!bone||!draft)return;
-  const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
-  if(!blob)throw new Error("草稿 PNG 编码失败");
-  const db=await openMaskDraftDb();
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction("drafts","readwrite");
-    tx.objectStore("drafts").put({blob,savedAt:Date.now()},bone);
-    tx.oncomplete=()=>resolve();
-    tx.onerror=()=>reject(tx.error||new Error("本地草稿写入失败"));
-    tx.onabort=()=>reject(tx.error||new Error("本地草稿写入中断"));
+const maskSaveQueues=new Map();
+function persistMaskDraft(bone,draft){
+  if(!bone||!draft)return Promise.resolve();
+  const previous=maskSaveQueues.get(bone)||Promise.resolve();
+  const next=previous.catch(()=>{}).then(async()=>{
+    const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
+    if(!blob)throw new Error("草稿 PNG 编码失败");
+    const db=await openMaskDraftDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("drafts","readwrite");
+      tx.objectStore("drafts").put({blob,savedAt:Date.now()},bone);
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error("本地草稿写入失败"));
+      tx.onabort=()=>reject(tx.error||new Error("本地草稿写入中断"));
+    });
   });
+  maskSaveQueues.set(bone,next);
+  return next.finally(()=>{if(maskSaveQueues.get(bone)===next)maskSaveQueues.delete(bone);});
 }
 async function removeSavedMaskDraft(bone){
   const db=await openMaskDraftDb();
