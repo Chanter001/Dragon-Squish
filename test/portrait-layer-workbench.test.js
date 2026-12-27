@@ -102,5 +102,5 @@ test("overlap heatmap visualizes uncovered, single, multi-layer and coverage-bou
   assert.match(html, /data\[i\]=215;data\[i\+1\]=80;data\[i\+2\]=255/);
   assert.match(html, /相邻覆盖层数变化/);
   assert.match(html, /不代表美术判定/);
-  assert.match(html, /$("toggleHeatmap")\.onclick/);
+  assert.match(html, /\$\("toggleHeatmap"\)\.onclick/);
 });
