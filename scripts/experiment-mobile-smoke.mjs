@@ -41,10 +41,16 @@ try {
   await page.locator("#start-button").click();
   assert.equal(await page.locator("#squish-button").isDisabled(), false, "tap must enable after starting");
 
-  // Locked rewards must never expose a collection action before their threshold.
-  await page.locator('[data-reward="standard"]').click();
-  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  // Reward cards must support both keyboard activation keys, not just pointer clicks.
+  const lockedReward = page.locator('[data-reward="standard"]');
+  await lockedReward.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true, "Enter must open a focused reward card");
   assert.equal(await page.locator("#reward-collection-action").isHidden(), true, "locked rewards cannot be collected");
+  await page.locator("#reward-dialog-close").click();
+  await lockedReward.focus();
+  await page.keyboard.press("Space");
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true, "Space must open a focused reward card");
   await page.locator("#reward-dialog-close").click();
 
   await page.evaluate(() => {
