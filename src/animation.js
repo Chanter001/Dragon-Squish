@@ -168,9 +168,14 @@ export class CharacterAnimationController {
       throw new Error(`Unexpected parent for bone ${name}: expected ${expectedParent}`);
     }
     const bind = this.rig.getWorld(name);
-    const baseTransform = typeof getComputedStyle === "function"
+    const computedTransform = typeof getComputedStyle === "function"
       ? getComputedStyle(element).transform
       : "none";
+    // CSS only accepts `none` by itself; appending it after a matrix makes
+    // the entire transform declaration invalid in real browsers.
+    const baseTransform = computedTransform && computedTransform !== "none"
+      ? computedTransform
+      : "";
     const layerGeometry = validateLayerGeometry(geometry);
     element.style.position = "absolute";
     element.style.margin = "0";
