@@ -53,3 +53,14 @@ test("unsupported pointer types are ignored and listeners can be removed", () =>
   button.fire("click", { detail: 0 });
   assert.equal(taps, 0);
 });
+
+
+test("secondary mouse and pen buttons do not count as squeezes", () => {
+  const button = new FakeButton();
+  let taps = 0;
+  bindMultiTouchTap(button, () => taps++);
+  button.fire("pointerdown", { pointerType: "mouse", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "pen", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 0, preventDefault() {} });
+  assert.equal(taps, 1);
+});
