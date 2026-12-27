@@ -344,6 +344,56 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
     rmSync(importDir, { recursive: true, force: true });
   }
 
+  // Exercise the complete production export path with all 35 skeletal layers.
+  const completeProject = { width: 1254, height: 1254, source: "approved-master", bones: {} };
+  boneNames.forEach((name, index) => {
+    completeProject.bones[name] = {
+      polygons: [[[20 + index, 20], [80 + index, 20], [50 + index, 80]]],
+      brushStrokes: [],
+      pivotX: 627, pivotY: 627, zIndex: index
+    };
+  });
+  const completePath = join(importDir, "complete.json");
+  writeFileSync(completePath, JSON.stringify(completeProject));
+  await workbench.locator("#import").setInputFiles(completePath);
+  await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("35 个骨骼"));
+  const completeDownloadPromise = workbench.waitForEvent("download");
+  await workbench.locator("#exportAll").click();
+  const completeDownload = await completeDownloadPromise;
+  const completeZipPath = join(importDir, "complete-portrait.zip");
+  await completeDownload.saveAs(completeZipPath);
+  const completeVerify = spawnSync("python3", ["-c", `
+import json, sys, zipfile, struct
+path = sys.argv[1]
+expected = [
+"root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right",
+"hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right",
+"arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right",
+"leg-left","shin-left","foot-left","leg-right","shin-right","foot-right",
+"tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"
+]
+with zipfile.ZipFile(path) as archive:
+    assert archive.testzip() is None, "complete export ZIP CRC validation failed"
+    names = set(archive.namelist())
+    assert "portrait-layers.json" in names, "complete export must include the production manifest"
+    manifest = json.loads(archive.read("portrait-layers.json"))
+    assert len(manifest["layers"]) == 35, "manifest must contain exactly 35 layers"
+    assert [layer["bone"] for layer in manifest["layers"]] == expected, "manifest bone order differs from the rig"
+    assert len({layer["zIndex"] for layer in manifest["layers"]}) == 35, "manifest zIndex values must be unique"
+    assert all((layer["width"], layer["height"]) == (1254, 1254) for layer in manifest["layers"]), "manifest canvas dimensions mismatch"
+    for bone in expected:
+        filename = "portrait-layers/" + bone + ".png"
+        assert filename in names, "missing PNG: " + filename
+        png = archive.read(filename)
+        assert png[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "invalid PNG signature: " + filename
+        width, height = struct.unpack(">II", png[16:24])
+        assert (width, height) == (1254, 1254), "incorrect PNG dimensions: " + filename
+        assert png[25] in (4, 6) or b"tRNS" in png, "PNG has no transparency support: " + filename
+print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, unique zIndex and ZIP CRC")
+`, completeZipPath], { encoding: "utf8" });
+  assert.equal(completeVerify.status, 0, completeVerify.stderr || completeVerify.stdout);
+  assert.match(await workbench.locator("#status").innerText(), /包含正式 Manifest/);
+
   // The history stack is capped at 80 undoable edits, even after many pointer actions.
   for (let i = 0; i < 82; i++) {
     await layerCanvas.click({ position: { x: 100 + (i % 20) * 3, y: 100 + Math.floor(i / 20) * 3 } });
