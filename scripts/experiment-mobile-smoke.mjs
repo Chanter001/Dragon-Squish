@@ -65,6 +65,20 @@ try {
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
   await page.locator("#reward-dialog-close").click();
 
+  // Verify the real UI persists both score and a collected reward across reloads.
+  await page.locator('[data-reward="encourage"]').click();
+  await page.locator("#reward-collection-action").click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
+    ["encourage"]
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  assert.match((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), /502/);
+  await page.locator('[data-reward="encourage"]').click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.locator("#reward-dialog-close").click();
+
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "998"));
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
@@ -82,6 +96,17 @@ try {
   await page.locator('[data-reward="full"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
   await page.locator("#reward-dialog-close").click();
+  await page.locator('[data-reward="full"]').click();
+  await page.locator("#reward-collection-action").click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
+    ["encourage", "full"]
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator('[data-reward="full"]').click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.locator("#reward-dialog-close").click();
 
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "0"));
   await page.reload({ waitUntil: "networkidle" });
@@ -93,7 +118,7 @@ try {
   assert.match(await page.locator("#start-button").innerText(), /再来一局/);
   assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
 
-  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, no uncaught page errors.");
+  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, score and collection persistence, no uncaught page errors.");
   await context.close();
 } finally {
   if (browser) await browser.close();
