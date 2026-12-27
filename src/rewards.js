@@ -6,3 +6,5 @@ export const REWARDS=[
 export function getUnlockedRewards(score){return REWARDS.filter(reward=>score>=reward.threshold)}
 export function getNextReward(score){return REWARDS.find(reward=>score<reward.threshold)??null}
 export function getProgress(score){const next=getNextReward(score);if(!next)return 100;const previous=REWARDS[REWARDS.indexOf(next)-1]?.threshold??0;return Math.max(0,Math.min(100,((score-previous)/(next.threshold-previous))*100))}
+
+export function getProgressDetails(score){const next=getNextReward(score);if(!next)return {nextReward:null,remainingPoints:0,tapsRemaining:0,progress:100};const remainingPoints=Math.max(0,next.threshold-score);return {nextReward:next,remainingPoints,tapsRemaining:Math.ceil(remainingPoints/2),progress:getProgress(score)};}
