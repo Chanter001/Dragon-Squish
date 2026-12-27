@@ -190,6 +190,54 @@ try {
   await workbench.locator("#resetView").click();
   assert.equal(await workbench.locator("#zoomLevel").innerText(), "100%");
 
+  // Brush and eraser must change the exported alpha mask, not only the preview.
+  const brushPoint = await workbench.evaluate(() => {
+    const probe = document.createElement("canvas");
+    probe.width = source.naturalWidth; probe.height = source.naturalHeight;
+    const pctx = probe.getContext("2d"); pctx.drawImage(source, 0, 0);
+    const pixels = pctx.getImageData(0, 0, probe.width, probe.height).data;
+    let best = null, bestDistance = Infinity;
+    for (let y = 80; y < 1170; y += 3) for (let x = 80; x < 1170; x += 3) {
+      if (pixels[(y * probe.width + x) * 4 + 3] > 200) {
+        const distance = (x - 627) ** 2 + (y - 627) ** 2;
+        if (distance < bestDistance) { best = [x, y]; bestDistance = distance; }
+      }
+    }
+    return best;
+  });
+  assert.ok(brushPoint, "source image must contain an opaque pixel for mask editing test");
+  const brushBounds = await layerCanvas.boundingBox();
+  const toScreen = ([x, y]) => ({
+    x: brushBounds.x + x * brushBounds.width / 1254,
+    y: brushBounds.y + y * brushBounds.height / 1254
+  });
+  const start = toScreen(brushPoint);
+  const end = toScreen([Math.min(1240, brushPoint[0] + 24), brushPoint[1]]);
+  await workbench.locator("#toolBrush").click();
+  await workbench.locator("#brushSize").fill("12");
+  await workbench.mouse.move(start.x, start.y);
+  await workbench.mouse.down();
+  await workbench.mouse.move(end.x, end.y, { steps: 8 });
+  await workbench.mouse.up();
+  const paintedAlpha = await workbench.evaluate(([x, y]) => {
+    const pixel = layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data;
+    return pixel[3];
+  }, brushPoint);
+  assert.ok(paintedAlpha > 0, "paint brush stroke must appear in exported layer alpha");
+  await workbench.locator("#toolEraser").click();
+  await workbench.mouse.move(start.x, start.y);
+  await workbench.mouse.down();
+  await workbench.mouse.move(end.x, end.y, { steps: 8 });
+  await workbench.mouse.up();
+  const erasedAlpha = await workbench.evaluate(([x, y]) =>
+    layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
+  assert.equal(erasedAlpha, 0, "eraser stroke must remove pixels from exported layer alpha");
+  await workbench.locator("#undo").click();
+  const restoredAlpha = await workbench.evaluate(([x, y]) =>
+    layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
+  assert.ok(restoredAlpha > 0, "undo must restore the erased brush mask");
+  await workbench.locator("#toolPolygon").click();
+
   await layerCanvas.click({ position: { x: 90, y: 90 } });
   await layerCanvas.click({ position: { x: 180, y: 90 } });
   await layerCanvas.click({ position: { x: 130, y: 180 } });
@@ -301,7 +349,7 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
   assert.deepEqual(workbenchErrors, [], "workbench reported uncaught browser errors");
   await workbench.close();
 
-  console.log("PASS: mobile Chromium — 30s round start, +2 touch scoring, secondary-button filtering, concurrent multi-touch, 500/1000/1500 unlocks, reward dialog, collection persistence, no fake reward artwork, and workbench undo/redo, solo view, ZIP CRC/content validation.");
+  console.log("PASS: mobile Chromium — 30s round start, +2 touch scoring, secondary-button filtering, concurrent multi-touch, 500/1000/1500 unlocks, reward dialog, collection persistence, no fake reward artwork, and workbench brush/eraser alpha-mask editing, undo/redo, solo view, ZIP CRC/content validation.");
   await context.close();
 } finally {
   if (browser) await browser.close();
