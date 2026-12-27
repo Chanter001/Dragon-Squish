@@ -88,6 +88,7 @@ try {
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="encourage"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  await page.screenshot({ path: "companion-experiment/mobile-500-encouragement-reward.png", fullPage: true });
   await page.locator("#reward-dialog-close").click();
 
   // Verify the real UI persists both score and a collected reward across reloads.
@@ -132,6 +133,7 @@ try {
   assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="full"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  await page.screenshot({ path: "companion-experiment/mobile-1500-special-reward-dialog.png", fullPage: true });
   await page.locator("#reward-dialog-close").click();
   await page.locator('[data-reward="full"]').click();
   await page.locator("#reward-collection-action").click();
