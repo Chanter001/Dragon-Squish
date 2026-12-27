@@ -129,6 +129,26 @@ try{
     return best;
   });
   assert.ok(masterSample,"master portrait must contain at least one opaque pixel for mask editing");
+  // Stage 41: concurrent mask/master requests must share one master fetch and one owned bitmap.
+  await page.evaluate(()=>{
+    window.__stage41OriginalFetch=window.fetch.bind(window);
+    window.__stage41MasterFetchCount=0;window.__stage41ReleaseMaster=null;
+    window.__stage41MasterGate=new Promise(resolve=>{window.__stage41ReleaseMaster=resolve;});
+    window.fetch=async function(input,...args){
+      if(String(input).includes("银白龙姬与云灵伙伴(2).png")){
+        window.__stage41MasterFetchCount++;
+        await window.__stage41MasterGate;
+      }
+      return window.__stage41OriginalFetch(input,...args);
+    };
+  });
+  await page.locator("#load-mask-source").click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>window.__stage41MasterFetchCount===1,{timeout:10000});
+  await page.evaluate(()=>window.__stage41ReleaseMaster());
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage41MasterFetchCount),1,"concurrent mask loads must share one master artwork fetch");
+  await page.evaluate(()=>{window.fetch=window.__stage41OriginalFetch;});
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   const previewCanvasBefore=await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png"));
