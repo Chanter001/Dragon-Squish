@@ -166,6 +166,24 @@ try{
   },{timeout:10000});
   assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","removing a bone must remove its imported layer");
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing the selected bone must disable saving its stale draft");
+  // Stage 35: an in-flight manual save must not resurrect a layer or IndexedDB draft after removal.
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层");
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#mask-save").click();
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.waitForFunction(async()=>{
+    const request=indexedDB.open("dragon-portrait-mask-drafts",1);
+    const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("ear-right");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+    return !saved;
+  },{timeout:10000});
+  await delay(300);
+  assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","late manual save must not resurrect a removed layer");
+  assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing during save must clear the active draft");
   // Reinitialize a fresh preview draft before testing pan; removal correctly clears the stale canvas.
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
