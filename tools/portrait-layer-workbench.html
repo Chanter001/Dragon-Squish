@@ -26,6 +26,8 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <label for="bone">当前骨骼</label><select id="bone"></select>
 <div class="row"><div><label for="pivotX">Pivot X</label><input id="pivotX" type="number" min="0" max="1253" value="627"></div><div><label for="pivotY">Pivot Y</label><input id="pivotY" type="number" min="0" max="1253" value="627"></div></div>
 <div class="row"><div><label for="zIndex">Z 顺序</label><input id="zIndex" type="number" value="1"></div><div><label for="opacity">底图透明度</label><input id="opacity" type="range" min="10" max="100" value="100"></div></div>
+<div class="row"><button id="toolPolygon" class="primary">多边形</button><button id="toolBrush">画笔</button><button id="toolEraser">橡皮擦</button></div>
+<label for="brushSize">笔刷半径 <span id="brushSizeValue">18px</span></label><input id="brushSize" type="range" min="4" max="80" value="18">
 <button class="primary" id="finish">结束当前多边形</button>
 <div class="row"><button id="undo">撤销</button><button id="redo">重做</button></div>
 <button class="warn" id="clear">清除此骨骼选区</button>
@@ -56,8 +58,8 @@ const bones=[
 ["wing-left","chest"],["wing-right","chest"],["skirt-left","pelvis"],["skirt-right","pelvis"],["companion","root"]];
 const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d");
 const source=new Image();source.src="../assets/银白龙姬与云灵伙伴(2).png";
-const state=Object.fromEntries(bones.map(([name])=>[name,{polygons:[],pivotX:627,pivotY:627,zIndex:bones.findIndex(x=>x[0]===name)}]));
-let current="root",draft=[],show=true,solo=false,zoom=1;
+const state=Object.fromEntries(bones.map(([name])=>[name,{polygons:[],brushStrokes:[],pivotX:627,pivotY:627,zIndex:bones.findIndex(x=>x[0]===name)}]));
+let current="root",draft=[],show=true,solo=false,zoom=1,tool="polygon",activeStroke=null;
 const undoStack=[],redoStack=[];
 const HISTORY_LIMIT=80;
 function snapshot(){return JSON.stringify({state,draft,current})}
@@ -72,16 +74,22 @@ function saveFields(){const s=state[current];s.pivotX=+$("pivotX").value;s.pivot
 function loadFields(){const s=state[current];$("pivotX").value=s.pivotX;$("pivotY").value=s.pivotY;$("zIndex").value=s.zIndex}
 function redraw(){
  ctx.clearRect(0,0,W,H);if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);ctx.globalAlpha=1;
- if(show){for(const [name,s] of Object.entries(state)){if(solo&&name!==current)continue;ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}}}
+ if(show){for(const [name,s] of Object.entries(state)){if(solo&&name!==current)continue;ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}for(const stroke of (s.brushStrokes||[])){ctx.strokeStyle=stroke.mode==="erase"?"#ff6464":"#55e6a5";ctx.lineWidth=stroke.radius*2;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();stroke.points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(stroke.points.length===1){ctx.beginPath();ctx.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle;ctx.fill()}else ctx.stroke()}}}
  if(draft.length){ctx.strokeStyle="#ff75ad";ctx.fillStyle="rgba(255,80,150,.18)";path(draft);ctx.fill();ctx.stroke();for(const p of draft){ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill()}}
  const p=state[current];ctx.beginPath();ctx.arc(p.pivotX,p.pivotY,9,0,Math.PI*2);ctx.strokeStyle="#ff5757";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(p.pivotX-15,p.pivotY);ctx.lineTo(p.pivotX+15,p.pivotY);ctx.moveTo(p.pivotX,p.pivotY-15);ctx.lineTo(p.pivotX,p.pivotY+15);ctx.stroke();
 }
 function path(points){if(!points.length)return;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);if(points.length>2)ctx.closePath()}
 function coords(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(W,Math.round((e.clientX-r.left)*W/r.width))),Math.max(0,Math.min(H,Math.round((e.clientY-r.top)*H/r.height)))]}
-canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;pushHistory();draft.push(coords(e));redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点"});
+canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;const point=coords(e);if(tool==="polygon"){pushHistory();draft.push(point);redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点";return}pushHistory();activeStroke={mode:tool==="eraser"?"erase":"paint",radius:+$("brushSize").value,points:[point]};state[current].brushStrokes.push(activeStroke);canvas.setPointerCapture(e.pointerId);redraw()});
+canvas.addEventListener("pointermove",e=>{if(!activeStroke)return;activeStroke.points.push(coords(e));redraw()});
+function finishStroke(){if(!activeStroke)return;activeStroke=null;redraw();$("status").textContent=current+"：笔刷笔迹已保存"}
+canvas.addEventListener("pointerup",finishStroke);canvas.addEventListener("pointercancel",finishStroke);
+function setTool(next){tool=next;for(const [id,value] of [["toolPolygon","polygon"],["toolBrush","paint"],["toolEraser","eraser"]])$(id).classList.toggle("primary",tool===value)}
+$("toolPolygon").onclick=()=>setTool("polygon");$("toolBrush").onclick=()=>setTool("paint");$("toolEraser").onclick=()=>setTool("eraser");
+$("brushSize").oninput=e=>$("brushSizeValue").textContent=e.target.value+"px";
 $("finish").onclick=()=>{if(draft.length<3){$("status").textContent="至少需要三个点才能闭合多边形";return}pushHistory();state[current].polygons.push(draft);draft=[];redraw();$("status").textContent=current+" 选区已保存"};
 $("undo").onclick=undo;$("redo").onclick=redo;
-$("clear").onclick=()=>{if(!state[current].polygons.length&&!(state[current].brushStrokes||[]).length&&!draft.length)return;pushHistory();state[current].polygons=[];draft=[];redraw();updateHistoryButtons()};
+$("clear").onclick=()=>{if(!state[current].polygons.length&&!(state[current].brushStrokes||[]).length&&!draft.length)return;pushHistory();state[current].polygons=[];state[current].brushStrokes=[];draft=[];redraw();updateHistoryButtons()};
 select.onchange=()=>{saveFields();pushHistory();current=select.value;draft=[];loadFields();redraw();updateHistoryButtons()};
 for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=>{saveFields();pushHistory()});$(id).onchange=()=>{saveFields();redraw();updateHistoryButtons()}}
 $("opacity").oninput=redraw;
@@ -130,15 +138,15 @@ function zipStore(entries){
 }
 function canvasBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("PNG 编码失败")),"image/png"))}
 function layerCanvas(name){
- const s=state[name],out=document.createElement("canvas");out.width=W;out.height=H;
- const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();
- for(const poly of s.polygons){c.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)c.lineTo(...poly[i]);c.closePath()}
- c.fill("evenodd");return out;
+ const s=state[name],mask=document.createElement("canvas");mask.width=W;mask.height=H;const m=mask.getContext("2d");
+ for(const poly of s.polygons){m.beginPath();m.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)m.lineTo(...poly[i]);m.closePath();m.fill()}
+ for(const stroke of (s.brushStrokes||[])){m.globalCompositeOperation=stroke.mode==="erase"?"destination-out":"source-over";m.strokeStyle="#fff";m.fillStyle="#fff";m.lineWidth=stroke.radius*2;m.lineCap="round";m.lineJoin="round";m.beginPath();stroke.points.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p));if(stroke.points.length===1){m.beginPath();m.arc(...stroke.points[0],stroke.radius,0,Math.PI*2);m.fill()}else m.stroke()}
+ const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(mask,0,0);return out;
 }
 $("exportAll").onclick=async()=>{
  try{
   saveFields();
-  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length||(state[name].brushStrokes||[]).length);
+  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length||(state[name].brushStrokes||[]).some(st=>st.mode==="paint"));
   if(!names.length){$("status").textContent="没有可导出的图层";return}
   $("exportAll").disabled=true;
   $("status").textContent="正在打包 "+names.length+" 个图层，请稍候……";
@@ -146,7 +154,7 @@ $("exportAll").onclick=async()=>{
   for(const name of names){const blob=await canvasBlob(layerCanvas(name));entries.push({name:"portrait-layers/"+name+".png",data:new Uint8Array(await blob.arrayBuffer())})}
   const project={width:W,height:H,source:"approved-master",bones:state};
   entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
-  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).length).map(([name])=>name);
+  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
   const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
   const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
@@ -160,12 +168,12 @@ $("exportAll").onclick=async()=>{
  finally{$("exportAll").disabled=false}
 };
 
-$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length){$("status").textContent="当前骨骼没有选区";return}const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();for(const poly of s.polygons){c.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)c.lineTo(...poly[i]);c.closePath()}c.fill("evenodd");out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
+$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json")};
 $("manifest").onclick=()=>{
  saveFields();
- const missing=bones.filter(([name])=>!state[name].polygons.length).map(([name])=>name);
+ const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length){$("status").textContent="尚不能生成正式 Manifest：以下骨骼没有选区："+missing.join(", ");return}
  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
  const z=layers.map(x=>x.zIndex);
