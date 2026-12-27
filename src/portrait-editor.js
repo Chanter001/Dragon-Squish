@@ -2,8 +2,13 @@ const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map();
 let order=[...BONES],selected=null,master=null;
-let maskDraft=null,maskMode="erase",maskPainting=false;
-const maskDrafts=new Map();
+let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null;
+let maskZoom=1,maskPanX=0,maskPanY=0;
+const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
+const HISTORY_LIMIT=20;
+function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
+function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
+function applyMaskView(){maskPreview.style.transform=`translate(${maskPanX}px,${maskPanY}px) scale(${maskZoom})`;$("mask-zoom-value").textContent=Math.round(maskZoom*100)+"%";}
 const $=id=>document.getElementById(id);
 const maskPreview=$("mask-preview"),maskPreviewCtx=maskPreview.getContext("2d",{alpha:true});
 const canvas=$("preview"),ctx=canvas.getContext("2d",{alpha:true});
@@ -91,6 +96,7 @@ function renderMaskPreview(){
   const wrap=maskPreview.closest(".mask-canvas-wrap");
   wrap?.classList.toggle("active",!!maskDraft);
   if(maskDraft)maskPreviewCtx.drawImage(maskDraft,0,0);
+  updateHistoryButtons();applyMaskView();
 }
 function setMaskMode(mode){
   maskMode=mode;
@@ -98,6 +104,7 @@ function setMaskMode(mode){
   $("mask-restore").setAttribute("aria-pressed",String(mode==="restore"));
 }
 function paintMask(event){
+  if(maskPanning&&maskPanStart){maskPanX=maskPanStart.x+(event.clientX-maskPanStart.clientX);maskPanY=maskPanStart.y+(event.clientY-maskPanStart.clientY);applyMaskView();return;}
   if(!maskPainting||!maskDraft)return;
   const rect=maskPreview.getBoundingClientRect();
   const x=(event.clientX-rect.left)*WIDTH/rect.width;
@@ -148,10 +155,18 @@ $("mask-erase").addEventListener("click",()=>setMaskMode("erase"));
 $("mask-restore").addEventListener("click",()=>setMaskMode("restore"));
 $("mask-brush-size").addEventListener("input",event=>$("mask-brush-value").textContent=event.target.value+" px");
 $("mask-save").addEventListener("click",()=>saveMaskDraft().catch(error=>note("遮罩保存失败："+error.message,true)));
-maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPainting=true;maskPreview.setPointerCapture(event.pointerId);paintMask(event);});
+maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPreview.setPointerCapture(event.pointerId);if(maskPanMode||event.button===1){maskPanning=true;maskPanStart={x:maskPanX,y:maskPanY,clientX:event.clientX,clientY:event.clientY};return;}maskPainting=true;maskStrokeBefore=maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT);paintMask(event);});
 maskPreview.addEventListener("pointermove",paintMask);
-maskPreview.addEventListener("pointerup",()=>{maskPainting=false;});
-maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;});
+maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskDraft){const undo=historyFor(maskHistory,selected);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,selected).length=0;}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
+maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
+function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;to.push(maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();maskPreviewCtx.putImageData(snapshot,0,0);renderMaskPreview();}
+function setZoom(value){maskZoom=Math.max(1,Math.min(4,value));if(maskZoom===1){maskPanX=0;maskPanY=0;}applyMaskView();}
+$("mask-undo").addEventListener("click",()=>restoreHistory(maskHistory,maskRedo));
+$("mask-redo").addEventListener("click",()=>restoreHistory(maskRedo,maskHistory));
+$("mask-pan").addEventListener("click",()=>{maskPanMode=!maskPanMode;$("mask-pan").setAttribute("aria-pressed",String(maskPanMode));maskPreview.style.cursor=maskPanMode?"grab":"crosshair";});
+$("mask-zoom-in").addEventListener("click",()=>setZoom(maskZoom+.25));
+$("mask-zoom-out").addEventListener("click",()=>setZoom(maskZoom-.25));
+$("mask-zoom-reset").addEventListener("click",()=>setZoom(1));
 $("show-master").addEventListener("change",async()=>{if(!master){try{master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());}catch{note("无法载入主立绘参考图。",true);}}render();});
 $("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
 $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotX;});
