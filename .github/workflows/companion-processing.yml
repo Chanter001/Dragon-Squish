@@ -20,6 +20,11 @@ on:
       - "scripts/experiment-companion-cloud-touch-response.py"
       - "scripts/experiment-companion-cloud-combined-motion.py"
       - "scripts/experiment-mobile-smoke.mjs"
+      - "scripts/experiment-portrait-editor-smoke.mjs"
+      - "portrait-editor.html"
+      - "src/portrait-editor.js"
+      - "src/portrait-editor.css"
+      - "index.html"
       - "src/companion-animation.js"
       - "test/**"
       - "src/rig.js"
@@ -51,6 +56,11 @@ jobs:
           PLAYWRIGHT_MODULE_PATH: /tmp/dragon-playwright/node_modules/playwright
           PLAYWRIGHT_BROWSERS_PATH: /tmp/dragon-playwright-browsers
         run: node scripts/experiment-mobile-smoke.mjs
+      - name: Verify portrait layer editor in mobile Chromium
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/dragon-playwright/node_modules/playwright
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/dragon-playwright-browsers
+        run: node scripts/experiment-portrait-editor-smoke.mjs
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
