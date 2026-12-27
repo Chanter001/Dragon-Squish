@@ -577,7 +577,9 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   await auditDownload.saveAs(auditPath);
   const qualityReport = JSON.parse(readFileSync(auditPath, "utf8"));
   assert.equal(qualityReport.reportType, "dragon-squish-portrait-layer-quality");
-  assert.equal(qualityReport.schemaVersion, 1);
+  assert.equal(qualityReport.schemaVersion, 2);
+  assert.ok(Number.isInteger(qualityReport.summary.duplicateSilhouettes));
+  assert.ok(qualityReport.summary.duplicateSilhouettes >= 0);
   assert.equal(qualityReport.summary.totalLayers, 35);
   assert.equal(qualityReport.summary.layersWithSelections, 35);
   assert.equal(qualityReport.summary.layersWithVisiblePixels, 35);
