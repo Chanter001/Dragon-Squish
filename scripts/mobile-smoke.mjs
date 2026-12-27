@@ -264,6 +264,8 @@ try {
   const restoredAlpha = await workbench.evaluate(([x, y]) =>
     layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
   assert.ok(restoredAlpha > 0, "undo must restore the erased brush mask");
+  await workbench.locator("#auditLayer").click();
+  assert.match(await workbench.locator("#status").innerText(), /root：可见像素 .*范围 .*位置/);
   await workbench.locator("#previewLayer").click();
   assert.equal(await workbench.locator("#previewLayer").getAttribute("aria-pressed"), "true");
   const previewAlpha = await workbench.evaluate(([x, y]) => canvas.getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
