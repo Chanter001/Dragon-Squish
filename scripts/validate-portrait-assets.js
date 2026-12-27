@@ -74,6 +74,12 @@ function decodePngTransparency(inspected) {
   try { raw = inflateSync(compressed); } catch { return { valid: false, error: "PNG image data cannot be decompressed" }; }
   const stride = width * channels;
   const expected = height * (stride + 1);
+  // A tiny compressed file must not be able to expand into hundreds of
+  // megabytes during validation. Approved 1254x1254 RGBA layers are ~6.3 MB.
+  const MAX_DECODED_PNG_BYTES = 64 * 1024 * 1024;
+  if (!Number.isSafeInteger(expected) || expected > MAX_DECODED_PNG_BYTES) {
+    return { valid: false, error: "PNG decoded pixel data exceeds the 64 MiB safety limit" };
+  }
   if (raw.length !== expected) return { valid: false, error: "PNG decompressed pixel data has an invalid length" };
 
   let previous = Buffer.alloc(stride);
