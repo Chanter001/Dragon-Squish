@@ -69,8 +69,9 @@ async function createAssetProject() {
   await writeFile(join(root, "assets", "portrait-layers.json"), JSON.stringify({
     width: WIDTH, height: HEIGHT, layers
   }));
-  const png = rgbaPng();
-  for (const layer of layers) {
+  for (let index = 0; index < layers.length; index++) {
+    const layer = layers[index];
+    const png = rgbaPng({ visibleRect: { x: 627 + index, y: 627, width: 1, height: 1 } });
     await writeFile(join(assetDir, `${layer.bone}.png`), png);
   }
   return { root, assetDir };
@@ -94,6 +95,22 @@ test("portrait asset validator accepts complete RGBA layers with visible and tra
       left: false, top: false, right: false, bottom: false
     });
     assert.equal(result.warnings.length, DRAGON_GIRL_SKELETON.length);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("portrait asset validator rejects duplicated alpha silhouettes across bones", async () => {
+  const { root, assetDir } = await createAssetProject();
+  try {
+    const rootPng = await import("node:fs/promises").then(fs => fs.readFile(join(assetDir, "root.png")));
+    await writeFile(join(assetDir, "head.png"), rootPng);
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error =>
+      error.includes("Bone head has an identical alpha silhouette to bone root")
+    ), result.errors.join("\\n"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
