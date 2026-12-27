@@ -186,6 +186,12 @@ export class SkeletonRig {
     };
   }
 
+  getRelativeWorldMatrix(name, bindMatrix) {
+    const current = this.getWorldMatrix(name);
+    if (!current) return null;
+    return multiplyAffineMatrices(current, invertAffineMatrix(bindMatrix));
+  }
+
   reset() {
     for (const item of this.definitions) {
       const bone = this.bones.get(item.name);
