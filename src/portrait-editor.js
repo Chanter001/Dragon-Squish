@@ -2,7 +2,7 @@ const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map();
 let order=[...BONES],selected=null,master=null;
-let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null;
+let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
 const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
 const HISTORY_LIMIT=20;
@@ -26,15 +26,17 @@ async function readSavedMaskDraft(bone){
     request.onerror=()=>reject(request.error||new Error("读取本地草稿失败"));
   });
 }
-const maskSaveQueues=new Map();
+const maskSaveQueues=new Map(),maskDraftEpochs=new Map();
 let maskSaveVersion=0,maskCompletedSaveVersion=0;
 function persistMaskDraft(bone,draft){
   if(!bone||!draft)return Promise.resolve();
-  const saveVersion=++maskSaveVersion;
+  const saveVersion=++maskSaveVersion,saveEpoch=maskDraftEpochs.get(bone)||0;
   document.documentElement.dataset.maskSaveRequestedVersion=String(saveVersion);
   const previous=maskSaveQueues.get(bone)||Promise.resolve();
   const next=previous.catch(()=>{}).then(async()=>{
+    if((maskDraftEpochs.get(bone)||0)!==saveEpoch)return;
     const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
+    if((maskDraftEpochs.get(bone)||0)!==saveEpoch)return;
     if(!blob)throw new Error("草稿 PNG 编码失败");
     const db=await openMaskDraftDb();
     return new Promise((resolve,reject)=>{
@@ -53,6 +55,9 @@ function persistMaskDraft(bone,draft){
   return next.finally(()=>{if(maskSaveQueues.get(bone)===next)maskSaveQueues.delete(bone);});
 }
 async function removeSavedMaskDraft(bone){
+  maskDraftEpochs.set(bone,(maskDraftEpochs.get(bone)||0)+1);
+  const pending=maskSaveQueues.get(bone);
+  if(pending)await pending.catch(()=>{});
   const db=await openMaskDraftDb();
   return new Promise((resolve,reject)=>{
     const tx=db.transaction("drafts","readwrite");
@@ -322,10 +327,10 @@ $("mask-erase").addEventListener("click",()=>setMaskMode("erase"));
 $("mask-restore").addEventListener("click",()=>setMaskMode("restore"));
 $("mask-brush-size").addEventListener("input",event=>$("mask-brush-value").textContent=event.target.value+" px");
 $("mask-save").addEventListener("click",()=>saveMaskDraft().catch(error=>note("遮罩保存失败："+error.message,true)));
-maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPreview.setPointerCapture(event.pointerId);if(maskPanMode||event.button===1){maskPanning=true;maskPanStart={x:maskPanX,y:maskPanY,clientX:event.clientX,clientY:event.clientY};return;}maskPainting=true;maskStrokeBefore=maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT);paintMask(event);});
+maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPreview.setPointerCapture(event.pointerId);if(maskPanMode||event.button===1){maskPanning=true;maskPanStart={x:maskPanX,y:maskPanY,clientX:event.clientX,clientY:event.clientY};return;}maskPainting=true;maskStrokeBone=selected;maskStrokeDraft=maskDraft;maskStrokeBefore=maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT);paintMask(event);});
 maskPreview.addEventListener("pointermove",paintMask);
-maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskDraft){const undo=historyFor(maskHistory,selected);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,selected).length=0;persistMaskDraft(selected,maskDraft).then(()=>note("草稿已自动保存到本机浏览器。")).catch(error=>note("自动保存失败："+error.message,true));}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
-maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
+maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskStrokeBone&&maskStrokeDraft&&maskDrafts.get(maskStrokeBone)===maskStrokeDraft){const undo=historyFor(maskHistory,maskStrokeBone);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,maskStrokeBone).length=0;persistMaskDraft(maskStrokeBone,maskStrokeDraft).then(()=>{if(selected===maskStrokeBone)note("草稿已自动保存到本机浏览器。");}).catch(error=>{if(selected===maskStrokeBone)note("自动保存失败："+error.message,true);});}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;maskStrokeBone=null;maskStrokeDraft=null;updateHistoryButtons();});
+maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;maskStrokeBone=null;maskStrokeDraft=null;updateHistoryButtons();});
 function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;const draftCtx=maskDraft.getContext("2d");to.push(draftCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();draftCtx.putImageData(snapshot,0,0);renderMaskPreview();persistMaskDraft(selected,maskDraft).then(()=>note("撤销/重做结果已自动保存。")).catch(error=>note("自动保存失败："+error.message,true));}
 function setZoom(value){maskZoom=Math.max(1,Math.min(4,value));if(maskZoom===1){maskPanX=0;maskPanY=0;}applyMaskView();}
 $("mask-undo").addEventListener("click",()=>restoreHistory(maskHistory,maskRedo));
@@ -342,7 +347,7 @@ $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!
 $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotY;});
 $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
 function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
-$("remove-layer").addEventListener("click",()=>{const l=layers.get(selected);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(selected);maskDrafts.delete(selected);maskHistory.delete(selected);maskRedo.delete(selected);removeSavedMaskDraft(selected).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+selected);render();});
+$("remove-layer").addEventListener("click",()=>{const bone=selected,l=layers.get(bone);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(bone);maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);if(selected===bone){maskDraft=null;$("mask-save").disabled=true;maskLoadVersion++;}removeSavedMaskDraft(bone).then(()=>{if(selected===bone)note("已移除 "+bone+"，其本机遮罩草稿也已清理。");}).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+bone);render();});
 async function exportComposite(){
   const output=document.createElement("canvas");output.width=WIDTH;output.height=HEIGHT;
   const outputContext=output.getContext("2d",{alpha:true});
