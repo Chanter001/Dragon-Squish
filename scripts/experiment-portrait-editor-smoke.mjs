@@ -333,6 +333,32 @@ try{
   // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
+  // Stage 37: a newer single-PNG import must cancel a ZIP restore still decoding its staged batch.
+  await page.evaluate(()=>{
+    window.__stage37OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage37ZipDecodeStarted=false;
+    window.__stage37ReleaseZipDecode=null;
+    window.__stage37ZipDecodeGate=new Promise(resolve=>{window.__stage37ReleaseZipDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source instanceof Blob&&source.type==="image/png"&&!window.__stage37ZipDecodeStarted){
+        window.__stage37ZipDecodeStarted=true;
+        await window.__stage37ZipDecodeGate;
+      }
+      return window.__stage37OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  const previousZipNotice=await page.locator("#notice").innerText();
+  await page.locator("#import-zip").setInputFiles({name:"delayed-roundtrip.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>window.__stage37ZipDecodeStarted===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
+  await page.evaluate(()=>window.__stage37ReleaseZipDecode());
+  await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
+  await page.waitForTimeout(100);
+  const rootAfterCancelledZip=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(rootAfterCancelledZip,[0,0,255,255],"cancelled ZIP must not overwrite the newer standalone root PNG");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","cancelled ZIP must preserve the newer standalone import and all other layers");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage37OriginalCreateImageBitmap;});
   await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
   assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
