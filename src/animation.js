@@ -151,7 +151,14 @@ export class CharacterAnimationController {
     }
   }
 
+  cancelPendingFrame() {
+    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    this.frameId = null;
+  }
+
   applyPose(pose = {}) {
+    // An explicit pose is authoritative: an older RAF must not overwrite it.
+    this.cancelPendingFrame();
     this.rig.reset();
     for (const [name, transform] of Object.entries(pose)) this.rig.setLocal(name, transform);
     this.renderRig();
@@ -232,6 +239,8 @@ export class CharacterAnimationController {
       scaleY: bindLocal.scaleY * (transform.scaleY ?? 1)
     };
     if (!this.rig.setLocal(name, next)) return false;
+    // Manual bone edits supersede any in-flight interpolated pose.
+    this.cancelPendingFrame();
     this.renderRig();
     return true;
   }
