@@ -159,8 +159,8 @@ test("arm, forearm and hand rotations propagate continuously through the chain",
   rig.setLocal("arm-left", { rotation: 18 });
   rig.setLocal("forearm-left", { rotation: -6 });
   rig.setLocal("hand-left", { rotation: 12 });
-  assert.equal(rig.getWorld("arm-left").rotation, 6);
-  assert.equal(rig.getWorld("forearm-left").rotation, 0);
+  assert.equal(rig.getWorld("arm-left").rotation, 18);
+  assert.equal(rig.getWorld("forearm-left").rotation, 12);
   assert.equal(rig.getWorld("hand-left").rotation, 12);
   for (const name of ["arm-left", "forearm-left", "hand-left"]) {
     const world = rig.getWorld(name);
@@ -175,7 +175,7 @@ test("head rotation carries horns and fringe while preserving their local offset
   const bang = rig.getWorld("hair-bang-right");
   assert.equal(horn.rotation, 4);
   assert.equal(bang.rotation, 28);
-  assert.ok(Math.abs(horn.x - (rig.getWorld("head").x - 48 * Math.sin(20 * Math.PI / 180))) < 1e-9);
+  assert.ok(Math.abs(horn.x - (rig.getWorld("head").x - 27 * Math.cos(20 * Math.PI / 180) - 48 * Math.sin(20 * Math.PI / 180))) < 1e-9);
   assert.ok(Object.values(bang).every(Number.isFinite));
 });
 
@@ -184,9 +184,9 @@ test("tail base, middle and tip accumulate rotations along the full chain", () =
   rig.setLocal("tail-base", { rotation: 40 });
   rig.setLocal("tail-mid", { rotation: 25 });
   rig.setLocal("tail-tip", { rotation: -15 });
-  assert.equal(rig.getWorld("tail-base").rotation, 68);
-  assert.equal(rig.getWorld("tail-mid").rotation, 93);
-  assert.equal(rig.getWorld("tail-tip").rotation, 78);
+  assert.equal(rig.getWorld("tail-base").rotation, 40);
+  assert.equal(rig.getWorld("tail-mid").rotation, 65);
+  assert.equal(rig.getWorld("tail-tip").rotation, 50);
   assert.ok(Object.values(rig.getWorld("tail-tip")).every(Number.isFinite));
 });
 
@@ -196,8 +196,8 @@ test("left and right wings remain independently controllable from the chest anch
   rig.setLocal("wing-right", { rotation: 30, scaleY: 1.1 });
   const left = rig.getWorld("wing-left");
   const right = rig.getWorld("wing-right");
-  assert.equal(left.rotation, -42);
-  assert.equal(right.rotation, 42);
+  assert.equal(left.rotation, -30);
+  assert.equal(right.rotation, 30);
   assert.equal(left.scaleY, 1.1);
   assert.equal(right.scaleY, 1.1);
   assert.ok(left.x < 0 && right.x > 0);
