@@ -464,19 +464,29 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.ok(overlapReport.overlap.distribution["4+"] > 0);
   assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
-  // Use deterministic, staggered masks so every heatmap color class is exercised.
-  await workbench.evaluate(() => {
-    bones.forEach(([name], index) => {
-      const x = 10 + (index % 5) * 35, y = 10 + Math.floor(index / 5) * 35;
-      const rect = (left, top) => [[left,top],[left+20,top],[left+20,top+20],[left,top+20]];
-      const polygons = [rect(x, y)];
-      if (index < 4) polygons.push(rect(300, 300));
-      if (index < 3) polygons.push(rect(350, 300));
-      if (index < 2) polygons.push(rect(400, 300));
-      if (index < 1) polygons.push(rect(450, 300));
-      state[name].polygons = polygons;
-      state[name].brushStrokes = [];
-    });
+  // Find fully visible source-image patches so heatmap classes are tested on real artwork pixels.
+  const heatmapPatches = await workbench.evaluate(() => {
+    const sourceCanvas = document.createElement("canvas"); sourceCanvas.width = W; sourceCanvas.height = H;
+    const sourceContext = sourceCanvas.getContext("2d", {willReadFrequently:true});
+    sourceContext.drawImage(source, 0, 0, W, H);
+    const alpha = sourceContext.getImageData(0, 0, W, H).data;
+    const patches = [];
+    for (let y = 1; y < H - 12 && patches.length < 4; y += 6) {
+      for (let x = 1; x < W - 12 && patches.length < 4; x += 6) {
+        let solid = true;
+        for (let py = y; py < y + 10 && solid; py++) for (let px = x; px < x + 10; px++) {
+          if (alpha[(py * W + px) * 4 + 3] === 0) { solid = false; break; }
+        }
+        if (solid && patches.every(p => Math.abs(p.x - x) > 14 || Math.abs(p.y - y) > 14)) patches.push({x,y});
+      }
+    }
+    if (patches.length !== 4) throw new Error("Could not find four fully visible 10x10 source patches for deterministic heatmap test");
+    const rect = p => [[p.x,p.y],[p.x+10,p.y],[p.x+10,p.y+10],[p.x,p.y+10]];
+    bones.forEach(([name]) => { state[name].polygons = []; state[name].brushStrokes = []; });
+    for (let level = 1; level <= 4; level++) {
+      for (let boneIndex = 0; boneIndex < level; boneIndex++) state[bones[boneIndex][0]].polygons.push(rect(patches[level - 1]));
+    }
+    return patches;
   });
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "true");
@@ -496,10 +506,27 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
     return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors };
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
+  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
   for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
     assert.ok(heatmapDiagnostics.colors[category] > 0,
       "heatmap should render " + category + " pixels: " + JSON.stringify(heatmapDiagnostics.colors));
   }
+  const gapDiagnostics = await workbench.evaluate((patches) => {
+    const sourceCanvas = document.createElement("canvas"); sourceCanvas.width = W; sourceCanvas.height = H;
+    const sourceContext = sourceCanvas.getContext("2d", {willReadFrequently:true});
+    sourceContext.drawImage(source, 0, 0, W, H);
+    const alpha = sourceContext.getImageData(0, 0, W, H).data;
+    const coverage = new Uint8Array(W * H);
+    for (let p = 0; p < coverage.length; p++) if (alpha[p * 4 + 3] > 0) coverage[p] = 1;
+    for (const patch of patches.slice(0, 2)) {
+      for (let y = patch.y; y < patch.y + 5; y++) for (let x = patch.x; x < patch.x + 5; x++) coverage[y * W + x] = 0;
+    }
+    const result = analyzeCoverageGaps(coverage, alpha);
+    return result;
+  }, heatmapPatches);
+  assert.equal(gapDiagnostics.totalRegions, 2, "8-neighbor gap analysis should separate two disconnected test holes");
+  assert.deepEqual(gapDiagnostics.regions.map(region => region.area), [25, 25]);
+  assert.deepEqual(gapDiagnostics.regions.map(region => [region.bounds.width, region.bounds.height]), [[5,5],[5,5]]);
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "false");
   assert.match(await workbench.locator("#status").innerText(), /原图与选区未更改/);
