@@ -65,7 +65,16 @@ try{
   await page.locator("#mask-redo").click();
   maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("草稿已自动保存到本机浏览器"),{timeout:10000});
+  await page.waitForFunction(async()=>{
+    const open=indexedDB.open("dragon-portrait-mask-drafts",1);
+    const db=await new Promise((resolve,reject)=>{open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+    const saved=await new Promise((resolve,reject)=>{const request=db.transaction("drafts","readonly").objectStore("drafts").get("head");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    if(!saved?.blob)return false;
+    const bitmap=await createImageBitmap(saved.blob);
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const context=canvas.getContext("2d");context.drawImage(bitmap,0,0);bitmap.close();
+    return context.getImageData(627,627,1,1).data[3]>200;
+  },{timeout:10000});
   await page.reload({waitUntil:"networkidle"});
   await page.getByRole("button",{name:"head",exact:true}).click();
   await page.locator("#load-mask-source").click();
