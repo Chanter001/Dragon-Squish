@@ -202,11 +202,12 @@ function paintMask(event){
 async function saveMaskDraft(){
   const bone=selected,draft=maskDraft;
   if(!bone||!draft)return;
-  const epoch=layerEpochs.get(bone)||0,saveVersion=(maskLayerSaveVersions.get(bone)||0)+1;
+  const epoch=layerEpochs.get(bone)||0,draftEpoch=maskDraftEpochs.get(bone)||0,saveVersion=(maskLayerSaveVersions.get(bone)||0)+1;
   maskLayerSaveVersions.set(bone,saveVersion);
-  const isCurrent=()=>maskDrafts.get(bone)===draft&&(layerEpochs.get(bone)||0)===epoch&&maskLayerSaveVersions.get(bone)===saveVersion;
+  const isCurrent=()=>maskDrafts.get(bone)===draft&&(layerEpochs.get(bone)||0)===epoch&&(maskDraftEpochs.get(bone)||0)===draftEpoch&&maskLayerSaveVersions.get(bone)===saveVersion;
   const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
   if(!blob)throw new Error("遮罩 PNG 编码失败");
+  if(!isCurrent())return;
   let persistenceError=null;
   try{await persistMaskDraft(bone,draft);}catch(error){persistenceError=error;}
   if(!isCurrent())return;
