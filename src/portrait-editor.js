@@ -96,7 +96,7 @@ function renderList(){
 }
 function renderSettings(){
   const layer=layers.get(selected);$("selected-name").textContent=layer?selected:"尚未选择图层";
-  for(const id of ["layer-opacity","pivot-x","pivot-y","move-up","move-down","remove-layer"])$(id).disabled=!layer;
+  for(const id of ["layer-opacity","pivot-x","pivot-y","move-up","move-down","remove-layer","inspect-selected-layer"])$(id).disabled=!layer;
   $("export-selected-layer").disabled=!layer;
   if(!layer){$("opacity-value").textContent="100%";$("layer-opacity").value=100;return;}
   $("layer-opacity").value=Math.round(layer.opacity*100);$("opacity-value").textContent=`${Math.round(layer.opacity*100)}%`;
@@ -253,6 +253,32 @@ async function exportComposite(){
 }
 $("export-composite").addEventListener("click",()=>exportComposite().catch(error=>note("合成 PNG 导出失败："+error.message,true)));
 $("export-selected-layer").addEventListener("click",()=>{const layer=layers.get(selected);if(!layer){note("请先选择已导入或已保存的骨骼图层。",true);return;}download(layer.blob,selected+".png");note("已导出 "+selected+".png（保留原始 1254 × 1254 PNG 字节）。");});
+async function inspectSelectedLayer(){
+  const layer=layers.get(selected);
+  if(!layer){note("请先选择一个已导入的骨骼图层。",true);return;}
+  const bitmap=await createImageBitmap(layer.blob);
+  try{
+    const sample=document.createElement("canvas");sample.width=WIDTH;sample.height=HEIGHT;
+    const sampleContext=sample.getContext("2d",{willReadFrequently:true});
+    sampleContext.drawImage(bitmap,0,0,WIDTH,HEIGHT);
+    const pixels=sampleContext.getImageData(0,0,WIDTH,HEIGHT).data;
+    let transparent=0,partial=0,opaque=0,minX=WIDTH,minY=HEIGHT,maxX=-1,maxY=-1;
+    for(let i=0;i<pixels.length;i+=4){
+      const alpha=pixels[i+3],pixel=i/4,x=pixel%WIDTH,y=Math.floor(pixel/WIDTH);
+      if(alpha===0)transparent++;
+      else{
+        if(alpha===255)opaque++;else partial++;
+        if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+      }
+    }
+    const total=WIDTH*HEIGHT,bounds=maxX<0?"无非透明像素":`${minX},${minY} — ${maxX},${maxY}`;
+    const verdict=opaque+partial===0?"警告：空图层":transparent===0?"提示：整张画布完全不透明":partial>0?"检测到半透明像素（可能包含抗锯齿边缘）":"存在透明区，未检测到半透明像素";
+    $("layer-qa-result").textContent=`${selected}：${verdict}。透明 ${transparent.toLocaleString()}（${(transparent/total*100).toFixed(2)}%），半透明 ${partial.toLocaleString()}，不透明 ${opaque.toLocaleString()}；非透明边界：${bounds}。`;
+    note("像素检查完成。此结果仅为技术诊断，不代表图层美术验收或 Pivot 已通过。");
+  }finally{bitmap.close?.();}
+}
+$("inspect-selected-layer").addEventListener("click",()=>inspectSelectedLayer().catch(error=>note("像素检查失败："+error.message,true)));
+
 $("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
 $("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
 window.addEventListener("beforeunload",()=>{for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();});
