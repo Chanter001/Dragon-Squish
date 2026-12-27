@@ -157,6 +157,40 @@ test("removes already appended layers if the root rejects a later append", async
 });
 
 
+test("removes an image that was attached before append throws", async () => {
+  const root = makeRoot();
+  let appendCount = 0;
+  root.append = image => {
+    appendCount += 1;
+    root.children.push(image);
+    if (appendCount === 2) throw new Error("simulated append-after-attach failure");
+  };
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-mount-failed");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 2);
+  assert.ok(root.children.every(image => image.removed));
+});
+
+test("treats a synchronous image construction or src failure as a layer load failure", async () => {
+  const root = makeRoot();
+  class ThrowingImage extends FakeImage {
+    set src(value) { throw new Error("simulated src assignment failure"); }
+  }
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: ThrowingImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-load-failed");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
+});
+
 test("rejects decoded PNGs whose pixel dimensions differ from the shared rig canvas", async () => {
   const root = makeRoot();
   class WrongSizeImage extends FakeImage {
