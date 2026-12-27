@@ -255,6 +255,27 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","entry-count rejection must preserve root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","entry-count rejection must preserve root pivot Y");
+  // Mutate the manifest pivot while preserving valid ZIP structure and CRCs; semantic preflight must reject it atomically.
+  const invalidPivotZip=Buffer.from(zip);
+  const manifestEntry=centralNames.has("portrait-layers.draft.json")?(()=>{let p=centralOffset;for(let i=0;i<entryCount;i++){const nl=invalidPivotZip.readUInt16LE(p+28),ex=invalidPivotZip.readUInt16LE(p+30),co=invalidPivotZip.readUInt16LE(p+32),nm=invalidPivotZip.subarray(p+46,p+46+nl).toString("utf8");if(nm==="portrait-layers.draft.json")return {central:p,local:invalidPivotZip.readUInt32LE(p+42),nameLength:nl,extra:ex};p+=46+nl+ex+co;}return null;})():null;
+  assert.ok(manifestEntry,"manifest central-directory entry must exist");
+  const manifestStart=manifestEntry.local+30+invalidPivotZip.readUInt16LE(manifestEntry.local+26)+invalidPivotZip.readUInt16LE(manifestEntry.local+28);
+  const manifestLength=invalidPivotZip.readUInt32LE(manifestEntry.local+18);
+  const manifestText=invalidPivotZip.subarray(manifestStart,manifestStart+manifestLength).toString("utf8");
+  const invalidManifestText=manifestText.replace('"pivotX": 123','"pivotX": 9999');
+  assert.notEqual(invalidManifestText,manifestText,"fixture must locate the non-default root pivot field");
+  const invalidManifestBytes=Buffer.from(invalidManifestText,"utf8");
+  assert.equal(invalidManifestBytes.length,manifestLength,"pivot mutation must preserve manifest byte length");
+  invalidManifestBytes.copy(invalidPivotZip,manifestStart);
+  const manifestCrc=crc32(invalidManifestBytes);
+  invalidPivotZip.writeUInt32LE(manifestCrc,manifestEntry.local+14);
+  invalidPivotZip.writeUInt32LE(manifestCrc,manifestEntry.central+16);
+  await page.locator("#import-zip").setInputFiles({name:"invalid-pivot.zip",mimeType:"application/zip",buffer:invalidPivotZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Pivot 数据超出画布或格式无效：root"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid manifest pivot must not replace the current session");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","invalid manifest pivot must preserve current root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","invalid manifest pivot must preserve current root pivot Y");
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
