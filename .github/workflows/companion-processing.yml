@@ -41,6 +41,15 @@ jobs:
           node-version: "22"
       - name: Run companion animation unit tests
         run: node --test
+      - name: Install Chromium for mobile browser smoke test
+        run: |
+          npm install --prefix /tmp/dragon-playwright playwright@1.56.1 --no-save --no-package-lock
+          PLAYWRIGHT_BROWSERS_PATH=/tmp/dragon-playwright-browsers /tmp/dragon-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify game in mobile Chromium
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/dragon-playwright/node_modules/playwright
+          PLAYWRIGHT_BROWSERS_PATH: /tmp/dragon-playwright-browsers
+        run: node scripts/experiment-mobile-smoke.mjs
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
