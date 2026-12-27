@@ -51,3 +51,7 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 36 adds per-bone import request generations. When multiple PNG imports target the same bone, only the most recently requested import may commit after asynchronous file reading and image decoding. Stale decoded bitmaps are closed and discarded. The mobile Chromium smoke test deliberately delays the first decode, completes the second import first, and verifies that the newer image remains active.
 - Latest verified Stage 36 run: [52160646728](https://github.com/Chanter001/Dragon-Squish/actions/runs/52160646728) — completed successfully.
+
+
+- Stage 37 adds a shared batch generation across ZIP restore and standalone PNG imports. Starting a newer import invalidates a ZIP that is still parsing or decoding; the stale ZIP closes staged resources and cannot replace the active session. Starting a ZIP invalidates pending per-bone PNG imports. The regression test delays the first ZIP image decode, imports a newer PNG, then verifies the newer layer survives and a subsequent full ZIP roundtrip still restores successfully.
+- Latest verified Stage 37 run: [52161408571](https://github.com/Chanter001/Dragon-Squish/actions/runs/52161408571) — completed successfully.
