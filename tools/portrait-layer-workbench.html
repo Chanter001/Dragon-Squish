@@ -31,6 +31,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <button class="warn" id="clear">清除此骨骼选区</button>
 <button id="export">导出当前骨骼 PNG</button>
 <button id="project">导出工作进度 JSON</button>
+<button id="manifest">导出正式 Manifest JSON</button>
 <label for="import">导入工作进度 JSON</label><input id="import" type="file" accept="application/json">
 <p class="hint">操作：点击逐点描边；“结束当前多边形”闭合。可为同一骨骼画多个区域。切换骨骼会自动保存当前输入。拖动/缩放浏览器页面可放大细节。</p>
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
@@ -81,6 +82,17 @@ function download(blob,name){const a=document.createElement("a"),url=URL.createO
 $("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length){$("status").textContent="当前骨骼没有选区";return}const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";c.beginPath();for(const poly of s.polygons){c.moveTo(...poly[0]);for(let i=1;i<poly.length;i++)c.lineTo(...poly[i]);c.closePath()}c.fill("evenodd");out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json")};
+$("manifest").onclick=()=>{
+ saveFields();
+ const missing=bones.filter(([name])=>!state[name].polygons.length).map(([name])=>name);
+ if(missing.length){$("status").textContent="尚不能生成正式 Manifest：以下骨骼没有选区："+missing.join(", ");return}
+ const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
+ const z=layers.map(x=>x.zIndex);
+ if(new Set(z).size!==z.length){$("status").textContent="尚不能生成 Manifest：Z 顺序必须全部唯一";return}
+ if(layers.some(x=>!Number.isInteger(x.pivotX)||!Number.isInteger(x.pivotY)||x.pivotX<0||x.pivotX>=W||x.pivotY<0||x.pivotY>=H||!Number.isInteger(x.zIndex))){$("status").textContent="尚不能生成 Manifest：请检查支点和图层顺序";return}
+ download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.json");
+ $("status").textContent="Manifest 已导出。请将35张PNG放入 assets/portrait-layers/ 后运行 npm run validate:portrait；本工具不会替代图像验收。";
+};
 $("import").onchange=async e=>{try{
  const file=e.target.files?.[0];if(!file)throw Error("没有选择文件");
  const data=JSON.parse(await file.text());
