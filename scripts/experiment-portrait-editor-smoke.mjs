@@ -168,6 +168,21 @@ try{
   const zip=await readFile(zipPath);
   assert.equal(zip.readUInt32LE(0),0x04034b50,"ZIP must begin with a valid local file header");
   assert.ok(zip.includes(Buffer.from("assets/portrait-layers/root.png")),"ZIP should preserve the manifest's asset directory layout");
+  // Parse stored ZIP local records and verify every exported layer preserves its source PNG bytes.
+  const zipEntries=new Map();
+  for(let offset=0;offset+30<=zip.length&&zip.readUInt32LE(offset)===0x04034b50;){
+    const method=zip.readUInt16LE(offset+8),compressedSize=zip.readUInt32LE(offset+18),nameLength=zip.readUInt16LE(offset+26),extraLength=zip.readUInt16LE(offset+28);
+    const name=zip.subarray(offset+30,offset+30+nameLength).toString("utf8");
+    const dataStart=offset+30+nameLength+extraLength;
+    assert.equal(method,0,"ZIP fixture should use stored entries for byte-exact comparison");
+    zipEntries.set(name,zip.subarray(dataStart,dataStart+compressedSize));
+    offset=dataStart+compressedSize;
+  }
+  for(const bone of bones){
+    const entry=zipEntries.get("assets/portrait-layers/"+bone+".png");
+    assert.ok(entry,"ZIP should contain "+bone+".png");
+    assert.deepEqual(entry,red,"ZIP must preserve every source byte for "+bone+".png");
+  }
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
