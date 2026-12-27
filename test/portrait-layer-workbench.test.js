@@ -104,3 +104,12 @@ test("overlap heatmap visualizes uncovered, single, multi-layer and coverage-bou
   assert.match(html, /不代表美术判定/);
   assert.match(html, /\$\("toggleHeatmap"\)\.onclick/);
 });
+
+
+test("overlap heatmap can be exported as a full-size PNG without changing project state", () => {
+  assert.match(html, /id="exportHeatmap">导出热力图 PNG/);
+  assert.match(html, /\$\("exportHeatmap"\)\.onclick/);
+  assert.match(html, /portrait-overlap-heatmap\.png/);
+  assert.match(html, /1254×1254 重叠热力图 PNG/);
+  assert.match(html, /颜色不是美术错误判定/);
+});
