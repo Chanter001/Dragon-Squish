@@ -70,7 +70,7 @@ function zipStore(entries){
 }
 async function buildEntries(){
   const entries=[];
-  for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
+  for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:"assets/portrait-layers/"+bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
   const draft={canvas:{width:WIDTH,height:HEIGHT},status:layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l?.pivotX??null,pivotY:l?.pivotY??null,available:!!l};})};
   entries.push({name:"portrait-layers.draft.json",data:encoderBytes(JSON.stringify(draft,null,2))});
   return entries;
