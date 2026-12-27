@@ -248,7 +248,8 @@ export class CharacterAnimationController {
   startIdleLoop() {
     this.idleReady = true;
     if (this.reducedMotion || this.state !== "idle" || this.visibilityTarget?.hidden ||
-        this.idleLoopActive || typeof requestAnimationFrame !== "function") return false;
+        this.bones.size === 0 || this.idleLoopActive ||
+        typeof requestAnimationFrame !== "function") return false;
     clearTimeout(this.idleResumeTimer);
     this.idleResumeTimer = null;
     this.idleLoopActive = true;
