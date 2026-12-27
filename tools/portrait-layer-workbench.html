@@ -245,7 +245,7 @@ $("auditComposite").onclick=()=>{
   if(!compositeCanvas)compositeCanvas=buildComposite();
   const coverage=auditCompositePixels(compositeCanvas);
   const overlap=auditCompositeOverlap();
-  $("status").textContent="拼合与重叠检查：原图可见像素 "+coverage.sourceVisible+"；未覆盖 "+coverage.missing+"；拼合像素差异 "+coverage.mismatch+"；覆盖率 "+coverage.coverage.toFixed(3)+"%。35层重叠像素 "+overlap.overlapPixels+"（其中原图可见区域 "+overlap.sourceOverlapPixels+"）；最大单像素叠层数 "+overlap.maxLayersPerPixel+"；已覆盖区域重叠比例 "+(overlap.overlapRatioOfCoveredPixels*100).toFixed(3)+"%。重叠可能是正常遮挡，须结合Z顺序和画面人工复核。";
+  $("status").textContent="拼合与重叠检查：原图可见像素 "+coverage.sourceVisible+"；未覆盖 "+coverage.missing+"；拼合像素差异 "+coverage.mismatch+"；覆盖率 "+coverage.coverage.toFixed(3)+"%。35层重叠像素 "+overlap.overlapPixels+"（其中原图可见区域 "+overlap.sourceOverlapPixels+"）；最大单像素叠层数 "+overlap.maxLayersPerPixel+"；已覆盖区域重叠比例 "+(overlap.overlapRatioOfCoveredPixels*100).toFixed(3)+"%。重叠可能是正常遮挡，须结合Z顺序和画面人工复核；该检查不能替代遮挡区域补画检查。";
  }catch(err){$("status").textContent="拼合与重叠检查失败："+err.message}
 };
 $("exportComposite").onclick=()=>{
