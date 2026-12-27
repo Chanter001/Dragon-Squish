@@ -36,6 +36,43 @@ export const DRAGON_GIRL_SKELETON = [
   { name: "companion", parent: "root", x: 86, y: -72, rotation: 0 }
 ];
 
+
+
+// Canvas2D affine helpers. Composition follows left * right (right applies first).
+export function multiplyAffineMatrices(left, right) {
+  if (!left || !right || ![left.a,left.b,left.c,left.d,left.e,left.f,right.a,right.b,right.c,right.d,right.e,right.f].every(Number.isFinite)) {
+    throw new TypeError("Affine matrices require six finite components.");
+  }
+  return {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    e: left.a * right.e + left.c * right.f + left.e,
+    f: left.b * right.e + left.d * right.f + left.f
+  };
+}
+
+export function invertAffineMatrix(matrix) {
+  if (!matrix || ![matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f].every(Number.isFinite)) {
+    throw new TypeError("Affine matrices require six finite components.");
+  }
+  const determinant = matrix.a * matrix.d - matrix.b * matrix.c;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) {
+    throw new RangeError("Cannot invert a singular affine matrix.");
+  }
+  const inverseDeterminant = 1 / determinant;
+  const a = matrix.d * inverseDeterminant;
+  const b = -matrix.b * inverseDeterminant;
+  const c = -matrix.c * inverseDeterminant;
+  const d = matrix.a * inverseDeterminant;
+  return {
+    a, b, c, d,
+    e: -(a * matrix.e + c * matrix.f),
+    f: -(b * matrix.e + d * matrix.f)
+  };
+}
+
 const identity = () => ({ x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 });
 const TRANSFORM_KEYS = ["x", "y", "rotation", "scaleX", "scaleY"];
 
