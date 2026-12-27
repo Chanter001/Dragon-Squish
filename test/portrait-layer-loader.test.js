@@ -177,3 +177,25 @@ test("rejects decoded PNGs whose pixel dimensions differ from the shared rig can
   assert.equal(root.master.hidden, false);
   assert.equal(root.children.length, 0);
 });
+
+
+test("rolls back a bone whose registration mutates controller state and then throws", async () => {
+  const root = makeRoot();
+  const controller = controllerStub();
+  controller.bones = new Map();
+  controller.unregisterBone = function(name) { this.bones.delete(name); };
+  controller.registerBone = function(name, element, parent, geometry) {
+    this.bones.set(name, { element, parent, geometry });
+    if (name === "head") throw new Error("simulated failure after partial registration");
+    return true;
+  };
+  const result = await loadPortraitLayers({
+    root, controller, ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "skeleton-rejected-layer");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.every(image => image.removed), true);
+  assert.equal(controller.bones.size, 0);
+});
