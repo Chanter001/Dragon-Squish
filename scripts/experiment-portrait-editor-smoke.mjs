@@ -118,8 +118,8 @@ try{
     const bitmap=await createImageBitmap(saved.blob);
     const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
     const context=canvas.getContext("2d");context.drawImage(bitmap,0,0);bitmap.close();
-    return context.getImageData(masterSample.x,masterSample.y,1,1).data[3]>200;
-  },{timeout:10000});
+    return context.getImageData(p.x,p.y,1,1).data[3]>200;
+  },masterSample,{timeout:10000});
   await page.reload({waitUntil:"networkidle"});
   await page.getByRole("button",{name:"neck",exact:true}).click();
   await page.locator("#load-mask-source").click();
