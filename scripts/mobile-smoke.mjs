@@ -138,6 +138,7 @@ try {
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true, "saved reward card should reopen reward details");
   await page.locator("#reward-dialog-close").click();
   await page.locator('[data-reward="encourage"]').click();
+  await page.locator("#reward-dialog-close").click();
 
   // Progress and collection changes must synchronize across same-origin tabs.
   const observer = await context.newPage();
