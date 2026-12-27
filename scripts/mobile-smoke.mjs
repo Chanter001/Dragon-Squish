@@ -500,7 +500,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "true");
   assert.match(await workbench.locator("#status").innerText(), /红=原图可见但无层覆盖.*紫=4层及以上.*青色边缘/);
-  const heatmapDiagnostics = await workbench.evaluate(() => {
+  const heatmapDiagnostics = await workbench.evaluate((patches) => {
     const pixels = heatmapCanvas.getContext("2d").getImageData(0, 0, 1254, 1254).data;
     const colors = { uncovered: 0, single: 0, double: 0, triple: 0, overlap4Plus: 0, boundary: 0 };
     for (let i = 0; i < pixels.length; i += 4) {
@@ -518,7 +518,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
         rgba: Array.from(pixels.slice(offset, offset + 4)) };
     });
     return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors, samples, gaps: latestCoverageGaps };
-  });
+  }, heatmapPatches);
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
   assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels; diagnostics: " + JSON.stringify(heatmapDiagnostics));
   for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
