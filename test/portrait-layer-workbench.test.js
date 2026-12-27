@@ -55,3 +55,17 @@ test("workbench exposes a current-layer pixel bounds audit", () => {
   assert.match(html, /边缘接触仅提示检查，不代表一定裁切/);
   assert.match(html, /\$\("auditLayer"\)\.onclick/);
 });
+
+
+test("workbench exports a structured quality report for all 35 layers", () => {
+  assert.match(html, /id="exportAudit">导出35层质量报告/);
+  assert.match(html, /function buildLayerQualityReport\(\)/);
+  assert.match(html, /reportType:"dragon-squish-portrait-layer-quality"/);
+  assert.match(html, /schemaVersion:1/);
+  assert.match(html, /totalLayers:layers\.length/);
+  assert.match(html, /layersMissingSelections:/);
+  assert.match(html, /visibleRatio:pixels\.ratio/);
+  assert.match(html, /touchesCanvasEdge:pixels\.touches/);
+  assert.match(html, /portrait-layer-quality-report\.json/);
+  assert.match(html, /报告不代表美术完整性验收/);
+});
