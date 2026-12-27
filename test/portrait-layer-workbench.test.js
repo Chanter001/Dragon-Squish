@@ -26,3 +26,22 @@ test("composite review export is PNG and explicitly requests human visual review
   assert.match(html, /请人工检查角色完整性、图层接缝与遮挡/);
   assert.match(html, /这不是自动视觉验收/);
 });
+
+
+test("composite review can be toggled off without changing layer selections", () => {
+  assert.match(html, /if\(previewComposite\)\{previewComposite=false/);
+  assert.match(html, /已返回原图工作视图/);
+});
+
+test("pixel coverage audit compares the rebuilt composite against the approved master", () => {
+  assert.match(html, /function auditCompositePixels\(composite\)/);
+  assert.match(html, /getImageData\(0,0,W,H\)/);
+  assert.match(html, /if\(rebuilt\[i\+3\]===0\)missing\+\+/);
+  assert.match(html, /coverage:sourceVisible\?\(\(sourceVisible-missing\)\/sourceVisible\*100\):100/);
+  assert.match(html, /不能替代遮挡区域补画检查/);
+});
+
+test("pixel coverage audit is available as a dedicated workbench action", () => {
+  assert.match(html, /id="auditComposite">检查拼合覆盖/);
+  assert.match(html, /\$\("auditComposite"\)\.onclick/);
+});
