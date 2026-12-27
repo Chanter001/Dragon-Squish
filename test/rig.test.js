@@ -254,3 +254,15 @@ test("world matrix fields are finite and do not mutate authored local transforms
   assert.ok(["a", "b", "c", "d", "x", "y"].every(key => Number.isFinite(world[key])));
   assert.deepEqual(rig.getLocal("hair-bang-left"), before);
 });
+
+
+test("game starts idle motion only after portrait layer loading settles", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  const load = game.indexOf('import("./portrait-layer-loader.js")');
+  const ready = game.indexOf(".finally(()=>animation.startIdleLoop())");
+  const registration = game.indexOf('ui.character.querySelectorAll("[data-bone]")');
+  assert.ok(load >= 0 && ready > load, "idle must start after the asynchronous portrait loader");
+  assert.ok(registration > load && registration < ready, "static rig anchors register before idle starts");
+  assert.equal((game.match(/animation\.startIdleLoop\(\)/g) ?? []).length, 1,
+    "there must be one deferred idle startup, not an eager startup");
+});
