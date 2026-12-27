@@ -150,6 +150,13 @@
 @keyframes character-bounce-portrait{0%,100%{transform:translateY(-5px) scale(1)}42%{transform:translateY(1px) scale(1.055,.94)}72%{transform:translateY(-8px) scale(.98,1.035)}}
 @media(max-width:380px){.character-rig.character-portrait{width:min(210px,66vw);height:238px}}
 
+/* Facial reactions on the approved portrait: keep both SVG states hidden until their matching event. */
+.character-portrait .portrait-expression .expression-tap,
+.character-portrait .portrait-expression .expression-win{opacity:0;transition:opacity .12s ease}
+.character-portrait.face-tap .portrait-expression .expression-tap{opacity:1}
+.character-portrait.face-win .portrait-expression .expression-win{opacity:1}
+@media(prefers-reduced-motion:reduce){.character-portrait .portrait-expression .expression-tap,.character-portrait .portrait-expression .expression-win{transition:none}}
+
 /* Gentle idle presence for the approved single-piece portrait; detailed bone motion waits for separated art layers. */
 .character-rig.character-portrait{animation:portrait-idle 4.8s ease-in-out infinite}
 @keyframes portrait-idle{0%,100%{translate:0 0}50%{translate:0 -3px}}
