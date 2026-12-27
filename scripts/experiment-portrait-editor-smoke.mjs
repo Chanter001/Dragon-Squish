@@ -20,7 +20,7 @@ try{
   const pngs=await page.evaluate(()=>{
     const make=color=>{const c=document.createElement("canvas");c.width=1254;c.height=1254;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,1254,1254);return c.toDataURL("image/png").split(",")[1];};
     const mixed=document.createElement("canvas");mixed.width=1254;mixed.height=1254;const mixedCtx=mixed.getContext("2d");
-    const pixels=mixedCtx.createImageData(2,1);pixels.data.set([255,0,0,128,0,255,0,255]);mixedCtx.putImageData(pixels,0,0);
+    const pixels=mixedCtx.createImageData(2,1);pixels.data.set([255,0,0,128,0,255,0,255]);mixedCtx.putImageData(pixels,1000,0);
     const empty=document.createElement("canvas");empty.width=1254;empty.height=1254;
     return {red:make("#ff0000"),blue:make("#0000ff"),mixed:mixed.toDataURL("image/png").split(",")[1],empty:empty.toDataURL("image/png").split(",")[1],small:(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];})()};
   });
@@ -42,7 +42,7 @@ try{
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("半透明像素"));
   assert.match(await page.locator("#layer-qa-result").innerText(),/透明 1,572,514（100\.00%），半透明 1，不透明 1/,"mixed fixture should count transparent, partial and opaque pixels exactly");
-  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：0,0 — 1,0/,"mixed fixture should report the exact non-transparent bounding box");
+  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：1000,0 — 1001,0/,"mixed fixture should report the exact non-transparent bounding box");
   // Validate a fully empty fixture and its empty bounding-box result.
   await page.getByRole("button",{name:"head",exact:true}).click();
   await page.locator("#inspect-selected-layer").click();
