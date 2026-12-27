@@ -1,6 +1,6 @@
 const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
-const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map();
+const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map(),layerImportVersions=new Map();
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
@@ -114,16 +114,20 @@ async function importFiles(files){
   for(const file of files){
     const bone=basename(file.name);
     if(!BONES.includes(bone)){ignored.push(file.name+"（文件名不匹配）");continue;}
+    const importVersion=(layerImportVersions.get(bone)||0)+1;layerImportVersions.set(bone,importVersion);
+    const isLatestImport=()=>layerImportVersions.get(bone)===importVersion;
     if(file.type&&file.type!=="image/png"){ignored.push(file.name+"（不是 PNG）");continue;}
     if(file.size<24){ignored.push(file.name+"（PNG 文件不完整）");continue;}
     const header=new Uint8Array(await file.slice(0,24).arrayBuffer());
+    if(!isLatestImport())continue;
     const signature=[137,80,78,71,13,10,26,10];
     if(!signature.every((value,index)=>header[index]===value)){ignored.push(file.name+"（PNG 签名无效）");continue;}
     const dimensions=new DataView(header.buffer,header.byteOffset,header.byteLength);
     const width=dimensions.getUint32(16,false),height=dimensions.getUint32(20,false);
     if(width!==WIDTH||height!==HEIGHT){ignored.push(file.name+`（尺寸 ${width}×${height}）`);continue;}
     let bitmap;
-    try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{ignored.push(file.name+"（无法解码）");continue;}
+    try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{if(isLatestImport())ignored.push(file.name+"（无法解码）");continue;}
+    if(!isLatestImport()){bitmap.close?.();continue;}
     layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);
     const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
     layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627});
