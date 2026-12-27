@@ -165,3 +165,35 @@ test("controller can be constructed in a non-browser environment", () => {
     else globalThis.matchMedia = previousMatchMedia;
   }
 });
+
+
+test("play falls back to an immediate pose when animation frame APIs are unavailable", () => {
+  const previousWindow = globalThis.window;
+  const previousMatchMedia = globalThis.matchMedia;
+  const previousRequest = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  try {
+    delete globalThis.window;
+    delete globalThis.matchMedia;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+    const root = { classList: new FakeClassList() };
+    const controller = new CharacterAnimationController(root);
+    assert.doesNotThrow(() => controller.play("tap"));
+    assert.equal(controller.rig.getLocal("head").rotation, -7);
+    assert.equal(controller.rig.getLocal("wing-left").rotation, -19);
+    assert.equal(root.classList.contains("squish"), true);
+    controller.reset();
+    assert.equal(controller.rig.getLocal("head").rotation, 0);
+    assert.equal(root.classList.contains("squish"), false);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousMatchMedia === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = previousMatchMedia;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+    if (previousCancel === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = previousCancel;
+  }
+});
