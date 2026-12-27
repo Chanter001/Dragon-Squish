@@ -85,7 +85,9 @@ test("workbench exports a structured quality report for all 35 layers", () => {
   assert.match(html, /id="exportAudit">导出35层质量报告/);
   assert.match(html, /function buildLayerQualityReport\(\)/);
   assert.match(html, /reportType:"dragon-squish-portrait-layer-quality"/);
-  assert.match(html, /schemaVersion:2/);
+  assert.match(html, /schemaVersion:3/);
+  assert.match(html, /opaque:pixels\.opaque/);
+  assert.match(html, /partialAlpha:pixels\.partial/);
   assert.match(html, /totalLayers:layers\.length/);
   assert.match(html, /duplicateSilhouettes:duplicateSilhouetteCount/);
   assert.match(html, /layersMissingSelections:/);
