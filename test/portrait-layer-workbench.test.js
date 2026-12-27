@@ -45,3 +45,13 @@ test("pixel coverage audit is available as a dedicated workbench action", () => 
   assert.match(html, /id="auditComposite">检查拼合覆盖/);
   assert.match(html, /\$\("auditComposite"\)\.onclick/);
 });
+
+
+test("workbench exposes a current-layer pixel bounds audit", () => {
+  assert.match(html, /id="auditLayer">检查当前图层像素/);
+  assert.match(html, /function auditLayerPixels\(name\)/);
+  assert.match(html, /getImageData\(0,0,W,H\)/);
+  assert.match(html, /boundsAreaRatio/);
+  assert.match(html, /边缘接触仅提示检查，不代表一定裁切/);
+  assert.match(html, /\$\("auditLayer"\)\.onclick/);
+});
