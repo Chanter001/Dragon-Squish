@@ -66,7 +66,7 @@ test("PNG inspector rejects zero dimensions, duplicate headers and trailing byte
 
 test("PNG inspector rejects a corrupted chunk CRC", () => {
   const corrupt = pngFixture();
-  corrupt[corrupt.length - 5] ^= 0xff;
+  corrupt[corrupt.length - 1] ^= 0xff;
   assert.equal(inspectPng(corrupt), null);
 });
 
