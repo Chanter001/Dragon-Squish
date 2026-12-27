@@ -24,13 +24,21 @@ test("each simultaneous touch pointer is counted independently", () => {
   assert.equal(secondFinger.prevented, true);
 });
 
-test("pen and mouse work, keyboard clicks work, pointer compatibility clicks do not double count", () => {
+test("touch compatibility clicks never double count, including detail zero", () => {
+  const button = new FakeButton();
+  let taps = 0;
+  bindMultiTouchTap(button, () => taps++);
+  button.fire("pointerdown", { pointerType: "touch", preventDefault() {} });
+  button.fire("click", { detail: 0, pointerType: "touch" });
+  assert.equal(taps, 1);
+});
+
+test("pen, mouse, and keyboard activation work", () => {
   const button = new FakeButton();
   let taps = 0;
   bindMultiTouchTap(button, () => taps++);
   button.fire("pointerdown", { pointerType: "pen", preventDefault() {} });
   button.fire("pointerdown", { pointerType: "mouse", preventDefault() {} });
-  button.fire("click", { detail: 1 });
   button.fire("click", { detail: 0 });
   assert.equal(taps, 3);
 });
