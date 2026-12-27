@@ -118,7 +118,7 @@ test("portrait asset audit rejects PNG layers without alpha transparency", async
 test("portrait asset audit accepts indexed PNGs with a tRNS transparency chunk", async () => {
   await fixture(async root => {
     const file = join(root, "assets/portrait-layers/head.png");
-    const indexed = png(1254, 1254, { colorType: 3, transparency: true });
+    const indexed = png(1254, 1254, { colorType: 3, transparency: true, visibleX: 1 });
     await writeFile(file, indexed);
     const result = await validatePortraitAssets({ root });
     assert.equal(result.valid, true, result.errors.join("\\n"));
