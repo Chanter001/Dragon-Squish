@@ -19,18 +19,36 @@ try{
   assert.match(await page.title(),/35 层编辑器/);
   const pngs=await page.evaluate(()=>{
     const make=color=>{const c=document.createElement("canvas");c.width=1254;c.height=1254;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,1254,1254);return c.toDataURL("image/png").split(",")[1];};
-    return {red:make("#ff0000"),blue:make("#0000ff"),small:(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];})()};
+    const mixed=document.createElement("canvas");mixed.width=1254;mixed.height=1254;const mixedCtx=mixed.getContext("2d");
+    const pixels=mixedCtx.createImageData(2,1);pixels.data.set([255,0,0,128,0,255,0,255]);mixedCtx.putImageData(pixels,0,0);
+    const empty=document.createElement("canvas");empty.width=1254;empty.height=1254;
+    return {red:make("#ff0000"),blue:make("#0000ff"),mixed:mixed.toDataURL("image/png").split(",")[1],empty:empty.toDataURL("image/png").split(",")[1],small:(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];})()};
   });
-  const red=Buffer.from(pngs.red,"base64"),blue=Buffer.from(pngs.blue,"base64"),small=Buffer.from(pngs.small,"base64");
-  await page.locator("#layer-files").setInputFiles([
+  const red=Buffer.from(pngs.red,"base64"),blue=Buffer.from(pngs.blue,"base64"),mixed=Buffer.from(pngs.mixed,"base64"),empty=Buffer.from(pngs.empty,"base64"),small=Buffer.from(pngs.small,"base64");
+  const initialFixtures=[
     {name:"root.png",mimeType:"image/png",buffer:red},
-    {name:"pelvis.png",mimeType:"image/png",buffer:blue}
-  ]);
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="2 / 35 层");
+    {name:"pelvis.png",mimeType:"image/png",buffer:blue},
+    {name:"chest.png",mimeType:"image/png",buffer:mixed},
+    {name:"head.png",mimeType:"image/png",buffer:empty}
+  ];
+  await page.locator("#layer-files").setInputFiles(initialFixtures);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("整张画布完全不透明"));
   assert.match(await page.locator("#layer-qa-result").innerText(),/透明 0（0\.00%），半透明 0，不透明 1,572,516/,"opaque fixture should report exact alpha distribution");
+  // Validate a mixed-alpha fixture: one transparent, one half-transparent, one opaque pixel.
+  await page.getByRole("button",{name:"chest",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("半透明像素"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 1,572,514（100\.00%），半透明 1，不透明 1/,"mixed fixture should count transparent, partial and opaque pixels exactly");
+  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：0,0 — 1,0/,"mixed fixture should report the exact non-transparent bounding box");
+  // Validate a fully empty fixture and its empty bounding-box result.
+  await page.getByRole("button",{name:"head",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("警告：空图层"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 1,572,516（100\.00%），半透明 0，不透明 0/,"empty fixture should report every pixel as transparent");
+  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：无非透明像素/,"empty fixture should not invent a bounding box");
   // Restore the original top-layer selection so the z-order test starts from its expected state.
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
 
