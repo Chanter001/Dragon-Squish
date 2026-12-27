@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "../src/rewards.js";
+import { REWARDS, getUnlockedRewards, getNextReward, getProgress, getProgressDetails } from "../src/rewards.js";
 
 test("reward thresholds and descriptions are explicit and ordered", () => {
   assert.deepEqual(REWARDS.map(({ id, threshold }) => [id, threshold]), [
@@ -41,6 +41,13 @@ test("next reward and progress are calculated within the current tier", () => {
   assert.equal(getProgress(1499), 99.8);
   assert.equal(getNextReward(1500), null);
   assert.equal(getProgress(1500), 100);
+});
+
+test("progress details show exact remaining points and taps for each reward tier", () => {
+  assert.deepEqual(getProgressDetails(498), { nextReward: REWARDS[0], remainingPoints: 2, tapsRemaining: 1, progress: 99.6 });
+  assert.deepEqual(getProgressDetails(506), { nextReward: REWARDS[1], remainingPoints: 494, tapsRemaining: 247, progress: 1.2 });
+  assert.deepEqual(getProgressDetails(1499), { nextReward: REWARDS[2], remainingPoints: 1, tapsRemaining: 1, progress: 99.8 });
+  assert.deepEqual(getProgressDetails(1500), { nextReward: null, remainingPoints: 0, tapsRemaining: 0, progress: 100 });
 });
 
 test("progress never falls outside the visible range", () => {
