@@ -106,7 +106,7 @@ test("full-canvas CSS pivot compensation preserves the exact centered rig affine
   assert.equal(controller.registerBone("tail-base", element, null, geometry), true);
   controller.setBoneTransform("tail-base", { rotation: 12, x: 7, y: -3 });
 
-  const match = /matrix\\(([^)]+)\\)/.exec(element.style.transform);
+  const match = /matrix\(([^)]+)\)/.exec(element.style.transform);
   assert.ok(match, element.style.transform);
   const [a, b, c, d, cssX, cssY] = match[1].split(",").map(Number);
   const px = geometry.pivotX - geometry.canvasWidth / 2;
