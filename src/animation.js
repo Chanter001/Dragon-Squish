@@ -67,6 +67,28 @@ const POSES = {
   }
 };
 
+export function sampleIdlePose(timeMs) {
+  if (!Number.isFinite(timeMs)) throw new TypeError("Idle animation time must be finite.");
+  const t = timeMs / 1000;
+  const wave = (period, phase = 0) => Math.sin((t / period) * Math.PI * 2 + phase);
+  return {
+    spine: { y: wave(3.8) * 0.8, scaleY: 1 + wave(3.8) * 0.003 },
+    chest: { rotation: wave(4.2, 0.25) * 0.45 },
+    head: { rotation: wave(5.4, 0.6) * 0.55, y: wave(4.8, 0.2) * 0.45 },
+    "hair-back": { rotation: wave(3.6, 0.8) * 0.65 },
+    "hair-side-left": { rotation: wave(3.1, 0.2) * 1.1 },
+    "hair-side-right": { rotation: wave(3.1, 0.2) * -1.1 },
+    "hair-bang-left": { rotation: wave(4.1, 0.5) * 0.65 },
+    "hair-bang-right": { rotation: wave(4.1, 0.5) * -0.65 },
+    "tail-base": { rotation: wave(4.7, 0.1) * 1.5 },
+    "tail-mid": { rotation: wave(4.1, 0.65) * 2.2 },
+    "tail-tip": { rotation: wave(3.5, 1.1) * 3.2 },
+    "wing-left": { rotation: wave(5.2, 0.3) * 0.75 },
+    "wing-right": { rotation: wave(5.2, 0.3) * -0.75 },
+    companion: { x: wave(3.2, 0.5) * 0.7, y: wave(2.8, 0.1) * 2.1, rotation: wave(3.6, 0.8) * 1.2 }
+  };
+}
+
 const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);
 const cssNumber = (value) => Number(value.toFixed(12));
 
@@ -207,6 +229,48 @@ export class CharacterAnimationController {
     } else if (this.expressionOverlay) {
       this.expressionOverlay.style.transform = "";
     }
+  }
+
+  stopIdleLoop() {
+    this.idleLoopActive = false;
+    this.cancelPendingFrame();
+  }
+
+  startIdleLoop() {
+    if (this.reducedMotion || this.state !== "idle" || this.visibilityTarget?.hidden ||
+        this.idleLoopActive || typeof requestAnimationFrame !== "function") return false;
+    clearTimeout(this.idleResumeTimer);
+    this.idleResumeTimer = null;
+    this.idleLoopActive = true;
+    const tick = (now) => {
+      if (!this.idleLoopActive || this.state !== "idle" || this.visibilityTarget?.hidden) {
+        this.idleLoopActive = false;
+        this.frameId = null;
+        return;
+      }
+      const offsets = sampleIdlePose(now);
+      this.rig.reset();
+      for (const [name, offset] of Object.entries(offsets)) {
+        const base = this.rig.bones.get(name)?.local;
+        if (!base) continue;
+        const transform = {};
+        for (const key of ["x", "y", "rotation"]) transform[key] = base[key] + (offset[key] ?? 0);
+        for (const key of ["scaleX", "scaleY"]) transform[key] = base[key] * (offset[key] ?? 1);
+        this.rig.setLocal(name, transform);
+      }
+      this.renderRig();
+      this.frameId = requestAnimationFrame(tick);
+    };
+    this.frameId = requestAnimationFrame(tick);
+    return true;
+  }
+
+  resumeIdleAfter(duration) {
+    clearTimeout(this.idleResumeTimer);
+    this.idleResumeTimer = setTimeout(() => {
+      this.idleResumeTimer = null;
+      this.startIdleLoop();
+    }, Math.max(0, duration) + 34);
   }
 
   cancelPendingFrame() {
