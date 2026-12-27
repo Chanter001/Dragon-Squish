@@ -113,4 +113,4 @@ Stage 17 validation gate: **passed**.
 - Validates nullable pivots as numeric finite coordinates inside the canvas before image decoding or state replacement.
 - Mobile Chromium smoke mutates the root pivot to an out-of-canvas value, recomputes both ZIP CRC fields, and verifies rejection preserves the existing 35 layers and pivot values.
 
-Stage 27 validation gate: **pending GitHub Actions**.
+- Verified by GitHub Actions run 52153739078 (commit 23369470c00f1b40c61611d8b6695408e28213f2), completed / success; the complete isolate-candidate job passed, including mobile Chromium semantic-manifest rejection and atomic-state preservation.\n\nStage 27 validation gate: **passed**.
