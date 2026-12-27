@@ -118,6 +118,18 @@ try{
   await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,requestedSaveBeforeRedo,{timeout:10000});
   maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
+  // Stage 33: rapid bone changes must leave the latest requested mask selected.
+  await page.getByRole("button",{name:"ear-left",exact:true}).click();
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 ear-right 的遮罩草稿"),{timeout:10000});
+  assert.equal(await page.locator("#selected-name").innerText(),"尚未选择图层","unimported bone selection remains independent of imported layer settings");
+  // Return to neck, then switch away while its asynchronous PNG save is in flight.
+  await page.getByRole("button",{name:"neck",exact:true}).click();
+  await page.locator("#mask-save").click();
+  await page.getByRole("button",{name:"spine",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  assert.equal(await page.locator('[aria-label="spine 可见"]').isDisabled(),true,"saving neck after a selection change must not create or overwrite the spine layer");
+  assert.equal(await page.locator('[aria-label="neck 可见"]').isDisabled(),false,"the completed asynchronous save must update its originally captured neck bone");
   await page.waitForFunction(async(p)=>{
     const open=indexedDB.open("dragon-portrait-mask-drafts",1);
     const db=await new Promise((resolve,reject)=>{open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
