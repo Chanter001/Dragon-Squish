@@ -78,6 +78,20 @@ test("registerBone rejects a parent that does not match the skeleton", () => {
   );
 });
 
+test("registerBone distinguishes an omitted parent from an explicitly missing parent", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  assert.equal(controller.registerBone("root", { style: {} }, null), true,
+    "the root bone must accept an explicit null parent");
+  assert.throws(
+    () => controller.registerBone("head", { style: {} }, null),
+    /Unexpected parent for bone head/,
+    "a child bone must not accept an explicit null parent"
+  );
+  assert.equal(controller.registerBone("neck", { style: {} }), true,
+    "omitting the parent remains backward compatible");
+});
+
 
 test("dragon accessory bones exist and react to tap and win poses", () => {
   globalThis.window = { matchMedia: () => ({ matches: true }) };
@@ -98,7 +112,7 @@ test("full-canvas layers use their own authored pivot and shared canvas sizing",
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
   const element = { style: {} };
-  assert.equal(controller.registerBone("tail-base", element, null, {
+  assert.equal(controller.registerBone("tail-base", element, "pelvis", {
     canvasWidth: 1254, canvasHeight: 1254, pivotX: 312, pivotY: 884
   }), true);
   assert.equal(element.style.left, "50%");
@@ -116,7 +130,7 @@ test("full-canvas CSS pivot compensation preserves the exact centered rig affine
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
   const element = { style: {} };
   const geometry = { canvasWidth: 1254, canvasHeight: 1254, pivotX: 312, pivotY: 884 };
-  assert.equal(controller.registerBone("tail-base", element, null, geometry), true);
+  assert.equal(controller.registerBone("tail-base", element, "pelvis", geometry), true);
   controller.setBoneTransform("tail-base", { rotation: 12, x: 7, y: -3 });
 
   const match = /matrix\(([^)]+)\)/.exec(element.style.transform);
@@ -148,7 +162,7 @@ test("full-canvas CSS pivot compensation preserves the exact centered rig affine
 test("full-canvas layer geometry rejects invalid pivots", () => {
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
-  assert.throws(() => controller.registerBone("head", { style: {} }, null, {
+  assert.throws(() => controller.registerBone("head", { style: {} }, "neck", {
     canvasWidth: 1254, canvasHeight: 1254, pivotX: 1254, pivotY: 200
   }), /in-canvas pivot/);
 });
