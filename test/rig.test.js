@@ -161,7 +161,7 @@ test("arm, forearm and hand rotations propagate continuously through the chain",
   rig.setLocal("hand-left", { rotation: 12 });
   assert.equal(rig.getWorld("arm-left").rotation, 18);
   assert.equal(rig.getWorld("forearm-left").rotation, 12);
-  assert.equal(rig.getWorld("hand-left").rotation, 12);
+  assert.equal(rig.getWorld("hand-left").rotation, 24);
   for (const name of ["arm-left", "forearm-left", "hand-left"]) {
     const world = rig.getWorld(name);
     assert.ok(Object.values(world).every(Number.isFinite), name + " world transform must remain finite");
@@ -175,7 +175,7 @@ test("head rotation carries horns and fringe while preserving their local offset
   const bang = rig.getWorld("hair-bang-right");
   assert.equal(horn.rotation, 4);
   assert.equal(bang.rotation, 28);
-  assert.ok(Math.abs(horn.x - (rig.getWorld("head").x - 27 * Math.cos(20 * Math.PI / 180) - 48 * Math.sin(20 * Math.PI / 180))) < 1e-9);
+  assert.ok(Math.abs(horn.x - (rig.getWorld("head").x - 27 * Math.cos(20 * Math.PI / 180) + 48 * Math.sin(20 * Math.PI / 180))) < 1e-9);
   assert.ok(Object.values(bang).every(Number.isFinite));
 });
 
