@@ -1,7 +1,7 @@
 import { CharacterAnimationController } from "./animation.js";
 import { ROUND_SECONDS, POINTS_PER_TAP, createRound, applyRoundTap, getRoundSecondsLeft } from "./round-rules.js";
 import { bindMultiTouchTap } from "./multi-touch.js";
-import { REWARDS, getUnlockedRewards, getProgressDetails } from "./rewards.js";
+import { REWARDS, getUnlockedRewards, getNextReward, getProgressDetails } from "./rewards.js";
 import { readTotalScore, parseTotalScore } from "./score-store.js";
 import { readBestRoundScore, saveBestRoundScore } from "./best-round-store.js";
 import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
