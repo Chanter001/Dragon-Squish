@@ -52,6 +52,16 @@ test("composite overlap audit counts per-pixel layer coverage without treating o
   assert.match(html, /重叠可能是正常遮挡/);
 });
 
+test("composite overlap audit can be exported as a structured JSON report", () => {
+  assert.match(html, /id="exportOverlapAudit">导出拼合与重叠报告/);
+  assert.match(html, /function buildCompositeQualityReport\(\)/);
+  assert.match(html, /reportType:"dragon-squish-composite-overlap-audit"/);
+  assert.match(html, /coverage:auditCompositePixels\(compositeCanvas\)/);
+  assert.match(html, /overlap:auditCompositeOverlap\(\)/);
+  assert.match(html, /portrait-composite-overlap-audit\.json/);
+  assert.match(html, /不自动判定为错误/);
+});
+
 test("pixel coverage audit is available as a dedicated workbench action", () => {
   assert.match(html, /id="auditComposite">检查拼合与重叠/);
   assert.match(html, /\$\("auditComposite"\)\.onclick/);
