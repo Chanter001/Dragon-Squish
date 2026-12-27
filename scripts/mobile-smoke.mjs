@@ -503,6 +503,25 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "false");
   assert.match(await workbench.locator("#status").innerText(), /原图与选区未更改/);
+  const heatmapDownloadDir = mkdtempSync(join(tmpdir(), "dragon-squish-heatmap-"));
+  try {
+    const heatmapDownloadPromise = workbench.waitForEvent("download");
+    await workbench.locator("#exportHeatmap").click();
+    const heatmapDownload = await heatmapDownloadPromise;
+    const heatmapPath = join(heatmapDownloadDir, "portrait-overlap-heatmap.png");
+    await heatmapDownload.saveAs(heatmapPath);
+    const pngCheck = spawnSync("python3", ["-c", `
+import struct, sys
+data = open(sys.argv[1], "rb").read()
+assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "heatmap export must be PNG"
+assert struct.unpack(">II", data[16:24]) == (1254, 1254), "heatmap PNG must retain the full canvas size"
+print("Heatmap PNG verified: signature and 1254x1254 dimensions")
+`, heatmapPath], { encoding: "utf8" });
+    assert.equal(pngCheck.status, 0, pngCheck.stderr || pngCheck.stdout);
+    assert.match(await workbench.locator("#status").innerText(), /已导出 1254×1254 重叠热力图 PNG/);
+  } finally {
+    rmSync(heatmapDownloadDir, { recursive: true, force: true });
+  }
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
   }
