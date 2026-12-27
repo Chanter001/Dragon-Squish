@@ -64,3 +64,29 @@ test("secondary mouse and pen buttons do not count as squeezes", () => {
   button.fire("pointerdown", { pointerType: "mouse", button: 0, preventDefault() {} });
   assert.equal(taps, 1);
 });
+
+
+test("secondary pointer buttons are ignored without cancelling the browser interaction", () => {
+  const button = new FakeButton();
+  let taps = 0;
+  const rightClick = {
+    pointerType: "mouse",
+    button: 2,
+    prevented: false,
+    preventDefault() { this.prevented = true; }
+  };
+  const barrelButton = {
+    pointerType: "pen",
+    button: 2,
+    prevented: false,
+    preventDefault() { this.prevented = true; }
+  };
+  bindMultiTouchTap(button, () => taps++);
+
+  button.fire("pointerdown", rightClick);
+  button.fire("pointerdown", barrelButton);
+
+  assert.equal(taps, 0, "secondary buttons must not score");
+  assert.equal(rightClick.prevented, false, "right-click context behavior must remain available");
+  assert.equal(barrelButton.prevented, false, "pen barrel-button behavior must remain available");
+});
