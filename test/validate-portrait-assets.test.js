@@ -29,7 +29,7 @@ function chunk(type, data) {
   return Buffer.concat([length, name, data, checksum]);
 }
 
-function rgbaPng({ visible = true, visibleRect = { x: 0, y: 0, width: 1, height: 1 } } = {}) {
+function rgbaPng({ visible = true, visibleRect = { x: 627, y: 627, width: 1, height: 1 } } = {}) {
   const stride = WIDTH * 4;
   const raw = Buffer.alloc(HEIGHT * (stride + 1));
   if (visible) {
@@ -85,10 +85,14 @@ test("portrait asset validator accepts complete RGBA layers with visible and tra
     assert.deepEqual(result.canvas, { width: WIDTH, height: HEIGHT });
     assert.equal(result.layerQuality.length, DRAGON_GIRL_SKELETON.length);
     assert.deepEqual(result.layerQuality[0].visibleBounds, {
-      minX: 0, minY: 0, maxX: 0, maxY: 0, width: 1, height: 1
+      minX: 627, minY: 627, maxX: 627, maxY: 627, width: 1, height: 1
     });
     assert.equal(result.layerQuality[0].visiblePixels, 1);
     assert.equal(result.layerQuality[0].visibleRatio, 1 / (WIDTH * HEIGHT));
+    assert.equal(result.layerQuality[0].boundsAreaRatio, 1 / (WIDTH * HEIGHT));
+    assert.deepEqual(result.layerQuality[0].touchesCanvasEdge, {
+      left: false, top: false, right: false, bottom: false
+    });
     assert.equal(result.warnings.length, DRAGON_GIRL_SKELETON.length);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -125,6 +129,28 @@ test("portrait asset validator reports the occupied pixel bounds and coverage of
       minX: 10, minY: 20, maxX: 13, maxY: 22, width: 4, height: 3
     });
     assert.ok(result.warnings.some(warning => warning.includes("head") && warning.includes("12 visible pixel")));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("portrait asset validator warns when visible pixels touch the canvas edge", async () => {
+  const { root, assetDir } = await createAssetProject();
+  try {
+    await writeFile(join(assetDir, "wing-left.png"), rgbaPng({
+      visibleRect: { x: 0, y: 20, width: 8, height: 6 }
+    }));
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, true, result.errors.join("\\n"));
+    const wing = result.layerQuality.find(layer => layer.bone === "wing-left");
+    assert.deepEqual(wing.touchesCanvasEdge, {
+      left: true, top: false, right: false, bottom: false
+    });
+    assert.equal(wing.boundsAreaRatio, 48 / (WIDTH * HEIGHT));
+    assert.ok(result.warnings.some(warning =>
+      warning.includes("wing-left") && warning.includes("touching the canvas edge (left)")
+    ));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
