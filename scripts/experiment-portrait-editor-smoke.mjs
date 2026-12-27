@@ -363,8 +363,9 @@ try{
     URL.createObjectURL=function(value){const url=window.__stage31OriginalCreate.call(this,value);window.__stage31ObjectUrls.created.push(url);return url;};
     URL.revokeObjectURL=function(url){window.__stage31ObjectUrls.revoked.push(url);return window.__stage31OriginalRevoke.call(this,url);};
   });
+  const previousLateDecodeNotice=await page.locator("#notice").innerText();
   await page.locator("#import-zip").setInputFiles({name:"late-png-decode-failure.zip",mimeType:"application/zip",buffer:lateDecodeFailureZip});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败："));
+  await page.waitForFunction(previous=>{const current=document.querySelector("#notice")?.textContent||"";return current.startsWith("ZIP 导入失败：")&&current!==previous;},previousLateDecodeNotice,{timeout:10000});
   const resourceAudit=await page.evaluate(()=>{
     URL.createObjectURL=window.__stage31OriginalCreate;URL.revokeObjectURL=window.__stage31OriginalRevoke;
     return {created:window.__stage31ObjectUrls.created,revoked:window.__stage31ObjectUrls.revoked};
