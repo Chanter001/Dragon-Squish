@@ -39,3 +39,8 @@ If multiple PNG files for the same bone are imported in quick succession, the la
 ## ZIP restore versus PNG imports
 
 ZIP restoration and standalone PNG imports share a batch generation. A newer import request cancels any older ZIP restore before it can replace the current layer set; the staged ZIP resources are released. Starting a ZIP also invalidates any in-flight single-bone PNG imports so an older decode cannot mutate the restored session. A mobile Chromium regression test covers this interleaving and verifies that a later full ZIP roundtrip still succeeds.
+
+
+## ZIP export snapshot behavior
+
+When ZIP export starts, the editor immediately captures a consistent snapshot of layer order, PNG Blob references, pivots, visibility, opacity, availability, and completeness status. The archive is built only from that snapshot. Editing metadata or importing a replacement PNG while the ZIP is being encoded does not mix later state into the in-progress archive. Stage 38 mobile Chromium coverage delays the first PNG read, performs both kinds of edits, and verifies the downloaded archive still contains the original click-time bytes and metadata.
