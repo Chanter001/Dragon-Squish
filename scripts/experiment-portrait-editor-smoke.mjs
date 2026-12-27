@@ -33,6 +33,32 @@ try{
   ];
   await page.locator("#layer-files").setInputFiles(initialFixtures);
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  // Stage 36: an older, slower decode for the same bone must not overwrite a newer import.
+  await page.evaluate(()=>{
+    window.__stage36OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage36FirstImportStarted=false;
+    window.__stage36ReleaseFirstImport=null;
+    window.__stage36FirstImportGate=new Promise(resolve=>{window.__stage36ReleaseFirstImport=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="ear-right.png"&&!window.__stage36FirstImportStarted){
+        window.__stage36FirstImportStarted=true;
+        await window.__stage36FirstImportGate;
+      }
+      return window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>window.__stage36FirstImportStarted===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  await page.evaluate(()=>window.__stage36ReleaseFirstImport());
+  await page.waitForTimeout(100);
+  const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("整张画布完全不透明"));
