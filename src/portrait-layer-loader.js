@@ -7,7 +7,8 @@ export async function loadPortraitLayers({
   controller,
   manifestUrl = "./assets/portrait-layers.json",
   fetchImpl = globalThis.fetch,
-  ImageCtor = globalThis.Image
+  ImageCtor = globalThis.Image,
+  imageLoadTimeoutMs = 15000
 } = {}) {
   if (!root || !controller || typeof fetchImpl !== "function" || typeof ImageCtor !== "function") {
     return { mounted: false, reason: "unsupported-environment" };
@@ -45,7 +46,7 @@ export async function loadPortraitLayers({
     try {
       // A broken request or browser edge case may never emit load/error.
       // Bound each layer's wait so the approved master portrait stays usable.
-      timeout = globalThis.setTimeout(() => settle(null), 15000);
+      timeout = globalThis.setTimeout(() => settle(null), imageLoadTimeoutMs);
       image = new ImageCtor();
       image.onload = () => settle({ layer, image });
       image.onerror = () => settle(null);
