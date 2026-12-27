@@ -3,18 +3,32 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
 import { validatePortraitAssets } from "../scripts/validate-portrait-assets.js";
 
-function png(width, height) {
-  const bytes = Buffer.alloc(26);
-  Buffer.from([137,80,78,71,13,10,26,10]).copy(bytes);
-  bytes.write("IHDR", 12, "ascii");
-  bytes.writeUInt32BE(width, 16);
-  bytes.writeUInt32BE(height, 20);
-  bytes[24] = 8;
-  bytes[25] = 6;
-  return bytes;
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const name = Buffer.from(type, "ascii");
+  const body = Buffer.concat([name, data]);
+  const out = Buffer.alloc(data.length + 12);
+  out.writeUInt32BE(data.length, 0); name.copy(out, 4); data.copy(out, 8); out.writeUInt32BE(crc32(body), data.length + 8);
+  return out;
+}
+function png(width, height, { colorType = 6, transparency = false } = {}) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = colorType;
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+  const scanlines = Buffer.alloc(height * (1 + width * channels));
+  const parts = [Buffer.from([137,80,78,71,13,10,26,10]), chunk("IHDR", header)];
+  if (colorType === 3) parts.push(chunk("PLTE", Buffer.from([255,255,255])));
+  if (transparency) parts.push(chunk("tRNS", Buffer.from([0])));
+  parts.push(chunk("IDAT", deflateSync(scanlines)), chunk("IEND", Buffer.alloc(0)));
+  return Buffer.concat(parts);
 }
 function manifest() {
   return { width: 1254, height: 1254, layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
@@ -81,8 +95,7 @@ test("portrait asset audit rejects symlinks that escape the project root", async
 test("portrait asset audit rejects PNG layers without alpha transparency", async () => {
   await fixture(async root => {
     const file = join(root, "assets/portrait-layers/head.png");
-    const opaque = png(1254, 1254);
-    opaque[25] = 2;
+    const opaque = png(1254, 1254, { colorType: 2 });
     await writeFile(file, opaque);
     const result = await validatePortraitAssets({ root });
     assert.equal(result.valid, false);
@@ -94,11 +107,23 @@ test("portrait asset audit rejects PNG layers without alpha transparency", async
 test("portrait asset audit accepts indexed PNGs with a tRNS transparency chunk", async () => {
   await fixture(async root => {
     const file = join(root, "assets/portrait-layers/head.png");
-    const indexed = png(1254, 1254);
-    indexed[25] = 3;
-    const transparencyChunkMarker = Buffer.from([0, 0, 0, 0, 116, 82, 78, 83, 0, 0, 0, 0]);
-    await writeFile(file, Buffer.concat([indexed, transparencyChunkMarker]));
+    const indexed = png(1254, 1254, { colorType: 3, transparency: true });
+    await writeFile(file, indexed);
     const result = await validatePortraitAssets({ root });
     assert.equal(result.valid, true, result.errors.join("\\n"));
+  });
+});
+
+test("portrait asset audit rejects corrupted PNG chunk checksums", async () => {
+  await fixture(async root => {
+    const file = join(root, "assets/portrait-layers/head.png");
+    const bytes = await (await import("node:fs/promises")).readFile(file);
+    const idat = bytes.indexOf(Buffer.from("IDAT"));
+    assert.ok(idat > 0);
+    bytes[idat + 8] ^= 0xff;
+    await writeFile(file, bytes);
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error => error.includes("IDAT chunk CRC mismatch")));
   });
 });
