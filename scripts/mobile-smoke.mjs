@@ -389,7 +389,7 @@ path, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 with zipfile.ZipFile(path) as archive:
     assert archive.testzip() is None, "masked PNG ZIP CRC validation failed"
     data = archive.read("portrait-layers/root.png")
-assert data[:8] == b"\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n", "masked export is not PNG"
+assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "masked export is not PNG"
 width, height = struct.unpack(">II", data[16:24])
 assert (width, height) == (1254, 1254), "masked PNG dimensions mismatch"
 pos = 8
