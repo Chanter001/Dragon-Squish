@@ -88,8 +88,28 @@ try {
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   await page.locator("#reward-dialog-close").click();
 
-  // Exercise the 1,000-point unlock and ensure unfinished artwork is not faked.
+  // Progress and collection changes must synchronize across same-origin tabs.
+  const observer = await context.newPage();
+  await observer.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+  await observer.locator('[data-reward="encourage"]').click();
+  assert.match(await observer.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.locator('[data-reward="encourage"]').click();
+  await page.locator("#reward-collection-action").click();
+  assert.match(await page.locator("#reward-collection-action").innerText(), /收藏奖励资格/);
+  await observer.waitForFunction(() =>
+    document.querySelector("#reward-collection-action")?.textContent.includes("收藏奖励资格")
+  );
+  await page.locator("#reward-dialog-close").click();
+  await observer.locator("#reward-dialog-close").click();
+
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "998"));
+  await observer.waitForFunction(() =>
+    document.querySelector("#total-score")?.textContent.replace(/[^0-9]/g, "") === "998"
+  );
+  await observer.close();
+
+  // Exercise the 1,000-point unlock and ensure unfinished artwork is not faked.
+  await page.reload({ waitUntil: "networkidle" });
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
