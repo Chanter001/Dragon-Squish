@@ -6,6 +6,9 @@ export function bindMultiTouchTap(button, onTap) {
   }
   const onPointerDown = (event) => {
     if (!["touch", "pen", "mouse"].includes(event.pointerType)) return;
+    // Only the primary button is a valid squeeze gesture for mouse and pen.
+    // Touch contacts report button 0 and remain independently countable.
+    if ((event.pointerType === "mouse" || event.pointerType === "pen") && event.button !== 0) return;
     event.preventDefault();
     onTap();
   };
