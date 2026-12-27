@@ -143,3 +143,22 @@ test("workbench provides undo, redo and draft-cancel keyboard shortcuts without 
   assert.match(implementation, /event\.key==="Escape"&&draft\.length/);
   assert.match(implementation, /已取消当前未闭合选区/);
 });
+
+
+test("work progress export preserves the active bone and unfinished polygon draft", () => {
+  assert.match(html, /current,draft:draft\.map\(p=>\[p\[0\],p\[1\]\]\),bones:state/);
+  assert.match(html, /包含35层状态、当前骨骼与未闭合选区草稿/);
+});
+
+test("work progress import restores current bone and draft while retaining legacy compatibility", () => {
+  const start = html.indexOf('$("import").onchange');
+  const end = html.indexOf('document.addEventListener("keydown"', start);
+  const implementation = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /const nextCurrent=data\.current\?\?"root"/);
+  assert.match(implementation, /const nextDraft=data\.draft\?\?\[\]/);
+  assert.match(implementation, /当前骨骼无效/);
+  assert.match(implementation, /未闭合选区草稿无效/);
+  assert.match(implementation, /current=nextCurrent;select\.value=current;draft=nextDraft\.map/);
+  assert.match(implementation, /for\(const \[name\] of bones\)state\[name\]=staged\[name\]/);
+});
