@@ -29,3 +29,8 @@ The editor keeps smaller decoded preview bitmaps in memory to reduce mobile-devi
 ## Concurrent save and removal behavior
 
 The editor versions each bone's in-flight manual save. If a layer is removed or replaced before its save finishes, the stale operation is discarded and its decoded preview bitmap is closed. Removing a layer also invalidates the bone's pending local-draft generation before clearing its IndexedDB record. These protections are covered by the Stage 35 automated smoke test.
+
+
+## Re-importing the same bone
+
+If multiple PNG files for the same bone are imported in quick succession, the latest import request wins. Earlier asynchronous reads or image decodes are discarded if a newer request for that bone has started; any stale decoded bitmap is closed instead of being installed. This prevents a slower older file from unexpectedly replacing the newer artwork.
