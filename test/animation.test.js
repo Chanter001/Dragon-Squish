@@ -511,6 +511,8 @@ test("idle loop waits for portrait setup and follows page visibility", () => {
   try {
     const controller = new CharacterAnimationController({ classList: new FakeClassList() });
     controller.reducedMotion = false;
+    const spine = { style: {} };
+    controller.registerBone("spine", spine);
     visibilityHandler();
     assert.equal(frames.size, 0, "visibility events must not start idle motion before setup");
     assert.equal(controller.idleReady, false);
@@ -529,6 +531,27 @@ test("idle loop waits for portrait setup and follows page visibility", () => {
     else globalThis.window = previousWindow;
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+  }
+});
+
+
+test("idle loop does not waste frames when only the flattened portrait is present", () => {
+  const previousWindow = globalThis.window;
+  const previousRequest = globalThis.requestAnimationFrame;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  let requested = 0;
+  globalThis.requestAnimationFrame = () => { requested += 1; return requested; };
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    controller.reducedMotion = false;
+    assert.equal(controller.startIdleLoop(), false);
+    assert.equal(controller.idleLoopActive, false);
+    assert.equal(requested, 0);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
     if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
     else globalThis.requestAnimationFrame = previousRequest;
   }
