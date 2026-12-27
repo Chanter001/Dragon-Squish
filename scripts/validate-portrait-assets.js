@@ -1,6 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -39,7 +40,82 @@ function inspectPngChunks(bytes) {
   if (!ended || types[0] !== "IHDR" || types.filter(type => type === "IHDR").length !== 1 || !types.includes("IDAT") || types.at(-1) !== "IEND") return { valid: false, error: "PNG must contain one leading IHDR, image data, and a final IEND chunk" };
   const header = chunks[0].data;
   if (header.length !== 13) return { valid: false, error: "invalid PNG IHDR length" };
-  return { valid: true, chunks, width: header.readUInt32BE(0), height: header.readUInt32BE(4), colorType: header[9] };
+  return {
+    valid: true, chunks, width: header.readUInt32BE(0), height: header.readUInt32BE(4),
+    bitDepth: header[8], colorType: header[9], compression: header[10], filter: header[11], interlace: header[12]
+  };
+}
+
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+function decodePngTransparency(inspected) {
+  const { width, height, bitDepth, colorType, chunks, compression, filter, interlace } = inspected;
+  const channelCounts = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+  const channels = channelCounts[colorType];
+  if (!channels || bitDepth !== 8 || compression !== 0 || filter !== 0 || interlace !== 0) {
+    return { valid: false, error: "unsupported PNG encoding (requires 8-bit, non-interlaced grayscale, truecolor, indexed, grayscale-alpha, or RGBA)" };
+  }
+  if (!width || !height || width > 10000 || height > 10000) return { valid: false, error: "invalid or excessive PNG dimensions" };
+  const palette = chunks.find(chunk => chunk.type === "PLTE")?.data;
+  const transparency = chunks.find(chunk => chunk.type === "tRNS")?.data;
+  if (colorType === 3 && (!palette || palette.length === 0 || palette.length % 3 !== 0 || palette.length > 768)) {
+    return { valid: false, error: "indexed PNG has an invalid palette" };
+  }
+  if (colorType === 3 && transparency && transparency.length > palette.length / 3) return { valid: false, error: "indexed PNG has an invalid tRNS table" };
+  if ((colorType === 0 && transparency && transparency.length !== 2) || (colorType === 2 && transparency && transparency.length !== 6)) {
+    return { valid: false, error: "PNG has an invalid tRNS transparency key" };
+  }
+  const compressed = Buffer.concat(chunks.filter(chunk => chunk.type === "IDAT").map(chunk => chunk.data));
+  let raw;
+  try { raw = inflateSync(compressed); } catch { return { valid: false, error: "PNG image data cannot be decompressed" }; }
+  const stride = width * channels;
+  const expected = height * (stride + 1);
+  if (raw.length !== expected) return { valid: false, error: "PNG decompressed pixel data has an invalid length" };
+
+  let previous = Buffer.alloc(stride);
+  let transparentPixels = 0;
+  let visiblePixels = 0;
+  let offset = 0;
+  for (let y = 0; y < height; y++) {
+    const filterType = raw[offset++];
+    if (filterType > 4) return { valid: false, error: "PNG scanline uses an invalid filter" };
+    const scanline = Buffer.from(raw.subarray(offset, offset + stride));
+    offset += stride;
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? scanline[x - channels] : 0;
+      const above = previous[x];
+      const upperLeft = x >= channels ? previous[x - channels] : 0;
+      let predictor = 0;
+      if (filterType === 1) predictor = left;
+      else if (filterType === 2) predictor = above;
+      else if (filterType === 3) predictor = Math.floor((left + above) / 2);
+      else if (filterType === 4) predictor = paethPredictor(left, above, upperLeft);
+      scanline[x] = (scanline[x] + predictor) & 255;
+    }
+    for (let x = 0; x < width; x++) {
+      const p = x * channels;
+      let alpha = 255;
+      if (colorType === 6) alpha = scanline[p + 3];
+      else if (colorType === 4) alpha = scanline[p + 1];
+      else if (colorType === 3) {
+        const index = scanline[p];
+        if (index >= palette.length / 3) return { valid: false, error: "indexed PNG references a missing palette entry" };
+        alpha = transparency && index < transparency.length ? transparency[index] : 255;
+      } else if (colorType === 0 && transparency) {
+        if (scanline[p] === transparency.readUInt16BE(0)) alpha = 0;
+      } else if (colorType === 2 && transparency) {
+        if (scanline[p] === transparency.readUInt16BE(0) && scanline[p + 1] === transparency.readUInt16BE(2) && scanline[p + 2] === transparency.readUInt16BE(4)) alpha = 0;
+      }
+      if (alpha === 0) transparentPixels++;
+      else visiblePixels++;
+    }
+    previous = scanline;
+  }
+  return { valid: true, transparentPixels, visiblePixels };
 }
 
 export async function validatePortraitAssets({ root = process.cwd(), manifestPath = "assets/portrait-layers.json" } = {}) {
@@ -87,16 +163,18 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       errors.push("Bone " + String(layer.bone) + " is not a valid PNG image: " + inspected.error + ".");
       continue;
     }
-    const { width, height, colorType, chunks } = inspected;
-    // PNG transparency can be encoded by an alpha channel (types 4/6) or by
-    // a tRNS chunk (palette, grayscale, or truecolor). Accept both standards.
-    const hasAlphaChannel = colorType === 4 || colorType === 6;
-    const hasTransparencyChunk = chunks.some(chunk => chunk.type === "tRNS");
-    if (!hasAlphaChannel && !hasTransparencyChunk) {
-      errors.push(`Bone ${String(layer.bone)} PNG must support transparency via an alpha channel or tRNS chunk.`);
-    }
+    const { width, height } = inspected;
     if (width !== layer.width || height !== layer.height) {
       errors.push(`Bone ${String(layer.bone)} PNG is ${width}x${height}, manifest declares ${layer.width}x${layer.height}.`);
+      continue;
+    }
+    const decoded = decodePngTransparency(inspected);
+    if (!decoded.valid) {
+      errors.push(`Bone ${String(layer.bone)} PNG cannot be pixel-validated: ${decoded.error}.`);
+      continue;
+    }
+    if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
+      errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
     }
   }
   return { valid: errors.length === 0, errors, layerCount: manifest.layers?.length ?? 0, canvas: structural.canvas };
