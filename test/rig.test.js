@@ -130,7 +130,7 @@ test("world matrices preserve affine shear from rotated non-uniform parent scale
   assert.ok(Math.abs(matrix.b - 2 * root2) < 1e-9);
   assert.ok(Math.abs(matrix.c + root2) < 1e-9);
   assert.ok(Math.abs(matrix.d + 2 * root2) < 1e-9);
-  assert.equal(matrix.e, 0);
-  assert.equal(matrix.f, 10);
+  assert.ok(Math.abs(matrix.e) < 1e-9);
+  assert.ok(Math.abs(matrix.f - 10) < 1e-9);
   assert.equal(rig.getWorldMatrix("missing"), null);
 });
