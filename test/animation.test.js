@@ -323,3 +323,17 @@ test("manual bone edits reject non-finite values and zero scales without changin
   assert.throws(() => controller.setBoneTransform("head", { scaleX: 0 }), RangeError);
   assert.deepEqual(controller.rig.getLocal("head"), before);
 });
+
+
+test("pose APIs reject unsupported transform keys without changing the rig", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  controller.registerBone("head", { style: {} });
+  controller.applyPose({ head: { x: 4, rotation: 2 } });
+  const before = controller.rig.getLocal("head");
+  assert.throws(() => controller.applyPose({ head: { rotation: 30, rotate: 90 } }), /Unsupported transform key/);
+  assert.throws(() => controller.setBoneTransform("head", { rotate: 90 }), /Unsupported transform key/);
+  assert.deepEqual(controller.rig.getLocal("head"), before);
+  assert.throws(() => controller.rig.setLocal("head", { x: 10, opacity: 0.5 }), /Unsupported transform key/);
+  assert.deepEqual(controller.rig.getLocal("head"), before);
+});
