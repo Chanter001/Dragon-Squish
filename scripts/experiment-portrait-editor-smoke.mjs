@@ -246,6 +246,15 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","a rejected ZIP must preserve the current root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","a rejected ZIP must preserve the current root pivot Y");
+  // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
+  const mismatchedCountZip=Buffer.from(zip);
+  mismatchedCountZip.writeUInt16LE(35,eocd+8);
+  await page.locator("#import-zip").setInputFiles({name:"mismatched-count.zip",mimeType:"application/zip",buffer:mismatchedCountZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 磁盘条目数与总条目数不匹配"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","entry-count rejection must preserve all 35 layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","entry-count rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","entry-count rejection must preserve root pivot Y");
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
