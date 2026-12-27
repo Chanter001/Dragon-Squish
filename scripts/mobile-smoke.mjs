@@ -503,14 +503,17 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   const heatmapDiagnostics = await workbench.evaluate((patches) => {
     const pixels = heatmapCanvas.getContext("2d").getImageData(0, 0, 1254, 1254).data;
     const colors = { uncovered: 0, single: 0, double: 0, triple: 0, overlap4Plus: 0, boundary: 0 };
+    // Canvas readback may round RGB channels by 1 due to alpha premultiplication.
+    // Use a small tolerance instead of exact equality for semi-transparent heatmap colors.
+    const near = (actual, expected) => Math.abs(actual - expected) <= 2;
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i + 3] === 0) continue;
-      if (pixels[i] === 255 && pixels[i + 1] === 55) colors.uncovered++;
-      else if (pixels[i] === 60 && pixels[i + 1] === 150) colors.single++;
-      else if (pixels[i] === 40 && pixels[i + 1] === 220) colors.double++;
-      else if (pixels[i] === 255 && pixels[i + 1] === 205) colors.triple++;
-      else if (pixels[i] === 215 && pixels[i + 1] === 80) colors.overlap4Plus++;
-      else if (pixels[i] === 80 && pixels[i + 1] === 235) colors.boundary++;
+      if (near(pixels[i], 255) && near(pixels[i + 1], 55)) colors.uncovered++;
+      else if (near(pixels[i], 60) && near(pixels[i + 1], 150)) colors.single++;
+      else if (near(pixels[i], 40) && near(pixels[i + 1], 220)) colors.double++;
+      else if (near(pixels[i], 255) && near(pixels[i + 1], 205)) colors.triple++;
+      else if (near(pixels[i], 215) && near(pixels[i + 1], 80)) colors.overlap4Plus++;
+      else if (near(pixels[i], 80) && near(pixels[i + 1], 235)) colors.boundary++;
     }
     const samples = patches.map((patch, index) => {
       const offset = ((patch.y + 5) * heatmapCanvas.width + patch.x + 5) * 4;
