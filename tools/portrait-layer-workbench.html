@@ -264,6 +264,7 @@ function analyzeCoverageGaps(coverage,sourceAlpha){
 }
 function buildCompositeQualityReport(){
  if(!compositeCanvas)compositeCanvas=buildComposite();
+ buildOverlapHeatmap();
  return {
   reportType:"dragon-squish-composite-overlap-audit",
   schemaVersion:2,
