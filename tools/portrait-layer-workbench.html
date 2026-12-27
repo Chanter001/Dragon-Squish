@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dragon Squish · Portrait Layer Workbench</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui,sans-serif;background:#11131b;color:#f1f2f8}
+*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:300px 1fr;min-height:100vh}
+aside{padding:18px;background:#1b1e2a;border-right:1px solid #343849;overflow:auto}
+main{min-width:0;display:flex;flex-direction:column}
+h1{font-size:18px;margin:0 0 8px}p{color:#b8bdce;line-height:1.5}
+label{display:block;margin:14px 0 5px;color:#c9cde0}select,input,button{width:100%;padding:9px;border-radius:8px;border:1px solid #454b60;background:#252a39;color:#fff}
+button{cursor:pointer;margin:5px 0}button.primary{background:#6553bd;border-color:#8b7be0}button.warn{background:#713c4c}
+.row{display:flex;gap:8px}.row>*{flex:1}.hint{font-size:12px;color:#aab0c4}
+#toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:#191c27}#toolbar button{width:auto;margin:0}
+#stage{flex:1;min-height:65vh;display:grid;place-items:center;overflow:auto;background-color:#10121a;background-image:linear-gradient(45deg,#1c2030 25%,transparent 25%),linear-gradient(-45deg,#1c2030 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#1c2030 75%),linear-gradient(-45deg,transparent 75%,#1c2030 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
+canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:80vh;object-fit:contain;touch-action:manipulation;cursor:crosshair}
+#status{padding:10px 16px;background:#191c27;color:#c6cbe0}
+@media(max-width:760px){body{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid #343849}canvas{width:min(94vw,700px)}#stage{min-height:48vh}}
+</style>
+</head>
+<body>
+<aside>
+<h1>角色分层工作台</h1>
+<p>在原图上为当前骨骼勾勒一个或多个多边形区域。导出保持 1254×1254 原画布坐标的透明 PNG。请逐层检查边缘；本工具不会补画被遮挡区域。</p>
+<label for="bone">当前骨骼</label><select id="bone"></select>
+<div class="row"><div><label for="pivotX">Pivot X</label><input id="pivotX" type="number" min="0" max="1253" value="627"></div><div><label for="pivotY">Pivot Y</label><input id="pivotY" type="number" min="0" max="1253" value="627"></div></div>
+<div class="row"><div><label for="zIndex">Z 顺序</label><input id="zIndex" type="number" value="1"></div><div><label for="opacity">底图透明度</label><input id="opacity" type="range" min="10" max="100" value="100"></div></div>
+<button class="primary" id="finish">结束当前多边形</button>
+<button id="undo">撤销一个点</button>
+<button class="warn" id="clear">清除此骨骼选区</button>
+<button id="export">导出当前骨骼 PNG</button>
+<button id="project">导出工作进度 JSON</button>
+<label for="import">导入工作进度 JSON</label><input id="import" type="file" accept="application/json">
+<p class="hint">操作：点击逐点描边；“结束当前多边形”闭合。可为同一骨骼画多个区域。切换骨骼会自动保存当前输入。拖动/缩放浏览器页面可放大细节。</p>
+<p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
+</aside>
+<main>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="resetView">重置视图</button></div>
+<div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
+<div id="status">正在加载原始角色图……</div>
+</main>
+<script>
+const W=1254,H=1254;
+const bones=[
+["root","—"],["pelvis","root"],["spine","pelvis"],["chest","spine"],["neck","chest"],["head","neck"],
+["ear-left","head"],["ear-right","head"],["horn-left","head"],["horn-right","head"],["hair-back","head"],
+["hair-side-left","head"],["hair-side-right","head"],["hair-bang-left","head"],["hair-bang-right","head"],
+["arm-left","chest"],["forearm-left","arm-left"],["hand-left","forearm-left"],
+["arm-right","chest"],["forearm-right","arm-right"],["hand-right","forearm-right"],
+["leg-left","pelvis"],["shin-left","leg-left"],["foot-left","shin-left"],
+["leg-right","pelvis"],["shin-right","leg-right"],["foot-right","shin-right"],
+["tail-base","pelvis"],["tail-mid","tail-base"],["tail-tip","tail-mid"],
+["wing-left","chest"],["wing-right","chest"],["skirt-left","pelvis"],["skirt-right","pelvis"],["companion","root"]];
+const $=id=>document.getElementById(id),canvas=$("canvas"),ctx=canvas.getContext("2d");
+const source=new Image();source.src="../assets/银白龙姬与云灵伙伴(2).png";
+const state=Object.fromEntries(bones.map(([name])=>[name,{polygons:[],pivotX:627,pivotY:627,zIndex:bones.findIndex(x=>x[0]===name)}]));
+let current="root",draft=[],show=true;
+const select=$("bone");
+for(const [name,parent] of bones){const o=document.createElement("option");o.value=name;o.textContent=name+"  ·  "+parent;select.append(o)}
+function saveFields(){const s=state[current];s.pivotX=+$("pivotX").value;s.pivotY=+$("pivotY").value;s.zIndex=+$("zIndex").value}
+function loadFields(){const s=state[current];$("pivotX").value=s.pivotX;$("pivotY").value=s.pivotY;$("zIndex").value=s.zIndex}
+function redraw(){
+ ctx.clearRect(0,0,W,H);if(source.complete&&source.naturalWidth)ctx.globalAlpha=+$("opacity").value/100,ctx.drawImage(source,0,0,W,H);ctx.globalAlpha=1;
+ if(show){for(const [name,s] of Object.entries(state)){ctx.strokeStyle=name===current?"#ffe36e":"#55d8ff";ctx.fillStyle=name===current?"rgba(255,220,80,.13)":"rgba(65,190,255,.06)";for(const poly of s.polygons){path(poly);ctx.fill();ctx.stroke()}}}
+ if(draft.length){ctx.strokeStyle="#ff75ad";ctx.fillStyle="rgba(255,80,150,.18)";path(draft);ctx.fill();ctx.stroke();for(const p of draft){ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill()}}
+ const p=state[current];ctx.beginPath();ctx.arc(p.pivotX,p.pivotY,9,0,Math.PI*2);ctx.strokeStyle="#ff5757";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(p.pivotX-15,p.pivotY);ctx.lineTo(p.pivotX+15,p.pivotY);ctx.moveTo(p.pivotX,p.pivotY-15);ctx.lineTo(p.pivotX,p.pivotY+15);ctx.stroke();
+}
+function path(points){if(!points.length)return;ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);if(points.length>2)ctx.closePath()}
+function coords(e){const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(W,Math.round((e.clientX-r.left)*W/r.width))),Math.max(0,Math.min(H,Math.round((e.clientY-r.top)*H/r.height)))]}
+canvas.addEventListener("pointerdown",e=>{if(!source.complete||!source.naturalWidth)return;draft.push(coords(e));redraw();$("status").textContent=current+"：当前多边形 "+draft.length+" 个点"});
+$("finish").onclick=()=>{if(draft.length<3){$("status").textContent="至少需要三个点才能闭合多边形";return}state[current].polygons.push(draft);draft=[];redraw();$("status").textContent=current+" 选区已保存"};
+$("undo").onclick=()=>{if(draft.length)draft.pop();else state[current].polygons.pop();redraw()};
+$("clear").onclick=()=>{state[current].polygons=[];draft=[];redraw()};
+select.onchange=()=>{saveFields();current=select.value;draft=[];loadFields();redraw()};
+for(const id of ["pivotX","pivotY","zIndex"])$(id).onchange=()=>{saveFields();redraw()};
+$("opacity").oninput=redraw;
+$("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};
+$("resetView").onclick=()=>{$("stage").scrollTo({top:0,left:0,behavior:"smooth"})};
+function download(blob,name){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length){$("status").textContent="当前骨骼没有选区";return}const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.fillStyle="#000";for(const poly of s.polygons){pathOn(c,poly);c.fill()}out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
+function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
+$("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json")};
+$("import").onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(data.width!==W||data.height!==H||!data.bones)throw Error("画布尺寸或数据格式不匹配");for(const [name] of bones)if(data.bones[name])state[name]=data.bones[name];loadFields();redraw();$("status").textContent="工作进度已载入"}catch(err){$("status").textContent="导入失败："+err.message}};
+source.onload=()=>{$("status").textContent="原图已载入 · 1254×1254 · 35 个骨骼槽位";redraw()};
+source.onerror=()=>{$("status").textContent="原图加载失败：请从项目 tools/portrait-layer-workbench.html 路径打开，确保 assets 文件夹存在"};
+</script>
+</body></html>
