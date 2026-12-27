@@ -40,7 +40,7 @@ const POSES = {
 };
 
 const EASE_OUT = (value) => 1 - Math.pow(1 - value, 3);
-const cssNumber = (value) => Number(value.toFixed(6));
+const cssNumber = (value) => Number(value.toFixed(12));
 
 function relativeAffineTransform(world, bind) {
   const determinant = bind.a * bind.d - bind.b * bind.c;
