@@ -278,17 +278,17 @@ test("integrates all portrait layers with the real animation controller and faci
     controller.play("tap");
     assert.equal(controller.rig.getLocal("head").rotation, -7);
     const headElement = controller.bones.get("head").element;
-    const tapRotation = /rotate\(([-\d.]+)deg\)/.exec(overlay.style.transform);
-    const tapHeadRotation = /rotate\(([-\d.]+)deg\)/.exec(headElement.style.transform);
-    assert.ok(tapRotation && tapHeadRotation, overlay.style.transform);
-    assert.equal(tapRotation[1], tapHeadRotation[1]);
+    const tapMatrix = /matrix\(([^)]+)\)/.exec(overlay.style.transform);
+    const tapHeadMatrix = /matrix\(([^)]+)\)/.exec(headElement.style.transform);
+    assert.ok(tapMatrix && tapHeadMatrix, overlay.style.transform);
+    assert.equal(tapMatrix[1], tapHeadMatrix[1]);
     controller.play("idle");
     assert.equal(controller.rig.getLocal("head").rotation, 0);
-    const idleRotation = /rotate\(([-\d.]+)deg\)/.exec(overlay.style.transform);
-    const idleHeadRotation = /rotate\(([-\d.]+)deg\)/.exec(headElement.style.transform);
-    assert.ok(idleRotation && idleHeadRotation, overlay.style.transform);
-    assert.equal(idleRotation[1], idleHeadRotation[1]);
-    assert.notEqual(idleRotation[1], tapRotation[1]);
+    const idleMatrix = /matrix\(([^)]+)\)/.exec(overlay.style.transform);
+    const idleHeadMatrix = /matrix\(([^)]+)\)/.exec(headElement.style.transform);
+    assert.ok(idleMatrix && idleHeadMatrix, overlay.style.transform);
+    assert.equal(idleMatrix[1], idleHeadMatrix[1]);
+    assert.notEqual(idleMatrix[1], tapMatrix[1]);
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
