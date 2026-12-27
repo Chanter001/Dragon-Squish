@@ -515,7 +515,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
     return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors };
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
-  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
+  assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels; diagnostics: " + JSON.stringify({ ...heatmapDiagnostics, gaps: latestCoverageGaps }));
   assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels");
   for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
     assert.ok(heatmapDiagnostics.colors[category] > 0,
