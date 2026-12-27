@@ -230,11 +230,23 @@ try {
     });
     send("pointerup", end);
   }, { start, end });
-  const paintedAlpha = await workbench.evaluate(([x, y]) => {
-    const pixel = layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data;
-    return pixel[3];
+  const brushDiagnostics = await workbench.evaluate(([x, y]) => {
+    const strokes = state.root.brushStrokes || [];
+    const mask = document.createElement("canvas"); mask.width = W; mask.height = H;
+    const m = mask.getContext("2d");
+    for (const stroke of strokes) {
+      m.globalCompositeOperation = stroke.mode === "erase" ? "destination-out" : "source-over";
+      m.strokeStyle = "#fff"; m.fillStyle = "#fff"; m.lineWidth = stroke.radius * 2;
+      m.lineCap = "round"; m.lineJoin = "round"; m.beginPath();
+      stroke.points.forEach((p, i) => i ? m.lineTo(...p) : m.moveTo(...p));
+      if (stroke.points.length === 1) { m.beginPath(); m.arc(...stroke.points[0], stroke.radius, 0, Math.PI * 2); m.fill(); }
+      else m.stroke();
+    }
+    const maskPixel = m.getImageData(x, y, 1, 1).data;
+    const output = layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data;
+    return { tool, current, strokeCount: strokes.length, strokes: strokes.map(st => ({mode:st.mode,radius:st.radius,points:st.points})), maskAlpha:maskPixel[3], outputAlpha:output[3], brushPoint:[x,y], rect: (() => { const r=canvas.getBoundingClientRect(); return {left:r.left,top:r.top,width:r.width,height:r.height}; })() };
   }, brushPoint);
-  assert.ok(paintedAlpha > 0, "paint brush stroke must appear in exported layer alpha");
+  assert.ok(brushDiagnostics.outputAlpha > 0, "paint brush stroke must appear in exported layer alpha; diagnostics: " + JSON.stringify(brushDiagnostics));
   await workbench.locator("#toolEraser").click();
   await workbench.mouse.move(start.x, start.y);
   await workbench.mouse.down();
