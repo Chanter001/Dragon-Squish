@@ -33,6 +33,13 @@
         <button id="load-mask-source" type="button">载入当前骨骼遮罩</button>
         <button id="mask-erase" type="button" aria-pressed="true">橡皮擦</button>
         <button id="mask-restore" type="button" aria-pressed="false">恢复原图</button>
+        <button id="mask-undo" type="button" disabled>撤销</button>
+        <button id="mask-redo" type="button" disabled>重做</button>
+        <button id="mask-pan" type="button" aria-pressed="false">平移画布</button>
+        <button id="mask-zoom-out" type="button">−</button>
+        <output id="mask-zoom-value">100%</output>
+        <button id="mask-zoom-in" type="button">＋</button>
+        <button id="mask-zoom-reset" type="button">重置视图</button>
         <label>笔刷大小 <output id="mask-brush-value">48 px</output><input id="mask-brush-size" type="range" min="8" max="180" step="4" value="48"></label>
         <button id="mask-save" type="button" disabled>保存到当前骨骼</button>
       </div>
