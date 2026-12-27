@@ -6,14 +6,42 @@ import { join } from "node:path";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
 import { validatePortraitAssets } from "../scripts/validate-portrait-assets.js";
 
-function png(width, height) {
-  const bytes = Buffer.alloc(24);
-  Buffer.from([137,80,78,71,13,10,26,10]).copy(bytes);
-  bytes.write("IHDR", 12, "ascii");
-  bytes.writeUInt32BE(width, 16);
-  bytes.writeUInt32BE(height, 20);
-  return bytes;
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
 }
+
+function chunk(type, data) {
+  const typeBytes = Buffer.from(type, "ascii");
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const payload = Buffer.concat([typeBytes, data]);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(payload), 0);
+  return Buffer.concat([length, payload, checksum]);
+}
+
+// Keep the audit fixture structurally valid under the production PNG inspector:
+// signature, legal IHDR, an IDAT chunk, and a terminal IEND with correct CRCs.
+function png(width, height) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  return Buffer.concat([
+    signature,
+    chunk("IHDR", header),
+    chunk("IDAT", Buffer.from([0])),
+    chunk("IEND", Buffer.alloc(0))
+  ]);
+}
+
 function manifest() {
   return { layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
     bone: bone.name, src: `./assets/portrait-layers/${bone.name}.png`,
