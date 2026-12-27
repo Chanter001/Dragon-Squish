@@ -16,6 +16,7 @@ function showTapPoints(){const mark=document.createElement("span");mark.classNam
 ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
   animation.registerBone(element.dataset.bone,element);
 });
+animation.startIdleLoop();
 let storage=null;
 try{storage=window.localStorage}catch{}
 let roundScore=0,totalScore=loadTotalScore(),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
