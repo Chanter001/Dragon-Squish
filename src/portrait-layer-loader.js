@@ -81,6 +81,9 @@ export async function loadPortraitLayers({
       const entry = elements.get(definition.name);
       if (!entry) throw new Error("Validated layer unexpectedly missing: " + definition.name);
       const { layer, image } = entry;
+      // Track the attempt before calling user/controller code: registration may
+      // mutate its map and then throw, so rollback must include this bone too.
+      registeredBones.push(layer.bone);
       const accepted = controller.registerBone(layer.bone, image, definition.parent, {
         canvasWidth: layer.width,
         canvasHeight: layer.height,
@@ -88,7 +91,6 @@ export async function loadPortraitLayers({
         pivotY: layer.pivotY
       });
       if (!accepted) throw new Error("Skeleton rejected layer: " + layer.bone);
-      registeredBones.push(layer.bone);
     }
   } catch (error) {
     // Roll back both DOM nodes and controller registrations. A partial rig
