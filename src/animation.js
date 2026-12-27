@@ -150,12 +150,13 @@ export class CharacterAnimationController {
     this.motionTimer = null;
     this.idleResumeTimer = null;
     this.idleLoopActive = false;
+    this.idleReady = false;
     this.frameId = null;
     this.pose = new Map();
     this.visibilityTarget = typeof document === "undefined" ? null : document;
     this.onVisibilityChange = () => {
       if (this.visibilityTarget?.hidden) this.stopIdleLoop();
-      else if (this.state === "idle") this.startIdleLoop();
+      else if (this.idleReady && this.state === "idle") this.startIdleLoop();
     };
     this.visibilityTarget?.addEventListener?.("visibilitychange", this.onVisibilityChange);
   }
@@ -245,6 +246,7 @@ export class CharacterAnimationController {
   }
 
   startIdleLoop() {
+    this.idleReady = true;
     if (this.reducedMotion || this.state !== "idle" || this.visibilityTarget?.hidden ||
         this.idleLoopActive || typeof requestAnimationFrame !== "function") return false;
     clearTimeout(this.idleResumeTimer);
