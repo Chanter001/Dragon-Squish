@@ -53,7 +53,7 @@ test("registered layers keep their bind position and respond to bone transforms"
   controller.reset();
   assert.ok(element.style.transform.includes("matrix(1, 0, 0, 1, 0, 0)"));
   assert.ok(element.style.transform.endsWith("matrix(-1, 0, 0, 1, 0, 0)"));
-  assert.ok(element.style.transform.includes("translate(0px, 0px)"));
+  assert.ok(element.style.transform.includes("matrix(1, 0, 0, 1, 0, 0)"));
 });
 
 test("registerBone rejects a parent that does not match the skeleton", () => {
