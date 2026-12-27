@@ -279,6 +279,8 @@ try{
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
   assert.equal(await page.locator("#opacity-value").innerText(),"100%","legacy opacity default label must match the control");
+  // Let the earlier ZIP download's intentionally delayed temporary URL revoke finish before auditing layer ownership.
+  await delay(1700);
   // Stage 32: successful replacement releases every resource owned by the previous live session.
   await page.evaluate(()=>{
     window.__stage32ResourceAudit={revoked:[],closed:[]};
