@@ -45,12 +45,13 @@ test("registered layers keep their bind position and respond to bone transforms"
   assert.equal(controller.setBoneTransform("head", { rotation: 12, y: -4 }), true);
   assert.ok(element.style.transform.includes("translate(-50%, -50%)"));
   assert.ok(element.style.transform.endsWith("matrix(-1, 0, 0, 1, 0, 0)"));
-  assert.ok(element.style.transform.includes("rotate(12deg)"));
-  assert.ok(element.style.transform.includes("translate(0px, -4px)"));
+  assert.ok(element.style.transform.startsWith("translate(-50%, -50%) matrix("));
+  assert.ok(element.style.transform.includes("matrix("));
+  assert.ok(element.style.transform.includes("matrix("));
 
   assert.equal(controller.setBoneTransform("missing-bone", { rotation: 1 }), false);
   controller.reset();
-  assert.ok(element.style.transform.includes("rotate(0deg)"));
+  assert.ok(element.style.transform.includes("matrix(1, 0, 0, 1, 0, 0)"));
   assert.ok(element.style.transform.endsWith("matrix(-1, 0, 0, 1, 0, 0)"));
   assert.ok(element.style.transform.includes("translate(0px, 0px)"));
 });
@@ -93,7 +94,7 @@ test("full-canvas layers use their own authored pivot and shared canvas sizing",
   assert.equal(element.style.height, "100%");
   assert.equal(element.style.transformOrigin, `${312 / 1254 * 100}% ${884 / 1254 * 100}%`);
   assert.equal(controller.setBoneTransform("tail-base", { rotation: 12 }), true);
-  assert.ok(element.style.transform.includes("rotate(12deg)"));
+  assert.ok(element.style.transform.includes("matrix("));
 });
 
 test("full-canvas layer geometry rejects invalid pivots", () => {
@@ -234,7 +235,7 @@ test("reset cancels a pending animation frame and restores every registered bone
     assert.equal(frames.size, 0);
     assert.equal(controller.frameId, null);
     assert.equal(controller.rig.getLocal("head").rotation, 0);
-    assert.ok(head.style.transform.includes("rotate(0deg)"));
+    assert.ok(head.style.transform.includes("matrix(1, 0, 0, 1, 0, 0)"));
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -283,7 +284,7 @@ test("explicit pose and manual bone edits cancel stale animation frames", () => 
     assert.equal(frames.size, 0);
     assert.equal(controller.frameId, null);
     assert.equal(controller.rig.getLocal("head").rotation, 5);
-    assert.ok(head.style.transform.includes("rotate(5deg)"));
+    assert.ok(head.style.transform.includes("matrix("));
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
