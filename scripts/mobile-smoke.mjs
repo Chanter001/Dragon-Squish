@@ -449,6 +449,21 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.match(overlapStatus, /35层重叠像素/);
   assert.match(overlapStatus, /最大单像素叠层数 35/);
   assert.match(overlapStatus, /重叠可能是正常遮挡/);
+  const overlapDownloadPromise = workbench.waitForEvent("download");
+  await workbench.locator("#exportOverlapAudit").click();
+  const overlapDownload = await overlapDownloadPromise;
+  const overlapReportPath = join(completeDir, "portrait-composite-overlap-audit.json");
+  await overlapDownload.saveAs(overlapReportPath);
+  const overlapReport = JSON.parse(readFileSync(overlapReportPath, "utf8"));
+  assert.equal(overlapReport.reportType, "dragon-squish-composite-overlap-audit");
+  assert.equal(overlapReport.schemaVersion, 1);
+  assert.equal(overlapReport.canvas.width, 1254);
+  assert.equal(overlapReport.overlap.layerCount, 35);
+  assert.equal(overlapReport.overlap.maxLayersPerPixel, 35);
+  assert.ok(overlapReport.overlap.overlapPixels > 0);
+  assert.ok(overlapReport.overlap.distribution["4+"] > 0);
+  assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")) === false,
+    "limitations should explain overlap is not automatically treated as an error");
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
   }
