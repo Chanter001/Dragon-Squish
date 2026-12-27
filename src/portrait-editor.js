@@ -64,6 +64,7 @@ async function removeSavedMaskDraft(bone){
 function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
 function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
 function applyMaskView(){maskPreview.style.transform=`translate(${maskPanX}px,${maskPanY}px) scale(${maskZoom})`;$("mask-zoom-value").textContent=Math.round(maskZoom*100)+"%";}
+function setMaskBackground(mode){if(!["checker","light","dark"].includes(mode))return;const wrap=maskPreview.closest(".mask-canvas-wrap");wrap.dataset.maskBackground=mode;document.querySelectorAll("[data-mask-background]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.maskBackground===mode)));}
 const $=id=>document.getElementById(id);
 const maskPreview=$("mask-preview"),maskPreviewCtx=maskPreview.getContext("2d",{alpha:true});
 const canvas=$("preview"),ctx=canvas.getContext("2d",{alpha:true});
@@ -231,6 +232,8 @@ $("mask-pan").addEventListener("click",()=>{maskPanMode=!maskPanMode;$("mask-pan
 $("mask-zoom-in").addEventListener("click",()=>setZoom(maskZoom+.25));
 $("mask-zoom-out").addEventListener("click",()=>setZoom(maskZoom-.25));
 $("mask-zoom-reset").addEventListener("click",()=>setZoom(1));
+document.querySelectorAll("[data-mask-background]").forEach(button=>button.addEventListener("click",()=>setMaskBackground(button.dataset.maskBackground)));
+setMaskBackground("checker");
 $("show-master").addEventListener("change",async()=>{if(!master){try{master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());}catch{note("无法载入主立绘参考图。",true);}}render();});
 $("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
 $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotX;});
