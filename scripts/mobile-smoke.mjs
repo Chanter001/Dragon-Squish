@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -428,6 +428,21 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
 `, completeZipPath], { encoding: "utf8" });
   assert.equal(completeVerify.status, 0, completeVerify.stderr || completeVerify.stdout);
   assert.match(await workbench.locator("#status").innerText(), /包含正式 Manifest/);
+
+  const auditDownloadPromise = workbench.waitForEvent("download");
+  await workbench.locator("#exportAudit").click();
+  const auditDownload = await auditDownloadPromise;
+  const auditPath = join(completeDir, "portrait-layer-quality-report.json");
+  await auditDownload.saveAs(auditPath);
+  const qualityReport = JSON.parse(readFileSync(auditPath, "utf8"));
+  assert.equal(qualityReport.reportType, "dragon-squish-portrait-layer-quality");
+  assert.equal(qualityReport.schemaVersion, 1);
+  assert.equal(qualityReport.summary.totalLayers, 35);
+  assert.equal(qualityReport.summary.layersWithSelections, 35);
+  assert.equal(qualityReport.summary.layersWithVisiblePixels, 35);
+  assert.equal(qualityReport.layers.length, 35);
+  assert.equal(qualityReport.layers[0].bone, "root");
+  assert.ok(qualityReport.layers.every(layer => layer.pixels.visible > 0 && layer.pixels.bounds));
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
   }
