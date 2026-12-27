@@ -284,6 +284,32 @@ try {
   await workbench.locator("#finish").click();
   assert.match(await workbench.locator("#status").innerText(), /选区已保存/);
 
+  // Exercise the actual keyboard shortcuts in Chromium, not only source assertions.
+  assert.equal(await workbench.evaluate(() => state.root.polygons.length), 1);
+  await workbench.keyboard.press("Control+z");
+  assert.equal(await workbench.evaluate(() => state.root.polygons.length), 0,
+    "Ctrl+Z must undo the polygon commit");
+  assert.equal(await workbench.evaluate(() => draft.length), 3,
+    "undoing a polygon commit must restore its editable draft");
+  await workbench.keyboard.press("Control+y");
+  assert.equal(await workbench.evaluate(() => state.root.polygons.length), 1,
+    "Ctrl+Y must redo the polygon commit");
+  assert.equal(await workbench.evaluate(() => draft.length), 0);
+
+  await layerCanvas.click({ position: { x: 220, y: 220 } });
+  assert.equal(await workbench.evaluate(() => draft.length), 1);
+  await workbench.keyboard.press("Escape");
+  assert.equal(await workbench.evaluate(() => draft.length), 0,
+    "Escape must cancel an unfinished polygon");
+  assert.equal(await workbench.evaluate(() => state.root.polygons.length), 1,
+    "Escape must not alter the committed polygon");
+
+  await workbench.locator("#pivotX").focus();
+  await workbench.keyboard.press("Control+z");
+  assert.equal(await workbench.evaluate(() => state.root.polygons.length), 1,
+    "keyboard shortcuts must not intercept Ctrl+Z while a form field is focused");
+  await workbench.locator("#canvas").click({ position: { x: 240, y: 240 } });
+
   await workbench.locator("#solo").click();
   assert.equal(await workbench.locator("#solo").innerText(), "显示全部骨骼");
   await workbench.locator("#solo").click();
