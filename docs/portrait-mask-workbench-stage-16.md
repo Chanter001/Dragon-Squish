@@ -50,16 +50,19 @@ Stage 20 validation gate: **passed**.
 
 Stage 21 validation gate: **passed**.
 
-## Stage 22 — byte-exact ZIP layer packaging (implementation in progress)
+## Stage 22 — byte-exact ZIP layer packaging
 
-- Extends ZIP smoke coverage to parse each stored PNG entry and compare all 35 exported layers byte-for-byte with the imported source fixture.
+- Parses the ZIP local file records and verifies all 35 exported PNG entries are present and byte-for-byte identical to their imported source fixture.
+- Verified by GitHub Actions run 52151326620 (commit a5c5ed99b0442c18e90824b8736c258ae526180a), completed / success; the isolate-candidate job passed.
 
-- Extends the mobile Chromium smoke to compare the downloaded selected-layer PNG byte-for-byte with the original imported fixture.
-- This verifies that the export path does not recompress, resize, or otherwise mutate source PNG bytes.
+Stage 22 validation gate: **passed**.
 
-- Adds checkerboard, light, and dark background choices behind the mask canvas to make transparent edges easier to inspect.
-- Background changes are CSS-only and do not paint into the mask canvas or alter the original PNG Blob.
-- Mobile Chromium smoke checks all three modes and verifies the canvas pixel data remains unchanged.
+## Stage 23 — ZIP directory, CRC, and manifest round-trip validation
+
+- Extends the mobile Chromium smoke to locate and validate the ZIP end-of-central-directory record and all 36 central-directory entries.
+- Verifies unique entry names, local/central header agreement, stored sizes, and CRC-32 for every packaged entry.
+- Parses the embedded `portrait-layers.draft.json` and checks the 35-bone order, asset paths, 1254 × 1254 canvas dimensions, z-index sequence, availability flags, and explicitly unverified pivot status.
+- Stage 23 is under validation; do not treat implementation as passed until its GitHub Actions run completes successfully.
 
 ## Validation gate
 
