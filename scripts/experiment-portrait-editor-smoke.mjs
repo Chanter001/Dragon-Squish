@@ -71,6 +71,10 @@ try{
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"100%","reset should restore default view");
   await page.locator("#mask-pan").click();
   assert.equal(await page.locator("#mask-pan").getAttribute("aria-pressed"),"true","pan mode should be selectable");
+  const transformBefore=await page.locator("#mask-preview").evaluate(c=>getComputedStyle(c).transform);
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.move(px+36,py+24);await page.mouse.up();
+  const transformAfter=await page.locator("#mask-preview").evaluate(c=>getComputedStyle(c).transform);
+  assert.notEqual(transformAfter,transformBefore,"pan drag should translate the mask canvas");
   await page.locator("#mask-pan").click();
   await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:small});
   await page.waitForFunction(()=>{const text=document.querySelector("#notice")?.textContent||"";return text.includes("尺寸 16×16")||text.includes("无法解码")||text.includes("文件名不匹配");});
