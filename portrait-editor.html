@@ -26,6 +26,19 @@
       <button id="export-manifest" type="button" disabled>导出 35 层清单</button>
     </section>
     <p class="notice" id="notice" role="status" aria-live="polite">尚未导入图层。文件名必须与骨骼名一致，例如 head.png、hair-back.png。</p>
+    <section class="mask-workbench" aria-labelledby="mask-title">
+      <div class="panel-title"><h2 id="mask-title">手工拆层工具</h2><span>实验功能 · 非破坏式遮罩</span></div>
+      <p class="hint">先在右侧骨骼列表选择部位，再载入主立绘。用橡皮擦清除不属于该部位的区域；恢复画笔可补回原图像素。保存后会生成当前骨骼的透明 PNG。遮罩无法自动补回原图中被遮挡的身体部分。</p>
+      <div class="mask-controls">
+        <button id="load-mask-source" type="button">载入当前骨骼遮罩</button>
+        <button id="mask-erase" type="button" aria-pressed="true">橡皮擦</button>
+        <button id="mask-restore" type="button" aria-pressed="false">恢复原图</button>
+        <label>笔刷大小 <output id="mask-brush-value">48 px</output><input id="mask-brush-size" type="range" min="8" max="180" step="4" value="48"></label>
+        <button id="mask-save" type="button" disabled>保存到当前骨骼</button>
+      </div>
+      <div class="mask-canvas-wrap"><canvas id="mask-preview" width="1254" height="1254" aria-label="当前骨骼透明遮罩编辑画布"></canvas></div>
+      <p class="hint">提示：画布支持鼠标和触屏。每个骨骼独立保存草稿；切换骨骼不会覆盖其他部位。正式使用前仍需检查遮挡修复、边缘和 Pivot。</p>
+    </section>
     <section class="workspace">
       <div class="preview-panel">
         <div class="panel-title"><h2>合成预览</h2><span id="canvas-count">0 / 35 层</span></div>
