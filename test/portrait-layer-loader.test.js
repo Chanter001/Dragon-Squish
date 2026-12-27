@@ -186,3 +186,19 @@ test("normalizes synchronous image construction and src assignment failures", as
     assert.equal(root.children.length, 0);
   }
 });
+
+test("times out a layer that never emits load or error", async () => {
+  const root = makeRoot();
+  class StalledImage extends FakeImage {
+    set src(value) { this._src = value; }
+  }
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: StalledImage,
+    imageLoadTimeoutMs: 1,
+    fetchImpl: async () => ({ ok: true, json: async () => makeManifest() })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "layer-load-failed");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
+});
