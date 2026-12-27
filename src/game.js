@@ -8,7 +8,7 @@ import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAG
 const STORAGE_KEY="dragon-squish-total-v1";
 const BEST_ROUND_STORAGE_KEY="dragon-squish-best-round-v1";
 const $=id=>document.getElementById(id);
-const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),progressCaption:$("progress-caption"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action"),resultDialog:$("round-result-dialog"),resultScore:$("round-result-score"),resultBest:$("round-result-best"),resultTotal:$("round-result-total"),resultMessage:$("round-result-message")};
+const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),collectionList:$("saved-collection-list"),collectionCount:$("saved-collection-count"),progressCaption:$("progress-caption"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action"),resultDialog:$("round-result-dialog"),resultScore:$("round-result-score"),resultBest:$("round-result-best"),resultTotal:$("round-result-total"),resultMessage:$("round-result-message")};
 const animation=new CharacterAnimationController(ui.character);
 const comboIndicator=$("combo-indicator");
 let comboCount=0,lastTapAt=0,comboTimerId=null;
@@ -72,13 +72,38 @@ function openRewardDetails(id){
   if(typeof ui.dialog.showModal==="function")ui.dialog.showModal();
   else showToast(reward.title+"："+(unlocked?"已解锁资格":"尚未解锁"));
 }
+function renderCollection(){
+  if(!ui.collectionList||!ui.collectionCount)return;
+  const saved=REWARDS.filter(reward=>collection.includes(reward.id));
+  ui.collectionCount.textContent=`${saved.length} 项`;
+  ui.collectionList.replaceChildren();
+  if(!saved.length){
+    const empty=document.createElement("p");
+    empty.className="saved-collection-empty";
+    empty.textContent="解锁并收藏奖励后，会显示在这里。";
+    ui.collectionList.append(empty);
+    return;
+  }
+  saved.forEach(reward=>{
+    const card=document.createElement("button");
+    card.type="button";
+    card.className="saved-reward-card";
+    card.dataset.savedReward=reward.id;
+    const title=document.createElement("strong");
+    title.textContent=reward.title;
+    const detail=document.createElement("small");
+    detail.textContent=reward.id==="encourage"?"阶段鼓励 · 已收藏":`达到 ${reward.threshold.toLocaleString()} 分 · 插画制作中`;
+    card.append(title,detail);
+    ui.collectionList.append(card);
+  });
+}
 function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));ui.totalScore.innerHTML=`${totalScore.toLocaleString()} <small>PTS</small>`;const progress=getProgressDetails(totalScore);ui.progressFill.style.width=`${progress.progress}%`;ui.progressTrack?.setAttribute("aria-valuenow",String(Math.round(progress.progress)));if(ui.progressCaption)ui.progressCaption.textContent=progress.nextReward?`下一奖励：${progress.nextReward.title} · 还差 ${progress.remainingPoints.toLocaleString()} 分（约 ${progress.tapsRemaining.toLocaleString()} 次点击）`:"全部奖励资格已解锁！";ui.rewardList.querySelectorAll("[data-reward]").forEach(item=>{const yes=unlocked.has(item.dataset.reward);item.classList.toggle("unlocked",yes);item.querySelector(".reward-state").textContent=yes?"已解锁资格":"未解锁";item.setAttribute("aria-label",item.querySelector("strong").textContent+"，"+(yes?"已解锁，点击查看详情":"未解锁，点击查看详情"))});const next=getNextReward(totalScore);ui.assetNotice.textContent=next?`距离「${next.title}」还差 ${Math.max(0,next.threshold-totalScore)} 分。解锁后可领取资格，高清正式插画仍在制作中。`:"全部奖励资格已解锁！高清正式插画正在制作，完成后会在这里开放收藏。"}
-function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards()}
+function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards();renderCollection()}
 // Keep progress consistent when the same game is open in another tab.
 window.addEventListener("storage",event=>{
   if(event.key===STORAGE_KEY||event.key===null){totalScore=parseTotalScore(event.newValue);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);render();}
-  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
+  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
 function startRound(){if(running)return;resetCombo();roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();animation.startIdleLoop();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
@@ -86,6 +111,7 @@ function tapCharacter(){if(!running||secondsLeft<=0)return;const now=Date.now();
 function finishRound(){if(!running)return;resetCombo();running=false;clearInterval(timerId);timerId=null;secondsLeft=0;const isNewBest=roundScore>bestRoundScore;if(isNewBest){bestRoundScore=roundScore;saveBestRoundScore(storage,bestRoundScore);}ui.tap.disabled=true;ui.start.disabled=false;ui.start.textContent="再来一局 · 30 秒";ui.hint.textContent="本回合结束，休息一下吧";animation.play("idle");ui.resultScore.textContent=roundScore.toLocaleString();ui.resultBest.textContent=bestRoundScore.toLocaleString();ui.resultTotal.textContent=totalScore.toLocaleString();ui.resultMessage.textContent=isNewBest?"新纪录！这次表现太棒了。":roundScore>0?"本局结束，成绩已计入累计积分。":"再试一次，下一局会更顺手。";render();if(typeof ui.resultDialog.showModal==="function")ui.resultDialog.showModal();else showToast(`本回合获得 ${roundScore} 分，累计 ${totalScore} 分${isNewBest?" · 新纪录！":""}`)}
 ui.start.addEventListener("click",startRound);bindMultiTouchTap(ui.tap,tapCharacter);
 ui.rewardList.addEventListener("click",event=>{const card=event.target.closest("[data-reward]");if(card)openRewardDetails(card.dataset.reward)});
+ui.collectionList?.addEventListener("click",event=>{const card=event.target.closest("[data-saved-reward]");if(card)openRewardDetails(card.dataset.savedReward)});
 ui.rewardList.querySelectorAll("[data-reward]").forEach(card=>{card.tabIndex=0;card.setAttribute("role","button");card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openRewardDetails(card.dataset.reward)}})});
 ui.collectionAction.addEventListener("click",()=>{
   const id=ui.collectionAction.dataset.rewardId;
@@ -94,6 +120,7 @@ ui.collectionAction.addEventListener("click",()=>{
   collection=toggleCollectionItem(collection,id);
   if(!saveCollection(storage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");collection=readCollection(storage);return;}
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
+  renderCollection();
   showToast(collection.includes(id)?"已加入本机收藏":"已取消收藏");
 });
 $("reward-dialog-close").addEventListener("click",()=>ui.dialog.close());$("reward-dialog-action").addEventListener("click",()=>ui.dialog.close());ui.dialog.addEventListener("click",event=>{if(event.target===ui.dialog)ui.dialog.close()});$("round-result-close").addEventListener("click",()=>ui.resultDialog.close());$("round-result-restart").addEventListener("click",()=>{ui.resultDialog.close();startRound()});ui.resultDialog.addEventListener("click",event=>{if(event.target===ui.resultDialog)ui.resultDialog.close()});
