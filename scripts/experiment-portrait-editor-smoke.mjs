@@ -75,6 +75,8 @@ try{
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
