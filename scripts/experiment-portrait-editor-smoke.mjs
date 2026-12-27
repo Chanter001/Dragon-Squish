@@ -330,6 +330,41 @@ try{
     assert.equal(layer.zIndex,i,"manifest z-order must be explicit and stable");
     assert.equal(layer.available,true,"manifest must mark every imported layer available");
   }
+  // Stage 38: ZIP export must use one click-time snapshot despite edits during async Blob reads.
+  await page.evaluate(()=>{
+    window.__stage38OriginalBlobArrayBuffer=Blob.prototype.arrayBuffer;
+    window.__stage38ExportReadStarted=false;
+    window.__stage38ReleaseExportRead=null;
+    window.__stage38ExportReadGate=new Promise(resolve=>{window.__stage38ReleaseExportRead=resolve;});
+    Blob.prototype.arrayBuffer=async function(...args){
+      if(this.type==="image/png"&&!window.__stage38ExportReadStarted){
+        window.__stage38ExportReadStarted=true;
+        await window.__stage38ExportReadGate;
+      }
+      return window.__stage38OriginalBlobArrayBuffer.apply(this,args);
+    };
+  });
+  const snapshotExportPromise=page.waitForEvent("download");
+  await page.locator("#export-zip").click();
+  await page.waitForFunction(()=>window.__stage38ExportReadStarted===true,{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已导入 root.png"),{timeout:10000});
+  await page.evaluate(()=>window.__stage38ReleaseExportRead());
+  const snapshotDownload=await snapshotExportPromise;
+  const snapshotZip=await readFile(await snapshotDownload.path());
+  const snapshotEntries=new Map();
+  for(let offset=0;offset+30<=snapshotZip.length&&snapshotZip.readUInt32LE(offset)===0x04034b50;){
+    const size=snapshotZip.readUInt32LE(offset+18),nameLength=snapshotZip.readUInt16LE(offset+26),extraLength=snapshotZip.readUInt16LE(offset+28);
+    const name=snapshotZip.subarray(offset+30,offset+30+nameLength).toString("utf8"),start=offset+30+nameLength+extraLength;
+    snapshotEntries.set(name,snapshotZip.subarray(start,start+size));offset=start+size;
+  }
+  assert.deepEqual(snapshotEntries.get("assets/portrait-layers/root.png"),red,"ZIP export must retain click-time root PNG bytes when a newer PNG is imported during encoding");
+  const snapshotManifest=JSON.parse(snapshotEntries.get("portrait-layers.draft.json").toString("utf8"));
+  assert.equal(snapshotManifest.layers[0].pivotX,123,"ZIP manifest must retain click-time pivot when the user edits it during encoding");
+  assert.equal(snapshotManifest.layers[0].visible,false,"ZIP manifest must retain click-time visibility metadata");
+  await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__stage38OriginalBlobArrayBuffer;});
   // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
