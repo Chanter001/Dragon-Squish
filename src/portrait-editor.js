@@ -259,6 +259,8 @@ async function importZipBackup(file){
     const meta=manifest.layers[i],bone=BONES[i],path="assets/portrait-layers/"+bone+".png";
     if(!meta||typeof meta!=="object"||Array.isArray(meta)||meta.bone!==bone||meta.src!=="./"+path||meta.width!==WIDTH||meta.height!==HEIGHT||meta.zIndex!==i||meta.available!==true)throw new Error("图层清单顺序、字段或 PNG 路径无效："+bone);
     for(const key of ["pivotX","pivotY"]){const value=meta[key];if(value!==null&&(typeof value!=="number"||!Number.isFinite(value)||value<0||value>= (key==="pivotX"?WIDTH:HEIGHT)))throw new Error("Pivot 数据超出画布或格式无效："+bone);}
+    if(meta.visible!==undefined&&typeof meta.visible!=="boolean")throw new Error("图层可见状态格式无效："+bone);
+    if(meta.opacity!==undefined&&(typeof meta.opacity!=="number"||!Number.isFinite(meta.opacity)||meta.opacity<0||meta.opacity>1))throw new Error("图层透明度必须是 0 到 1 之间的有限数值："+bone);
   }
   const staged=new Map(),stagedOrder=[];
   try{
@@ -270,7 +272,7 @@ async function importZipBackup(file){
       const blob=new Blob([data],{type:"image/png"}),bitmap=await createImageBitmap(blob);
       if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
       const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
-      staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:true,opacity:1,pivotX,pivotY});stagedOrder.push(bone);
+      staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:meta.visible??true,opacity:meta.opacity??1,pivotX,pivotY});stagedOrder.push(bone);
     }
     // Keep the previous session alive until the staged session has rendered successfully.
     const previousLayers=[...layers.entries()],previousOrder=order,previousSelected=selected;
@@ -292,7 +294,7 @@ async function importZipBackup(file){
 async function buildEntries(){
   const entries=[];
   for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:"assets/portrait-layers/"+bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
-  const draft={canvas:{width:WIDTH,height:HEIGHT},status:layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l?.pivotX??null,pivotY:l?.pivotY??null,available:!!l};})};
+  const draft={canvas:{width:WIDTH,height:HEIGHT},status:layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l?.pivotX??null,pivotY:l?.pivotY??null,visible:l?l.visible:false,opacity:l?l.opacity:1,available:!!l};})};
   entries.push({name:"portrait-layers.draft.json",data:encoderBytes(JSON.stringify(draft,null,2))});
   return entries;
 }
