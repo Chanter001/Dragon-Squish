@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadPortraitLayers } from "../src/portrait-layer-loader.js";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
+import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 
 function makeManifest() {
   return {
@@ -69,7 +70,20 @@ test("mounts all validated layers before hiding the master portrait", async () =
   assert.equal(root.children.length, DRAGON_GIRL_SKELETON.length);
   assert.equal(root.master.hidden, true);
   assert.ok(root.children.every(image => image.style.visibility === "visible"));
-  assert.equal(controller.registered[0].geometry.canvasWidth, 1254);
+  const manifest = makeManifest();
+  assert.equal(validatePortraitLayerManifest(manifest).valid, true);
+  assert.deepEqual(controller.registered.map(entry => entry.name), DRAGON_GIRL_SKELETON.map(bone => bone.name));
+  for (const [index, entry] of controller.registered.entries()) {
+    const definition = DRAGON_GIRL_SKELETON[index];
+    assert.equal(entry.parent, definition.parent);
+    assert.equal(entry.element.src, manifest.layers[index].src);
+    assert.equal(entry.element.dataset.bone, definition.name);
+    assert.equal(entry.element.style.zIndex, String(index));
+    assert.deepEqual(entry.geometry, {
+      canvasWidth: 1254, canvasHeight: 1254, pivotX: 627, pivotY: 627
+    });
+  }
+  assert.ok(root.classes.includes("has-layered-portrait"));
 });
 
 test("rejects an incomplete manifest without hiding the master portrait", async () => {
