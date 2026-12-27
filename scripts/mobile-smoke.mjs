@@ -49,8 +49,11 @@ try {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
 
-  await page.addInitScript(() => localStorage.setItem("dragon-squish-total-v1", "498"));
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+  // Seed only the first test state. Do not use addInitScript here: it runs on
+  // every reload and would overwrite the 998/1498 threshold fixtures below.
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "498"));
+  await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
   assert.equal(await page.locator("#timer").innerText(), "30s");
   assert.equal(await page.locator("#squish-button").isDisabled(), true);
