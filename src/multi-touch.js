@@ -6,6 +6,9 @@ export function bindMultiTouchTap(button, onTap) {
   }
   const onPointerDown = (event) => {
     if (!["touch", "pen", "mouse"].includes(event.pointerType)) return;
+    // Ignore secondary mouse/pen buttons (right click, barrel button) so they
+    // cannot accidentally score as a deliberate squeeze.
+    if (event.pointerType !== "touch" && event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     onTap();
   };
