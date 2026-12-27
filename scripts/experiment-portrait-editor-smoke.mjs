@@ -171,6 +171,7 @@ try{
   await page.locator("#layer-opacity").dispatchEvent("input");
   assert.equal(await page.locator("#opacity-value").innerText(),"35%");
   await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator('[aria-label="root 可见"]').uncheck();
   assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"root visibility fixture should be hidden before backup");
   const zipPromise=page.waitForEvent("download");
   await page.locator("#export-zip").click();
