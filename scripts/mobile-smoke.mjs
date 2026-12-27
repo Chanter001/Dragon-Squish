@@ -116,7 +116,11 @@ try {
   await dispatchTouches(context, page, page.locator("#squish-button"), [[-12, 0], [12, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "008");
   assert.match(await page.locator("#combo-indicator").innerText(), /连击 ×[3-9]\d*/);
-  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "506");
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "010");
+  assert.match(await page.locator("#combo-indicator").innerText(), /连击升温 ×5/);
+  assert.equal(await page.locator("#combo-indicator").evaluate(el => el.classList.contains("combo-hot")), true);
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "508");
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
 
   await page.locator('[data-reward="encourage"]').click();
