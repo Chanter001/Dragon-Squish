@@ -38,6 +38,13 @@ try {
   assert.equal(await page.locator("#timer").innerText(), "30s");
   await page.locator("#start-button").click();
   assert.equal(await page.locator("#squish-button").isDisabled(), false, "tap must enable after starting");
+
+  // Locked rewards must never expose a collection action before their threshold.
+  await page.locator('[data-reward="standard"]').click();
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  assert.equal(await page.locator("#reward-collection-action").isHidden(), true, "locked rewards cannot be collected");
+  await page.locator("#reward-dialog-close").click();
+
   await page.evaluate(() => {
     window.__tapEvents = [];
     const target = document.querySelector("#squish-button");
