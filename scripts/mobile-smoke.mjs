@@ -206,37 +206,13 @@ try {
     return best;
   });
   assert.ok(brushPoint, "source image must contain an opaque pixel for mask editing test");
-  // Calculate client coordinates in the page itself: Playwright's boundingBox is
-  // frame-relative and can diverge from PointerEvent.clientY on a scrolled mobile page.
-  const brushScreen = await workbench.evaluate(([x, y]) => {
-    const target = document.querySelector("#canvas");
-    target.scrollIntoView({ block: "center", inline: "center" });
-    const r = target.getBoundingClientRect();
-    return {
-      start: { x: r.left + x * r.width / 1254, y: r.top + y * r.height / 1254 },
-      end: { x: r.left + Math.min(1240, x + 24) * r.width / 1254, y: r.top + y * r.height / 1254 },
-      rect: { left:r.left, top:r.top, width:r.width, height:r.height }
-    };
-  }, brushPoint);
-  const start = brushScreen.start;
-  const end = brushScreen.end;
+  // Use a trusted locator click at the exact source-image point.
+  // Playwright scrolls the canvas into view and handles viewport coordinates.
+  const brushSize = await layerCanvas.evaluate(el => ({ width: el.clientWidth, height: el.clientHeight }));
+  const brushPosition = { x: brushPoint[0] * brushSize.width / 1254, y: brushPoint[1] * brushSize.height / 1254 };
   await workbench.locator("#toolBrush").click();
   await workbench.locator("#brushSize").evaluate(el => { el.value = "12"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  // Dispatch pointer events at exact canvas coordinates. This avoids mobile-emulation
-  // mouse/touch gesture arbitration while exercising the same production handlers.
-  await workbench.evaluate(({ start, end }) => {
-    const target = document.querySelector("#canvas");
-    const send = (type, point) => target.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, pointerId: 7, pointerType: "mouse", isPrimary: true,
-      clientX: point.x, clientY: point.y, buttons: type === "pointerup" ? 0 : 1
-    }));
-    send("pointerdown", start);
-    for (let i = 1; i <= 8; i++) send("pointermove", {
-      x: start.x + (end.x - start.x) * i / 8,
-      y: start.y + (end.y - start.y) * i / 8
-    });
-    send("pointerup", end);
-  }, { start, end });
+  await layerCanvas.click({ position: brushPosition });
   const brushDiagnostics = await workbench.evaluate(([x, y]) => {
     const strokes = state.root.brushStrokes || [];
     const mask = document.createElement("canvas"); mask.width = W; mask.height = H;
@@ -255,10 +231,7 @@ try {
   }, brushPoint);
   assert.ok(brushDiagnostics.outputAlpha > 0, "paint brush stroke must appear in exported layer alpha; diagnostics: " + JSON.stringify(brushDiagnostics));
   await workbench.locator("#toolEraser").click();
-  await workbench.mouse.move(start.x, start.y);
-  await workbench.mouse.down();
-  await workbench.mouse.move(end.x, end.y, { steps: 8 });
-  await workbench.mouse.up();
+  await layerCanvas.click({ position: brushPosition });
   const erasedAlpha = await workbench.evaluate(([x, y]) =>
     layerCanvas("root").getContext("2d").getImageData(x, y, 1, 1).data[3], brushPoint);
   assert.equal(erasedAlpha, 0, "eraser stroke must remove pixels from exported layer alpha");
