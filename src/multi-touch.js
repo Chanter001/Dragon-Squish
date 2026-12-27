@@ -9,10 +9,10 @@ export function bindMultiTouchTap(button, onTap) {
     event.preventDefault();
     onTap();
   };
-  // Preserve keyboard and assistive-technology activation without counting
-  // the compatibility click generated after a pointer interaction twice.
+  // Keyboard/assistive-technology clicks have no pointerType. Touch-generated
+  // compatibility clicks may also have detail === 0, so detail alone is unsafe.
   const onClick = (event) => {
-    if (event.detail === 0) onTap();
+    if (event.detail === 0 && !event.pointerType) onTap();
   };
   button.addEventListener("pointerdown", onPointerDown, { passive: false });
   button.addEventListener("click", onClick);
