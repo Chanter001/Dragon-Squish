@@ -29,10 +29,16 @@ function chunk(type, data) {
   return Buffer.concat([length, name, data, checksum]);
 }
 
-function rgbaPng({ visible = true } = {}) {
+function rgbaPng({ visible = true, visibleRect = { x: 0, y: 0, width: 1, height: 1 } } = {}) {
   const stride = WIDTH * 4;
   const raw = Buffer.alloc(HEIGHT * (stride + 1));
-  if (visible) raw[4] = 255; // One visible pixel; all remaining pixels are transparent.
+  if (visible) {
+    for (let y = visibleRect.y; y < visibleRect.y + visibleRect.height; y++) {
+      for (let x = visibleRect.x; x < visibleRect.x + visibleRect.width; x++) {
+        raw[y * (stride + 1) + 1 + x * 4 + 3] = 255;
+      }
+    }
+  }
   const header = Buffer.alloc(13);
   header.writeUInt32BE(WIDTH, 0);
   header.writeUInt32BE(HEIGHT, 4);
@@ -77,6 +83,13 @@ test("portrait asset validator accepts complete RGBA layers with visible and tra
     assert.equal(result.valid, true, result.errors.join("\n"));
     assert.equal(result.layerCount, DRAGON_GIRL_SKELETON.length);
     assert.deepEqual(result.canvas, { width: WIDTH, height: HEIGHT });
+    assert.equal(result.layerQuality.length, DRAGON_GIRL_SKELETON.length);
+    assert.deepEqual(result.layerQuality[0].visibleBounds, {
+      minX: 0, minY: 0, maxX: 0, maxY: 0, width: 1, height: 1
+    });
+    assert.equal(result.layerQuality[0].visiblePixels, 1);
+    assert.equal(result.layerQuality[0].visibleRatio, 1 / (WIDTH * HEIGHT));
+    assert.equal(result.warnings.length, DRAGON_GIRL_SKELETON.length);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -91,6 +104,27 @@ test("portrait asset validator rejects a fully transparent layer", async () => {
     assert.ok(result.errors.some(error =>
       error.includes("Bone head PNG must contain both transparent and visible pixels")
     ), result.errors.join("\n"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("portrait asset validator reports the occupied pixel bounds and coverage of a layer", async () => {
+  const { root, assetDir } = await createAssetProject();
+  try {
+    await writeFile(join(assetDir, "head.png"), rgbaPng({
+      visibleRect: { x: 10, y: 20, width: 4, height: 3 }
+    }));
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, true, result.errors.join("\\n"));
+    const head = result.layerQuality.find(layer => layer.bone === "head");
+    assert.equal(head.visiblePixels, 12);
+    assert.equal(head.visibleRatio, 12 / (WIDTH * HEIGHT));
+    assert.deepEqual(head.visibleBounds, {
+      minX: 10, minY: 20, maxX: 13, maxY: 22, width: 4, height: 3
+    });
+    assert.ok(result.warnings.some(warning => warning.includes("head") && warning.includes("12 visible pixel")));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
