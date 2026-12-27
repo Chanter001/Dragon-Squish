@@ -60,3 +60,8 @@ Until then, the single master portrait remains the only displayed character artw
 - Stage 38 freezes the ZIP export snapshot synchronously before the first asynchronous PNG Blob read. The snapshot captures the ordered bone list, Blob references, pivots, visibility, opacity, availability, and completeness status. Later imports or editor metadata changes cannot mix a newer state into the in-progress archive.
 - Regression coverage delays the first PNG read, changes root Pivot and replaces the root PNG while export is paused, then checks the downloaded ZIP still contains the original click-time PNG bytes and Pivot metadata.
 - Latest verified Stage 38 run: [52162028244](https://github.com/Chanter001/Dragon-Squish/actions/runs/52162028244) — completed successfully.
+
+
+- Stage 39 invalidates a bone's in-memory mask draft, undo/redo history, pending mask loads, and persisted IndexedDB draft whenever a standalone PNG replaces that bone. A successful ZIP restore invalidates the prior mask editor state for all bones after the restored session renders successfully. This prevents an old mask canvas from being saved over a newly imported layer.
+- Regression coverage loads a blue root mask draft, replaces the root layer with a red PNG, verifies stale save/undo/redo controls are disabled, reloads the mask from the new layer, saves it, and checks the exported pixel remains red. Existing ZIP restore and export checks also pass.
+- Latest verified Stage 39 run: [52162425900](https://github.com/Chanter001/Dragon-Squish/actions/runs/52162425900) — completed successfully.
