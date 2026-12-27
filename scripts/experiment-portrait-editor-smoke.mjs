@@ -64,33 +64,50 @@ try{
   pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(pixel,[0,0,255,255],"visibility toggle should update composite");
   await page.getByRole("button",{name:"head",exact:true}).click();
+  const masterSample=await page.evaluate(async()=>{
+    const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png");
+    const bitmap=await createImageBitmap(await response.blob());
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0,1254,1254);bitmap.close();
+    const data=context.getImageData(0,0,1254,1254).data;
+    let best=null,bestDistance=Infinity;
+    for(let y=0;y<1254;y++)for(let x=0;x<1254;x++){
+      const offset=(y*1254+x)*4;
+      if(data[offset+3]>200){
+        const distance=(x-627)**2+(y-627)**2;
+        if(distance<bestDistance){bestDistance=distance;best={x,y,alpha:data[offset+3]};}
+      }
+    }
+    return best;
+  });
+  assert.ok(masterSample,"master portrait must contain at least one opaque pixel for mask editing");
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
-  let maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
-  assert.ok(maskAlpha>200,"master portrait should initialize an opaque mask draft");
+  let maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"master portrait should initialize an opaque mask draft at a verified source pixel");
   await page.locator("#mask-brush-size").evaluate(el=>{el.value="80";el.dispatchEvent(new Event("input",{bubbles:true}));});
   const maskBox=await page.locator("#mask-preview").boundingBox();
-  const px=maskBox.x+maskBox.width/2,py=maskBox.y+maskBox.height/2;
+  const px=maskBox.x+(masterSample.x/1254)*maskBox.width,py=maskBox.y+(masterSample.y/1254)*maskBox.height;
   await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.equal(maskAlpha,0,"eraser should clear alpha in the selected bone mask");
   await page.locator("#mask-undo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.ok(maskAlpha>200,"undo should restore pixels removed by the eraser");
   await page.locator("#mask-redo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.equal(maskAlpha,0,"redo should reapply the eraser stroke");
   await page.locator("#mask-restore").click();
   await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.ok(maskAlpha>200,"restore brush should recover original master pixels");
   await page.locator("#mask-undo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.equal(maskAlpha,0,"undo should reverse the restore stroke");
   const requestedSaveBeforeRedo=Number(await page.locator("html").getAttribute("data-mask-save-requested-version")||0);
   await page.locator("#mask-redo").click();
   await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,requestedSaveBeforeRedo,{timeout:10000});
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
   await page.waitForFunction(async()=>{
     const open=indexedDB.open("dragon-portrait-mask-drafts",1);
@@ -100,14 +117,14 @@ try{
     const bitmap=await createImageBitmap(saved.blob);
     const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
     const context=canvas.getContext("2d");context.drawImage(bitmap,0,0);bitmap.close();
-    return context.getImageData(627,627,1,1).data[3]>200;
+    return context.getImageData(masterSample.x,masterSample.y,1,1).data[3]>200;
   },{timeout:10000});
   await page.reload({waitUntil:"networkidle"});
   await page.getByRole("button",{name:"head",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
   assert.ok(maskAlpha>200,"mask draft should survive page reload via IndexedDB; restored center alpha="+maskAlpha);
   await page.locator("#mask-zoom-in").click();
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
