@@ -24,3 +24,8 @@ The editor keeps smaller decoded preview bitmaps in memory to reduce mobile-devi
 - A complete 35-file import does not mean the art is approved. Each pivot must be calibrated, hidden joint overlaps must be painted, and the composite must be compared against the approved master portrait.
 - The editor does not automatically separate a flattened image, invent hidden pixels, or repair gaps.
 - Keep the production game on the approved flattened portrait until all 35 independent layers pass visual and rig stress tests.
+
+
+## Concurrent save and removal behavior
+
+The editor versions each bone's in-flight manual save. If a layer is removed or replaced before its save finishes, the stale operation is discarded and its decoded preview bitmap is closed. Removing a layer also invalidates the bone's pending local-draft generation before clearing its IndexedDB record. These protections are covered by the Stage 35 automated smoke test.
