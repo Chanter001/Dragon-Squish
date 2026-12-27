@@ -31,6 +31,7 @@ let maskSaveVersion=0,maskCompletedSaveVersion=0;
 function persistMaskDraft(bone,draft){
   if(!bone||!draft)return Promise.resolve();
   const saveVersion=++maskSaveVersion;
+  document.documentElement.dataset.maskSaveRequestedVersion=String(saveVersion);
   const previous=maskSaveQueues.get(bone)||Promise.resolve();
   const next=previous.catch(()=>{}).then(async()=>{
     const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
