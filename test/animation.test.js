@@ -300,7 +300,7 @@ test("explicit pose and manual bone edits cancel stale animation frames", () => 
 test("applyPose rejects invalid or unknown entries without partially changing the rig", () => {
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
-  controller.applyPose({ head: { rotation: 9 }, tailBase: { rotation: 20 } });
+  controller.applyPose({ head: { rotation: 9 }, "tail-base": { rotation: 20 } });
   const beforeHead = controller.rig.getLocal("head");
   const beforeTail = controller.rig.getLocal("tail-base");
   assert.throws(() => controller.applyPose({
