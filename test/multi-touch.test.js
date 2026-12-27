@@ -15,8 +15,8 @@ test("each simultaneous touch pointer is counted independently", () => {
   const button = new FakeButton();
   let taps = 0;
   bindMultiTouchTap(button, () => taps++);
-  const firstFinger = { pointerType: "touch", pointerId: 1, preventDefault() { this.prevented = true; } };
-  const secondFinger = { pointerType: "touch", pointerId: 2, preventDefault() { this.prevented = true; } };
+  const firstFinger = { pointerType: "touch", pointerId: 1, button: 0, preventDefault() { this.prevented = true; } };
+  const secondFinger = { pointerType: "touch", pointerId: 2, button: 0, preventDefault() { this.prevented = true; } };
   button.fire("pointerdown", firstFinger);
   button.fire("pointerdown", secondFinger);
   assert.equal(taps, 2);
@@ -24,12 +24,15 @@ test("each simultaneous touch pointer is counted independently", () => {
   assert.equal(secondFinger.prevented, true);
 });
 
-test("pen and mouse work, keyboard clicks work, pointer compatibility clicks do not double count", () => {
+test("primary pen and mouse buttons work, secondary buttons are ignored", () => {
   const button = new FakeButton();
   let taps = 0;
   bindMultiTouchTap(button, () => taps++);
-  button.fire("pointerdown", { pointerType: "pen", preventDefault() {} });
-  button.fire("pointerdown", { pointerType: "mouse", preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "pen", button: 0, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 0, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "pen", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 1, preventDefault() {} });
   button.fire("click", { detail: 1 });
   button.fire("click", { detail: 0 });
   assert.equal(taps, 3);
@@ -39,9 +42,9 @@ test("unsupported pointer types are ignored and listeners can be removed", () =>
   const button = new FakeButton();
   let taps = 0;
   const unbind = bindMultiTouchTap(button, () => taps++);
-  button.fire("pointerdown", { pointerType: "unknown", preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "unknown", button: 0, preventDefault() {} });
   unbind();
-  button.fire("pointerdown", { pointerType: "touch", preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "touch", button: 0, preventDefault() {} });
   button.fire("click", { detail: 0 });
   assert.equal(taps, 0);
 });
