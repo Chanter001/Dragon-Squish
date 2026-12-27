@@ -158,6 +158,7 @@ try{
   assert.match(rejectionNotice,/尺寸 16×16/,"wrong-sized image should be rejected with its actual dimensions; notice: "+rejectionNotice);
   assert.equal(await page.locator("#canvas-count").innerText(),"2 / 35 层","wrong-sized image must not be accepted");
   const bones=["spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
+  const rigBones=["root","pelvis",...bones];
   await page.locator("#layer-files").setInputFiles(bones.map(name=>({name:name+".png",mimeType:"image/png",buffer:red})));
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
   assert.equal(await page.locator("#export-manifest").isDisabled(),false,"manifest export should unlock only after all 35 layers exist");
@@ -215,10 +216,11 @@ try{
   assert.deepEqual(draft.canvas,{width:1254,height:1254},"draft manifest canvas dimensions must be preserved");
   assert.equal(draft.status,"all-images-present-pivots-unverified","draft manifest must not claim pivots are verified");
   assert.equal(draft.layers.length,35,"draft manifest must describe all 35 bones");
-  for(let i=0;i<bones.length;i++){
+  assert.equal(rigBones.length,35,"smoke fixture must cover the complete 35-bone rig");
+  for(let i=0;i<rigBones.length;i++){
     const layer=draft.layers[i];
-    assert.equal(layer.bone,bones[i],"manifest bone order must match the editor rig at index "+i);
-    assert.equal(layer.src,"./assets/portrait-layers/"+bones[i]+".png","manifest asset path must match its ZIP PNG entry");
+    assert.equal(layer.bone,rigBones[i],"manifest bone order must match the editor rig at index "+i);
+    assert.equal(layer.src,"./assets/portrait-layers/"+rigBones[i]+".png","manifest asset path must match its ZIP PNG entry");
     assert.equal(layer.width,1254);assert.equal(layer.height,1254);
     assert.equal(layer.zIndex,i,"manifest z-order must be explicit and stable");
     assert.equal(layer.available,true,"manifest must mark every imported layer available");
