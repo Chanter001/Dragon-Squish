@@ -134,3 +134,41 @@ test("world matrices preserve affine shear from rotated non-uniform parent scale
   assert.ok(Math.abs(matrix.f - 10) < 1e-9);
   assert.equal(rig.getWorldMatrix("missing"), null);
 });
+
+
+test("affine matrix helpers compose and invert transforms", async () => {
+  const { multiplyAffineMatrices, invertAffineMatrix } = await import("../src/rig.js");
+  const transform = { a: 0, b: 2, c:: -3, d: 0, e: 7, f: -4 };
+  const inverse = invertAffineMatrix(transform);
+  const identity = multiplyAffineMatrices(transform, inverse);
+  for (const key of ["a", "b", "c", "d", "e", "f"]) {
+    const expected = key === "a" || key === "d" ? 1 : 0;
+    assert.ok(Math.abs(identity[key] - expected) < 1e-9, key);
+  }
+  assert.throws(() => invertAffineMatrix({ a: 1, b: 2, c: 2, d: 4, e: 0, f: 0 }), RangeError);
+  assert.throws(() => multiplyAffineMatrices({}, transform), TypeError);
+});
+
+test("relative world matrix maps a bone from its captured bind matrix", () => {
+  const rig = new SkeletonRig([
+    { name: "root", parent: null, x: 10, y: 20, rotation: 15, scaleX: 1.2, scaleY: 0.8 },
+    { name: "child", parent: "root", x: 5, y: 7, rotation: -8 }
+  ]);
+  const bind = rig.getWorldMatrix("child");
+  rig.setLocal("root", { x: 22, rotation: 31 });
+  const delta = rig.getRelativeWorldMatrix("child", bind);
+  const mappedBind = multiplyForTest(delta, bind);
+  const current = rig.getWorldMatrix("child");
+  for (const key of ["a", "b", "c", "d", "e", "f"]) assert.ok(Math.abs(mappedBind[key] - current[key]) < 1e-9, key);
+});
+
+function multiplyForTest(left, right) {
+  return {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    e: left.a * right.e + left.c * right.f + left.e,
+    f: left.b * right.e + left.d * right.f + left.f
+  };
+}
