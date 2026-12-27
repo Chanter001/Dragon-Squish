@@ -136,3 +136,14 @@ Stage 29 validation gate: **passed**.
 - ZIP import validates optional state fields strictly and restores them; older backups without these fields remain compatible with visible/100% defaults.
 - Mobile Chromium smoke exports a hidden root layer and a pelvis layer at 35% opacity, inspects the manifest values, restores the ZIP, and verifies the visibility checkbox and opacity control/label match.
 - Verified by GitHub Actions run 52154986431 (commit 909ef8a2262fd0db71b3acfb326fc0a2eecb7867), completed / success; the complete isolate-candidate job passed, including mobile Chromium ZIP visibility/opacity round-trip checks, game smoke, animation tests, and companion/cloud diagnostics.
+
+
+## Stage 30 — legacy backup compatibility and invalid layer-state rejection
+
+- Builds structurally valid stored ZIP fixtures with freshly calculated CRC-32 values so the tests exercise manifest semantics rather than ZIP corruption handling.
+- Removes the optional visibility and opacity fields from every layer in a legacy manifest and verifies import defaults to visible and 100% opacity.
+- Injects a non-boolean visibility value and an opacity value above 1 in separate valid archives; both imports must be rejected with field-specific errors.
+- Verifies rejected archives preserve the current 35-layer session, hidden root visibility, and pelvis opacity at 35%.
+- Verified by GitHub Actions run 52155515323 (commit 71dfd606b58e178e3b6289a685a2747c75945f90), completed / success; the complete isolate-candidate job passed, including game/editor mobile Chromium smoke, animation tests, and companion/cloud diagnostics.
+
+Stage 30 validation gate: **passed**.
