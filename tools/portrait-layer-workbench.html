@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="auditLayer">检查当前图层像素</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -137,6 +137,52 @@ $("auditLayer").onclick=()=>{
   const b=report.bounds,edges=Object.entries(report.touches).filter(([,yes])=>yes).map(([edge])=>edge);
   $("status").textContent=current+"：可见像素 "+report.visible+"（"+(report.ratio*100).toFixed(4)+"%）；范围 "+b.width+"×"+b.height+"，位置 ("+b.minX+","+b.minY+")；边缘接触："+(edges.length?edges.join("、"):"无")+"。边缘接触仅提示检查，不代表一定裁切。";
  }catch(err){$("status").textContent="当前图层像素检查失败："+err.message}
+};
+function buildLayerQualityReport(){
+ saveFields();
+ const layers=bones.map(([bone,parent])=>{
+  const s=state[bone],paintStrokes=(s.brushStrokes||[]).filter(st=>st.mode==="paint").length;
+  const eraseStrokes=(s.brushStrokes||[]).filter(st=>st.mode==="erase").length;
+  const hasSelection=s.polygons.length>0||paintStrokes>0;
+  const pixels=hasSelection?auditLayerPixels(bone):{visible:0,ratio:0,bounds:null,boundsAreaRatio:0,touches:{left:false,top:false,right:false,bottom:false}};
+  const warnings=[];
+  if(!hasSelection)warnings.push("missing-selection");
+  if(hasSelection&&pixels.visible===0)warnings.push("no-visible-pixels-after-mask");
+  if(pixels.visible>0&&pixels.visible<32)warnings.push("sparse-visible-pixels");
+  const touched=Object.entries(pixels.touches).filter(([,yes])=>yes).map(([edge])=>edge);
+  if(touched.length)warnings.push("touches-canvas-edge:"+touched.join(","));
+  return {
+   bone,parent,zIndex:s.zIndex,pivot:{x:s.pivotX,y:s.pivotY},
+   selection:{polygonCount:s.polygons.length,paintStrokeCount:paintStrokes,eraseStrokeCount:eraseStrokes,hasSelection},
+   pixels:{visible:pixels.visible,visibleRatio:pixels.ratio,boundsAreaRatio:pixels.boundsAreaRatio,bounds:pixels.bounds,touchesCanvasEdge:pixels.touches},
+   warnings
+  };
+ });
+ const warnings=layers.flatMap(layer=>layer.warnings.map(code=>({bone:layer.bone,code})));
+ return {
+  reportType:"dragon-squish-portrait-layer-quality",
+  schemaVersion:1,
+  generatedAt:new Date().toISOString(),
+  canvas:{width:W,height:H},
+  sourceImage:source.src,
+  summary:{
+   totalLayers:layers.length,
+   layersWithSelections:layers.filter(layer=>layer.selection.hasSelection).length,
+   layersWithVisiblePixels:layers.filter(layer=>layer.pixels.visible>0).length,
+   layersMissingSelections:layers.filter(layer=>!layer.selection.hasSelection).length,
+   warningCount:warnings.length
+  },
+  warnings,
+  layers
+ };
+}
+$("exportAudit").onclick=()=>{
+ try{
+  const report=buildLayerQualityReport();
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});
+  download(blob,"portrait-layer-quality-report.json");
+  $("status").textContent="已导出35层质量报告：已绘制 "+report.summary.layersWithSelections+"/"+report.summary.totalLayers+" 层，可见像素图层 "+report.summary.layersWithVisiblePixels+" 层，提醒 "+report.summary.warningCount+" 项。报告不代表美术完整性验收。";
+ }catch(err){$("status").textContent="质量报告导出失败："+err.message}
 };
 function auditCompositePixels(composite){
  const master=document.createElement("canvas");master.width=W;master.height=H;
