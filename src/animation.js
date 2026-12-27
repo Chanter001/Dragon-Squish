@@ -142,6 +142,9 @@ export class CharacterAnimationController {
       this.expressionOverlay.style.top = "50%";
       this.expressionOverlay.style.width = "100%";
       this.expressionOverlay.style.height = "100%";
+      // Keep facial reactions above every independently ordered PNG layer.
+      this.expressionOverlay.style.zIndex = "1000";
+      this.expressionOverlay.style.pointerEvents = "none";
       this.expressionOverlay.style.transformOrigin =
         `${pivotX / canvasWidth * 100}% ${pivotY / canvasHeight * 100}%`;
       this.expressionOverlay.style.transform =
