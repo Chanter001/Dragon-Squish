@@ -169,6 +169,31 @@ try {
   assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0);
   assert.deepEqual(pageErrors, [], "browser reported uncaught page errors");
 
+  // Verify the real 30-second deadline path without waiting half a minute:
+  // advance only this page's clock, let the production interval settle, then
+  // prove that the expired round rejects further input and can restart cleanly.
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "0"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#start-button").click();
+  await page.evaluate(() => {
+    window.__dragonOriginalDateNow = Date.now;
+    const startedAt = Date.now();
+    Date.now = () => startedAt + 30001;
+  });
+  await page.waitForFunction(() => document.querySelector("#squish-button")?.disabled === true, { timeout: 1500 });
+  assert.equal(await page.locator("#timer").innerText(), "0s", "expired round must display zero seconds");
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "000", "empty expired round must settle at zero");
+  await page.evaluate(() => {
+    if (window.__dragonOriginalDateNow) Date.now = window.__dragonOriginalDateNow;
+    delete window.__dragonOriginalDateNow;
+  });
+  await page.locator("#start-button").click();
+  assert.equal(await page.locator("#squish-button").isDisabled(), false, "a fresh round must be startable after expiry");
+  await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "002", "new round must accept taps normally");
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "0"));
+  await page.reload({ waitUntil: "networkidle" });
+
   // Exercise the portrait workbench in Chromium, including history, solo view and a real ZIP download.
   const workbench = await context.newPage();
   const workbenchErrors = [];
