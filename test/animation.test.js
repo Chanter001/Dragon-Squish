@@ -97,6 +97,41 @@ test("full-canvas layers use their own authored pivot and shared canvas sizing",
   assert.ok(element.style.transform.includes("matrix("));
 });
 
+
+test("full-canvas CSS pivot compensation preserves the exact centered rig affine transform", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  const element = { style: {} };
+  const geometry = { canvasWidth: 1254, canvasHeight: 1254, pivotX: 312, pivotY: 884 };
+  assert.equal(controller.registerBone("tail-base", element, null, geometry), true);
+  controller.setBoneTransform("tail-base", { rotation: 12, x: 7, y: -3 });
+
+  const match = /matrix\\(([^)]+)\\)/.exec(element.style.transform);
+  assert.ok(match, element.style.transform);
+  const [a, b, c, d, cssX, cssY] = match[1].split(",").map(Number);
+  const px = geometry.pivotX - geometry.canvasWidth / 2;
+  const py = geometry.pivotY - geometry.canvasHeight / 2;
+  const effectiveX = cssX + px - a * px - c * py;
+  const effectiveY = cssY + py - b * px - d * py;
+  const bind = controller.bones.get("tail-base").bind;
+  const world = controller.rig.getWorld("tail-base");
+  const determinant = bind.a * bind.d - bind.b * bind.c;
+  const ia = bind.d / determinant;
+  const ib = -bind.b / determinant;
+  const ic = -bind.c / determinant;
+  const id = bind.a / determinant;
+  const expectedA = world.a * ia + world.c * ib;
+  const expectedB = world.b * ia + world.d * ib;
+  const expectedC = world.a * ic + world.c * id;
+  const expectedD = world.b * ic + world.d * id;
+  const expectedX = world.x - expectedA * bind.x - expectedC * bind.y;
+  const expectedY = world.y - expectedB * bind.x - expectedD * bind.y;
+  for (const [actual, expected] of [
+    [a, expectedA], [b, expectedB], [c, expectedC], [d, expectedD],
+    [effectiveX, expectedX], [effectiveY, expectedY]
+  ]) assert.ok(Math.abs(actual - expected) < 1e-5, `expected ${expected}, got ${actual}`);
+});
+
 test("full-canvas layer geometry rejects invalid pivots", () => {
   globalThis.window = { matchMedia: () => ({ matches: true }) };
   const controller = new CharacterAnimationController({ classList: new FakeClassList() });
