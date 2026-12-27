@@ -112,7 +112,7 @@ try {
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   assert.deepEqual(
     await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
-    ["encourage", "full"]
+    ["encourage", "standard", "full"]
   );
   await page.reload({ waitUntil: "networkidle" });
   await page.locator('[data-reward="full"]').click();
