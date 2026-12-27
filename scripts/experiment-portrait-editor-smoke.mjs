@@ -93,6 +93,12 @@ try{
   const transformAfter=await page.locator("#mask-preview").evaluate(c=>getComputedStyle(c).transform);
   assert.notEqual(transformAfter,transformBefore,"pan drag should translate the mask canvas");
   await page.locator("#mask-pan").click();
+  // Page reload intentionally clears in-memory layers; restore the two fixtures before testing rejection.
+  await page.locator("#layer-files").setInputFiles([
+    {name:"root.png",mimeType:"image/png",buffer:red},
+    {name:"pelvis.png",mimeType:"image/png",buffer:blue}
+  ]);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="2 / 35 层");
   await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:small});
   await page.waitForFunction(()=>{const text=document.querySelector("#notice")?.textContent||"";return text.includes("尺寸 16×16")||text.includes("无法解码")||text.includes("文件名不匹配");});
   const rejectionNotice=await page.locator("#notice").innerText();
