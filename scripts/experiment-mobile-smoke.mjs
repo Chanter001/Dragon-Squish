@@ -59,7 +59,23 @@ try {
     events: window.__tapEvents
   }))));
   assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
-  assert.match(await page.locator("#total-score").innerText(), /502/);
+
+  // Exercise two simultaneous physical touch points in mobile Chromium.
+  const tapBox = await page.locator("#squish-button").boundingBox();
+  const touchSession = await context.newCDPSession(page);
+  const touchX = tapBox.x + tapBox.width / 2;
+  const touchY = tapBox.y + tapBox.height / 2;
+  await touchSession.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      { id: 11, x: touchX - 12, y: touchY },
+      { id: 12, x: touchX + 12, y: touchY }
+    ]
+  });
+  await touchSession.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touchSession.detach();
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "008", "two simultaneous touches must each add exactly two points");
+  assert.match(await page.locator("#total-score").innerText(), /506/);
   assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="encourage"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
@@ -74,7 +90,7 @@ try {
     ["encourage"]
   );
   await page.reload({ waitUntil: "networkidle" });
-  assert.match((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), /502/);
+  assert.match((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), /506/);
   await page.locator('[data-reward="encourage"]').click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   await page.locator("#reward-dialog-close").click();
