@@ -162,11 +162,17 @@ try {
   );
   await observer.close();
 
-  // Exercise the 1,000-point unlock and ensure unfinished artwork is not faked.
+  // Reload once so this tab's in-memory score matches the threshold fixture.
+  // A long smoke run may also have ended the previous round and opened its result dialog.
   await page.reload({ waitUntil: "networkidle" });
-  await page.reload({ waitUntil: "networkidle" });
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "998");
+  if (await page.locator("#round-result-dialog").evaluate(el => el.open)) {
+    await page.locator("#round-result-close").click();
+  }
   await page.locator("#start-button").click();
+  assert.equal(await page.locator("#squish-button").isDisabled(), false, "threshold round should start before tapping");
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1000");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="standard"]').click();
