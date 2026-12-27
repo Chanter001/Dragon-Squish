@@ -85,12 +85,12 @@ try{
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   const previewCanvasBefore=await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png"));
-  await page.locator("[data-mask-background=light]").click();
+  await page.locator("button[data-mask-background=light]").click();
   assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"light","light preview background should be selected");
-  assert.equal(await page.locator("[data-mask-background=light]").getAttribute("aria-pressed"),"true");
-  await page.locator("[data-mask-background=dark]").click();
+  assert.equal(await page.locator("button[data-mask-background=light]").getAttribute("aria-pressed"),"true");
+  await page.locator("button[data-mask-background=dark]").click();
   assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"dark","dark preview background should be selected");
-  await page.locator("[data-mask-background=checker]").click();
+  await page.locator("button[data-mask-background=checker]").click();
   assert.equal(await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png")),previewCanvasBefore,"preview background switching must not alter mask canvas pixels");
   let maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"master portrait should initialize an opaque mask draft at a verified source pixel");
