@@ -9,16 +9,13 @@ function pngCrc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
     crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) {
-      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-    }
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// Validate the PNG chunk envelope, not just the 8-byte signature and IHDR prefix.
-// This catches truncated files, missing image data, malformed chunk lengths,
-// and data appended after IEND before the asset enters the portrait pipeline.
+// Validate chunk boundaries, CRCs, IHDR semantics, contiguous IDAT data,
+// and the terminal IEND marker. This is structural validation, not full decode.
 export function inspectPng(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
       !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
@@ -28,25 +25,49 @@ export function inspectPng(bytes) {
   let height;
   let sawHeader = false;
   let sawImageData = false;
+  let endedImageData = false;
   let sawEnd = false;
 
   while (offset + 12 <= bytes.length) {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString("ascii", offset + 4, offset + 8);
     const chunkEnd = offset + 12 + length;
-    if (chunkEnd > bytes.length) return null;
+    if (chunkEnd > bytes.length || !/^[A-Za-z]{4}$/.test(type)) return null;
+
+    const expectedCrc = bytes.readUInt32BE(offset + 8 + length);
+    const actualCrc = pngCrc32(bytes.subarray(offset + 4, offset + 8 + length));
+    if (expectedCrc !== actualCrc) return null;
 
     if (!sawHeader) {
       if (type !== "IHDR" || length !== 13) return null;
       width = bytes.readUInt32BE(offset + 8);
       height = bytes.readUInt32BE(offset + 12);
-      if (width === 0 || height === 0) return null;
+      const bitDepth = bytes[offset + 16];
+      const colorType = bytes[offset + 17];
+      const compression = bytes[offset + 18];
+      const filter = bytes[offset + 19];
+      const interlace = bytes[offset + 20];
+      const legalDepths = {
+        0: [1, 2, 4, 8, 16],
+        2: [8, 16],
+        3: [1, 2, 4, 8],
+        4: [8, 16],
+        6: [8, 16]
+      };
+      if (width === 0 || height === 0 || !legalDepths[colorType]?.includes(bitDepth) ||
+          compression !== 0 || filter !== 0 || ![0, 1].includes(interlace)) return null;
       sawHeader = true;
     } else if (type === "IHDR") {
       return null;
     }
 
-    if (type === "IDAT") sawImageData = true;
+    if (type === "IDAT") {
+      if (endedImageData) return null;
+      sawImageData = true;
+    } else if (sawImageData && type !== "IEND") {
+      endedImageData = true;
+    }
+
     if (type === "IEND") {
       if (length !== 0 || !sawImageData || chunkEnd !== bytes.length) return null;
       sawEnd = true;
