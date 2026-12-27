@@ -162,6 +162,9 @@ try{
   await page.locator("#layer-files").setInputFiles(bones.map(name=>({name:name+".png",mimeType:"image/png",buffer:red})));
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
   assert.equal(await page.locator("#export-manifest").isDisabled(),false,"manifest export should unlock only after all 35 layers exist");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#pivot-x").fill("123");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#pivot-y").fill("456");await page.locator("#pivot-y").dispatchEvent("change");
   const zipPromise=page.waitForEvent("download");
   await page.locator("#export-zip").click();
   const zipDownload=await zipPromise,zipPath=await zipDownload.path();
@@ -225,6 +228,15 @@ try{
     assert.equal(layer.zIndex,i,"manifest z-order must be explicit and stable");
     assert.equal(layer.available,true,"manifest must mark every imported layer available");
   }
+  // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
+  await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
+  assert.match(await page.locator("#notice").innerText(),/ZIP 备份恢复完成/,"ZIP restore should report a successful recovery");
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
