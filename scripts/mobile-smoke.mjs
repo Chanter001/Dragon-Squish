@@ -353,14 +353,16 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
       pivotX: 627, pivotY: 627, zIndex: index
     };
   });
-  const completePath = join(importDir, "complete.json");
+  const completeDir = mkdtempSync(join(tmpdir(), "dragon-squish-complete-export-"));
+  try {
+  const completePath = join(completeDir, "complete.json");
   writeFileSync(completePath, JSON.stringify(completeProject));
   await workbench.locator("#import").setInputFiles(completePath);
   await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("35 个骨骼"));
   const completeDownloadPromise = workbench.waitForEvent("download");
   await workbench.locator("#exportAll").click();
   const completeDownload = await completeDownloadPromise;
-  const completeZipPath = join(importDir, "complete-portrait.zip");
+  const completeZipPath = join(completeDir, "complete-portrait.zip");
   await completeDownload.saveAs(completeZipPath);
   const completeVerify = spawnSync("python3", ["-c", `
 import json, sys, zipfile, struct
@@ -393,6 +395,9 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
 `, completeZipPath], { encoding: "utf8" });
   assert.equal(completeVerify.status, 0, completeVerify.stderr || completeVerify.stdout);
   assert.match(await workbench.locator("#status").innerText(), /包含正式 Manifest/);
+  } finally {
+    rmSync(completeDir, { recursive: true, force: true });
+  }
 
   // The history stack is capped at 80 undoable edits, even after many pointer actions.
   for (let i = 0; i < 82; i++) {
