@@ -263,6 +263,8 @@ test("game starts idle motion only after portrait layer loading settles", async 
   const registration = game.indexOf('ui.character.querySelectorAll("[data-bone]")');
   assert.ok(load >= 0 && ready > load, "idle must start after the asynchronous portrait loader");
   assert.ok(registration < load && load < ready, "static rig anchors register before layer loading and idle startup");
-  assert.equal((game.match(/animation\.startIdleLoop\(\)/g) ?? []).length, 1,
-    "there must be one deferred idle startup, not an eager startup");
+  const idleCalls = [...game.matchAll(/animation\.startIdleLoop\(\)/g)].map(match => match.index);
+  assert.equal(idleCalls.length, 2, "one deferred initial startup and one round-reset restart");
+  assert.ok(idleCalls[0] > ready && idleCalls[1] > idleCalls[0],
+    "neither idle startup may run before the portrait loader settles");
 });
