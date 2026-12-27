@@ -34,3 +34,8 @@ The editor versions each bone's in-flight manual save. If a layer is removed or 
 ## Re-importing the same bone
 
 If multiple PNG files for the same bone are imported in quick succession, the latest import request wins. Earlier asynchronous reads or image decodes are discarded if a newer request for that bone has started; any stale decoded bitmap is closed instead of being installed. This prevents a slower older file from unexpectedly replacing the newer artwork.
+
+
+## ZIP restore versus PNG imports
+
+ZIP restoration and standalone PNG imports share a batch generation. A newer import request cancels any older ZIP restore before it can replace the current layer set; the staged ZIP resources are released. Starting a ZIP also invalidates any in-flight single-bone PNG imports so an older decode cannot mutate the restored session. A mobile Chromium regression test covers this interleaving and verifies that a later full ZIP roundtrip still succeeds.
