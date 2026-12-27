@@ -3,7 +3,7 @@ const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right
 const layers=new Map();
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null;
-let maskZoom=1,maskPanX=0,maskPanY=0;
+let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
 const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
 const HISTORY_LIMIT=20;
 const MASK_DB_NAME="dragon-portrait-mask-drafts";
@@ -129,31 +129,42 @@ async function importFiles(files){
 }
 
 async function loadMaskForSelected(){
-  if(!selected){note("请先在骨骼列表中选择一个部位。",true);return;}
+  const bone=selected,loadVersion=++maskLoadVersion;
+  if(!bone){note("请先在骨骼列表中选择一个部位。",true);return;}
+  const isCurrent=()=>loadVersion===maskLoadVersion&&selected===bone;
   try{
-    if(!master)master=await createImageBitmap(await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob());
-    if(!maskDrafts.has(selected)){
+    if(!master){
+      const source=await(await fetch("./assets/银白龙姬与云灵伙伴(2).png")).blob();
+      const bitmap=await createImageBitmap(source);
+      if(!master)master=bitmap;else bitmap.close?.();
+    }
+    if(!isCurrent())return;
+    if(!maskDrafts.has(bone)){
       const draft=document.createElement("canvas");draft.width=WIDTH;draft.height=HEIGHT;
       const draftCtx=draft.getContext("2d",{alpha:true});
-      const saved=await readSavedMaskDraft(selected);
+      const saved=await readSavedMaskDraft(bone);
+      if(!isCurrent())return;
       if(saved?.blob){
         const bitmap=await createImageBitmap(saved.blob);
-        draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);bitmap.close?.();
+        try{draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);}finally{bitmap.close?.();}
       }else{
-        const existing=layers.get(selected);
+        const existing=layers.get(bone);
         if(existing?.blob){
           const bitmap=await createImageBitmap(existing.blob);
-          draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);bitmap.close?.();
+          try{draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);}finally{bitmap.close?.();}
         }else draftCtx.drawImage(master,0,0,WIDTH,HEIGHT);
       }
-      maskDrafts.set(selected,draft);
+      if(!isCurrent())return;
+      maskDrafts.set(bone,draft);
     }
-    maskDraft=maskDrafts.get(selected);
+    if(!isCurrent())return;
+    maskDraft=maskDrafts.get(bone);
     renderMaskPreview();
     $("mask-save").disabled=false;
-    const saved=await readSavedMaskDraft(selected);
-    note("已载入 "+selected+" 的遮罩草稿。"+(saved?.savedAt?"已恢复本机自动保存版本。":"首次编辑时会自动保存到本机。"));
-  }catch(error){note("无法载入遮罩底图："+error.message,true);}
+    const saved=await readSavedMaskDraft(bone);
+    if(!isCurrent())return;
+    note("已载入 "+bone+" 的遮罩草稿。"+(saved?.savedAt?"已恢复本机自动保存版本。":"首次编辑时会自动保存到本机。"));
+  }catch(error){if(isCurrent())note("无法载入遮罩底图："+error.message,true);}
 }
 function renderMaskPreview(){
   maskPreviewCtx.clearRect(0,0,WIDTH,HEIGHT);
@@ -183,16 +194,21 @@ function paintMask(event){
   renderMaskPreview();
 }
 async function saveMaskDraft(){
-  if(!selected||!maskDraft)return;
-  const blob=await new Promise(resolve=>maskDraft.toBlob(resolve,"image/png"));
-  if(!blob){note("遮罩 PNG 编码失败。",true);return;}
-  try{await persistMaskDraft(selected,maskDraft);}catch(error){note("图层可导出，但本机自动保存失败："+error.message,true);}
+  const bone=selected,draft=maskDraft;
+  if(!bone||!draft)return;
+  const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
+  if(!blob)throw new Error("遮罩 PNG 编码失败");
+  let persistenceError=null;
+  try{await persistMaskDraft(bone,draft);}catch(error){persistenceError=error;}
   const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
-  const old=layers.get(selected);
+  const old=layers.get(bone);
+  const url=URL.createObjectURL(blob);
   revoke(old);old?.bitmap.close?.();
-  layers.set(selected,{bone:selected,blob,bitmap,url:URL.createObjectURL(blob),visible:old?.visible??true,opacity:old?.opacity??1,pivotX:old?.pivotX??627,pivotY:old?.pivotY??627});
+  layers.set(bone,{bone,blob,bitmap,url,visible:old?.visible??true,opacity:old?.opacity??1,pivotX:old?.pivotX??627,pivotY:old?.pivotY??627});
   render();
-  note("已保存 "+selected+" 的透明 PNG。请检查边缘与遮挡区域；Pivot 仍需单独校准。");
+  if(selected===bone&&maskDraft===draft){
+    note(persistenceError?"图层已保存，但本机自动保存失败："+persistenceError.message:"已保存 "+bone+" 的透明 PNG。请检查边缘与遮挡区域；Pivot 仍需单独校准。",!!persistenceError);
+  }
 }
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
