@@ -114,3 +114,13 @@ Stage 17 validation gate: **passed**.
 - Mobile Chromium smoke mutates the root pivot to an out-of-canvas value, recomputes both ZIP CRC fields, and verifies rejection preserves the existing 35 layers and pivot values.
 
 - Verified by GitHub Actions run 52153739078 (commit 23369470c00f1b40c61611d8b6695408e28213f2), completed / success; the complete isolate-candidate job passed, including mobile Chromium semantic-manifest rejection and atomic-state preservation.\n\nStage 27 validation gate: **passed**.
+
+
+## Stage 28 — restored-session ownership and UI consistency
+
+- Keeps the previous layer map, order, selected bone, object URLs, and decoded bitmaps alive until the staged ZIP session has rendered successfully.
+- If rendering the staged session throws, restores the previous in-memory session and attempts to redraw it; staged object URLs and bitmaps are then released by the failure cleanup path.
+- Transfers resource ownership only after successful rendering, then releases the previous session's object URLs and decoded bitmaps.
+- Mobile Chromium smoke verifies that ZIP restore immediately selects the first canonical bone and that the selected-name display, layer-list selection, and restored pivot controls agree before any manual reselection.
+- Also retains the full-size composite PNG, 35-layer manifest, selected-layer byte-exact export, and malformed-ZIP atomic-preservation checks.
+- Validation: pending GitHub Actions run.
