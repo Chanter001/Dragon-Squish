@@ -187,7 +187,9 @@ try {
     if (window.__dragonOriginalDateNow) Date.now = window.__dragonOriginalDateNow;
     delete window.__dragonOriginalDateNow;
   });
-  await page.locator("#start-button").click();
+  assert.equal(await page.locator("#round-result-dialog").evaluate(el => el.open), true, "round expiry must show the result dialog");
+  await page.locator("#round-result-restart").click();
+  assert.equal(await page.locator("#round-result-dialog").evaluate(el => el.open), false, "restart action must close the result dialog");
   assert.equal(await page.locator("#squish-button").isDisabled(), false, "a fresh round must be startable after expiry");
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002", "new round must accept taps normally");
