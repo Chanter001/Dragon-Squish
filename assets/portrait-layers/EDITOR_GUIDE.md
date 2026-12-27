@@ -49,3 +49,8 @@ When ZIP export starts, the editor immediately captures a consistent snapshot of
 ## Mask draft invalidation after layer replacement
 
 Replacing a bone's PNG clears that bone's in-memory mask draft, undo/redo history, pending mask load, and saved local IndexedDB draft. A successful full ZIP restore clears prior mask editor state for all bones after the new session has rendered. Reload the mask source after importing a replacement before continuing to erase/restore or save. This prevents stale mask pixels from overwriting newly imported artwork.
+
+
+## Import validation and concurrent files
+
+A PNG import is not allowed to supersede an in-progress valid import until its file header, PNG signature, and full-canvas dimensions (1254×1254) have passed validation. A rejected same-bone file therefore cannot silently cancel a valid file that is still decoding. When multiple valid imports target the same bone, the newest valid request wins.
