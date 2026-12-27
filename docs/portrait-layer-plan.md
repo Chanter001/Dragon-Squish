@@ -65,3 +65,8 @@ Until then, the single master portrait remains the only displayed character artw
 - Stage 39 invalidates a bone's in-memory mask draft, undo/redo history, pending mask loads, and persisted IndexedDB draft whenever a standalone PNG replaces that bone. A successful ZIP restore invalidates the prior mask editor state for all bones after the restored session renders successfully. This prevents an old mask canvas from being saved over a newly imported layer.
 - Regression coverage loads a blue root mask draft, replaces the root layer with a red PNG, verifies stale save/undo/redo controls are disabled, reloads the mask from the new layer, saves it, and checks the exported pixel remains red. Existing ZIP restore and export checks also pass.
 - Latest verified Stage 39 run: [52162425900](https://github.com/Chanter001/Dragon-Squish/actions/runs/52162425900) — completed successfully.
+
+
+- Stage 40 hardens concurrent per-bone PNG imports: a file only supersedes an in-flight import after its PNG signature and 1254×1254 dimensions have been validated. Rejected files (including malformed headers, unreadable files, and wrong dimensions) no longer invalidate a valid decode already in progress. A monotonically increasing request token still ensures the newest valid same-bone import wins.
+- Regression test gates a valid blue root PNG during bitmap decoding, submits a rejected 16×16 root PNG, then releases the valid decode and verifies the blue layer is committed. The baseline fixture is restored before subsequent tests.
+- Verified Stage 40 Actions run: [52163186830](https://github.com/Chanter001/Dragon-Squish/actions/runs/52163186830) — completed / success.
