@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -105,11 +105,36 @@ function buildComposite(){
  return out;
 }
 $("previewComposite").onclick=()=>{
+ if(previewComposite){previewComposite=false;$("previewComposite").setAttribute("aria-pressed","false");$("status").textContent="已返回原图工作视图。";redraw();return}
  try{
   compositeCanvas=buildComposite();previewComposite=true;previewLayer=false;
   $("previewComposite").setAttribute("aria-pressed","true");$("previewLayer").setAttribute("aria-pressed","false");
   $("status").textContent="35层已按 Z 顺序拼合预览。请检查轮廓、接缝、缺损和遮挡；这不是自动视觉验收。";redraw();
  }catch(err){$("status").textContent="暂不能拼合预览："+err.message}
+};
+function auditCompositePixels(composite){
+ const master=document.createElement("canvas");master.width=W;master.height=H;
+ const mc=master.getContext("2d",{willReadFrequently:true});mc.drawImage(source,0,0,W,H);
+ const cc=composite.getContext("2d",{willReadFrequently:true});
+ const original=mc.getImageData(0,0,W,H).data;
+ const rebuilt=cc.getImageData(0,0,W,H).data;
+ let sourceVisible=0,missing=0,mismatch=0;
+ for(let i=0;i<original.length;i+=4){
+  if(original[i+3]>0){
+   sourceVisible++;
+   if(rebuilt[i+3]===0)missing++;
+   if(Math.abs(original[i]-rebuilt[i])>2||Math.abs(original[i+1]-rebuilt[i+1])>2||Math.abs(original[i+2]-rebuilt[i+2])>2||Math.abs(original[i+3]-rebuilt[i+3])>2)mismatch++;
+  }else if(rebuilt[i+3]>0){mismatch++}
+ }
+ return {sourceVisible,missing,mismatch,coverage:sourceVisible?((sourceVisible-missing)/sourceVisible*100):100};
+}
+$("auditComposite").onclick=()=>{
+ try{
+  if(!compositeCanvas)compositeCanvas=buildComposite();
+  const report=auditCompositePixels(compositeCanvas);
+  const percent=report.coverage.toFixed(3);
+  $("status").textContent="拼合覆盖检查：原图可见像素 "+report.sourceVisible+"；未覆盖 "+report.missing+"；像素差异 "+report.mismatch+"；覆盖率 "+percent+"%。差异需结合图像人工判断，不能替代遮挡区域补画检查。";
+ }catch(err){$("status").textContent="拼合覆盖检查失败："+err.message}
 };
 $("exportComposite").onclick=()=>{
  try{
