@@ -262,7 +262,7 @@ try{
   const manifestStart=manifestEntry.local+30+invalidPivotZip.readUInt16LE(manifestEntry.local+26)+invalidPivotZip.readUInt16LE(manifestEntry.local+28);
   const manifestLength=invalidPivotZip.readUInt32LE(manifestEntry.local+18);
   const manifestText=invalidPivotZip.subarray(manifestStart,manifestStart+manifestLength).toString("utf8");
-  const invalidManifestText=manifestText.replace('"pivotX": 123','"pivotX": 9999');
+  const invalidManifestText=manifestText.replace('"pivotX": 123','"pivotX": -12');
   assert.notEqual(invalidManifestText,manifestText,"fixture must locate the non-default root pivot field");
   const invalidManifestBytes=Buffer.from(invalidManifestText,"utf8");
   assert.equal(invalidManifestBytes.length,manifestLength,"pivot mutation must preserve manifest byte length");
