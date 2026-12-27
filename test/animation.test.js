@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CharacterAnimationController } from "../src/animation.js";
+import { CharacterAnimationController, sampleIdlePose } from "../src/animation.js";
 
 class FakeClassList {
   values = new Set();
@@ -420,4 +420,68 @@ test("unknown animation states are rejected without changing the current pose", 
   assert.throws(() => controller.animateTo("fly", 100), /Unknown animation state/);
   assert.deepEqual(controller.rig.getLocal("head"), before);
   controller.reset();
+});
+
+
+test("idle pose sampling stays subtle, deterministic and periodic", () => {
+  const first = sampleIdlePose(0);
+  const repeated = sampleIdlePose(0);
+  const cycle = sampleIdlePose(3800);
+  assert.deepEqual(first, repeated);
+  assert.ok(Math.abs(first.spine.y - cycle.spine.y) < 1e-9);
+  assert.ok(Math.abs(first.spine.y) <= 0.8);
+  assert.ok(Math.abs(first["tail-tip"].rotation) <= 3.2);
+  assert.ok(Math.abs(first.companion.y) <= 2.1);
+  assert.throws(() => sampleIdlePose(Number.NaN), TypeError);
+});
+
+test("idle loop updates registered bones once per frame and stops cleanly", () => {
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const previousRequest = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  let nextId = 1;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.document = { hidden: false, addEventListener() {} };
+  globalThis.requestAnimationFrame = callback => {
+    const id = nextId++;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    controller.reducedMotion = false;
+    const spine = { style: {} };
+    controller.registerBone("spine", spine);
+    assert.equal(controller.startIdleLoop(), true);
+    assert.equal(controller.startIdleLoop(), false);
+    assert.equal(frames.size, 1);
+    const [id, tick] = [...frames.entries()][0];
+    frames.delete(id);
+    tick(950);
+    assert.equal(frames.size, 1);
+    assert.notEqual(controller.rig.getLocal("spine").y, -34);
+    assert.ok(spine.style.transform.includes("matrix("));
+    controller.stopIdleLoop();
+    assert.equal(frames.size, 0);
+    assert.equal(controller.idleLoopActive, false);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+    if (previousCancel === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = previousCancel;
+  }
+});
+
+test("reduced motion disables the continuous idle loop", () => {
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+  assert.equal(controller.startIdleLoop(), false);
+  assert.equal(controller.idleLoopActive, false);
 });
