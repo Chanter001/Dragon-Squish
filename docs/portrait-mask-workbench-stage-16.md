@@ -118,9 +118,11 @@ Stage 17 validation gate: **passed**.
 
 ## Stage 28 — restored-session ownership and UI consistency
 
+Stage 28 validation gate: **passed**.
+
 - Keeps the previous layer map, order, selected bone, object URLs, and decoded bitmaps alive until the staged ZIP session has rendered successfully.
 - If rendering the staged session throws, restores the previous in-memory session and attempts to redraw it; staged object URLs and bitmaps are then released by the failure cleanup path.
 - Transfers resource ownership only after successful rendering, then releases the previous session's object URLs and decoded bitmaps.
 - Mobile Chromium smoke verifies that ZIP restore immediately selects the first canonical bone and that the selected-name display, layer-list selection, and restored pivot controls agree before any manual reselection.
 - Also retains the full-size composite PNG, 35-layer manifest, selected-layer byte-exact export, and malformed-ZIP atomic-preservation checks.
-- Validation: pending GitHub Actions run.
+- Verified by GitHub Actions run 52154290021 (commit 9d7b053874770d5dd0e1437132ccca4894c14f5a), completed / success; the complete isolate-candidate job passed, including the mobile Chromium editor smoke, game smoke, animation tests, and companion/cloud diagnostics.
