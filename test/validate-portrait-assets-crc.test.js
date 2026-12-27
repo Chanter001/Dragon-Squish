@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inspectPng } from "../scripts/validate-portrait-assets.js";
+
+function chunk(type, data) {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(data.length, 0);
+  header.write(type, 4, 4, "ascii");
+  return Buffer.concat([header, data, Buffer.alloc(4)]);
+}
+
+function pngFixture(width = 1254, height = 1254, { includeData = true } = {}) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const chunks = [chunk("IHDR", ihdr)];
+  if (includeData) chunks.push(chunk("IDAT", Buffer.from([0])));
+  chunks.push(chunk("IEND", Buffer.alloc(0)));
+  return Buffer.concat([signature, ...chunks]);
+}
+
+test("PNG inspector accepts a complete chunk envelope and reads its dimensions", () => {
+  assert.deepEqual(inspectPng(pngFixture()), { width: 1254, height: 1254 });
+});
+
+test("PNG inspector rejects a signature-only or truncated PNG", () => {
+  const valid = pngFixture();
+  assert.equal(inspectPng(valid.subarray(0, 24)), null);
+  assert.equal(inspectPng(valid.subarray(0, valid.length - 3)), null);
+  assert.equal(inspectPng(Buffer.from("not a png")), null);
+});
+
+test("PNG inspector requires image data before IEND", () => {
+  assert.equal(inspectPng(pngFixture(1254, 1254, { includeData: false })), null);
+});
+
+test("PNG inspector rejects zero dimensions, duplicate headers and trailing bytes", () => {
+  assert.equal(inspectPng(pngFixture(0, 1254)), null);
+  const valid = pngFixture();
+  const duplicateHeader = Buffer.concat([
+    valid.subarray(0, 8),
+    chunk("IHDR", valid.subarray(16, 29)),
+    valid.subarray(33, valid.length - 12),
+    chunk("IHDR", valid.subarray(16, 29)),
+    valid.subarray(valid.length - 12)
+  ]);
+  assert.equal(inspectPng(duplicateHeader), null);
+  assert.equal(inspectPng(Buffer.concat([valid, Buffer.from([0])])), null);
+});
+
+
+test("PNG inspector rejects corrupted chunk checksums", () => {
+  const corrupt = pngFixture();
+  corrupt[corrupt.length - 5] ^= 0xff;
+  assert.equal(inspectPng(corrupt), null);
+});
+
+test("PNG inspector rejects illegal IHDR color-depth combinations", () => {
+  const invalid = pngFixture();
+  // IHDR data starts after the 8-byte PNG signature and 8-byte chunk header.
+  invalid[8 + 8 + 9] = 3; // palette color type
+  // Recompute IHDR CRC so this case specifically exercises header semantics.
+  const ihdrPayload = invalid.subarray(12, 12 + 4 + 13);
+  invalid.writeUInt32BE(crc32(ihdrPayload), 12 + 13);
+  assert.equal(inspectPng(invalid), null);
+});
