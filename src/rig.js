@@ -99,6 +99,7 @@ export class SkeletonRig {
   setLocal(name, transform = {}) {
     const bone = this.bones.get(name);
     if (!bone) return false;
+    // Validate the complete patch before mutating anything.
     for (const key of TRANSFORM_KEYS) {
       if (transform[key] === undefined) continue;
       if (!Number.isFinite(transform[key])) {
@@ -107,7 +108,9 @@ export class SkeletonRig {
       if ((key === "scaleX" || key === "scaleY") && transform[key] === 0) {
         throw new RangeError(`Bone ${name} cannot have zero ${key}`);
       }
-      bone.local[key] = transform[key];
+    }
+    for (const key of TRANSFORM_KEYS) {
+      if (transform[key] !== undefined) bone.local[key] = transform[key];
     }
     return true;
   }
