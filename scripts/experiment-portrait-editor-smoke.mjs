@@ -165,6 +165,13 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("123");await page.locator("#pivot-x").dispatchEvent("change");
   await page.locator("#pivot-y").fill("456");await page.locator("#pivot-y").dispatchEvent("change");
+  // Preserve non-default visibility and opacity in the portable ZIP manifest.
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.locator("#layer-opacity").fill("35");
+  await page.locator("#layer-opacity").dispatchEvent("input");
+  assert.equal(await page.locator("#opacity-value").innerText(),"35%");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"root visibility fixture should be hidden before backup");
   const zipPromise=page.waitForEvent("download");
   await page.locator("#export-zip").click();
   const zipDownload=await zipPromise,zipPath=await zipDownload.path();
@@ -219,6 +226,10 @@ try{
   assert.deepEqual(draft.canvas,{width:1254,height:1254},"draft manifest canvas dimensions must be preserved");
   assert.equal(draft.status,"all-images-present-pivots-unverified","draft manifest must not claim pivots are verified");
   assert.equal(draft.layers.length,35,"draft manifest must describe all 35 bones");
+  assert.equal(draft.layers[0].visible,false,"manifest should persist hidden root visibility");
+  assert.equal(draft.layers[0].opacity,1,"manifest should persist root opacity");
+  assert.equal(draft.layers[1].visible,true,"manifest should persist visible pelvis state");
+  assert.equal(draft.layers[1].opacity,0.35,"manifest should persist pelvis opacity");
   assert.equal(rigBones.length,35,"smoke fixture must cover the complete 35-bone rig");
   for(let i=0;i<rigBones.length;i++){
     const layer=draft.layers[i];
@@ -236,7 +247,12 @@ try{
   assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should expose the restored root pivot X immediately");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should expose the restored root pivot Y immediately");
-  assert.match(await page.locator("#layer-list .layer-row.selected button").innerText(),/^root$/,"layer-list selection should match the restored selected bone");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"ZIP restore should preserve hidden root visibility");
+  assert.equal(await page.locator("#layer-list .layer-row.selected button").innerText(),"root","layer-list selection should match the restored selected bone");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","ZIP restore should preserve pelvis opacity in the settings control");
+  assert.equal(await page.locator("#opacity-value").innerText(),"35%","opacity label should match restored layer metadata");
+  await page.getByRole("button",{name:"root",exact:true}).click();
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
