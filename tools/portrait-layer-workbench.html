@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="exportOverlapAudit">导出拼合与重叠报告</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -240,6 +240,25 @@ function auditCompositeOverlap(){
   distribution
  };
 }
+function buildCompositeQualityReport(){
+ if(!compositeCanvas)compositeCanvas=buildComposite();
+ return {
+  reportType:"dragon-squish-composite-overlap-audit",
+  schemaVersion:1,
+  generatedAt:new Date().toISOString(),
+  canvas:{width:W,height:H},
+  coverage:auditCompositePixels(compositeCanvas),
+  overlap:auditCompositeOverlap(),
+  limitations:["像素重叠可能是正常的骨骼遮挡，不自动判定为错误。","像素覆盖和重叠统计不能识别所有接缝、缺失区域或被遮挡后需要补画的内容。","请结合Z顺序、拼合预览和原图人工复核。"]
+ };
+}
+$("exportOverlapAudit").onclick=()=>{
+ try{
+  const report=buildCompositeQualityReport();
+  download(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),"portrait-composite-overlap-audit.json");
+  $("status").textContent="已导出拼合与重叠报告：重叠像素 "+report.overlap.overlapPixels+"；最大叠层数 "+report.overlap.maxLayersPerPixel+"；覆盖率 "+report.coverage.coverage.toFixed(3)+"%。请结合预览人工复核。";
+ }catch(err){$("status").textContent="拼合与重叠报告导出失败："+err.message}
+};
 $("auditComposite").onclick=()=>{
  try{
   if(!compositeCanvas)compositeCanvas=buildComposite();
