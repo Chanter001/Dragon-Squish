@@ -2,6 +2,7 @@
 """Stage-2 experiment: preserve the pale cloud body with GrabCut; diagnostics only."""
 from pathlib import Path
 import json
+import shutil
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
@@ -13,6 +14,10 @@ rgba = np.array(Image.open(SOURCE).convert("RGBA"))
 h, w = rgba.shape[:2]
 if (w, h) != (1254, 1254):
     raise SystemExit(f"Expected 1254x1254 master, got {w}x{h}")
+
+# Keep a byte-for-byte reference copy beside diagnostics so layer candidates
+# can be reviewed against the approved master without changing runtime assets.
+shutil.copy2(SOURCE, OUT / "approved-master-reference.png")
 
 # ROI includes the cloud and the start of its vapor trail. Coordinates are master-canvas pixels.
 x0, y0, x1, y1 = 815, 95, 1005, 255
