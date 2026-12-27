@@ -462,7 +462,7 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.equal(overlapReport.overlap.maxLayersPerPixel, 35);
   assert.ok(overlapReport.overlap.overlapPixels > 0);
   assert.ok(overlapReport.overlap.distribution["4+"] > 0);
-  assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")) === false,
+  assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
   } finally {
     rmSync(completeDir, { recursive: true, force: true });
