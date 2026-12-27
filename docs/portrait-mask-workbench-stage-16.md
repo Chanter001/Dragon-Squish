@@ -18,7 +18,13 @@
 
 ## Validation gate
 
-The mobile Chromium smoke test reloads the editor after a brush change, reopens the same bone, and verifies that the saved pixel alpha is restored from IndexedDB. The full workflow must pass before considering this stage validated.
+The mobile Chromium smoke test waits for the exact final save revision to complete before reading IndexedDB and reloading the editor. It then reopens the same bone and verifies that the saved pixel alpha is restored.
+
+- Verified by GitHub Actions run 52147881910 (commit 854c491d59a998bf0f2e867290d85734b3dd581c), completed / success.
+- The complete mobile Chromium editor smoke, game smoke, companion animation tests, and cloud/vapor diagnostic pipeline all passed.
+- The smoke test now checks the completed save revision rather than relying on a transient notice or an arbitrary earlier IndexedDB record.
+
+Stage 17 validation gate: **passed**.
 
 ## Remaining limitations
 
