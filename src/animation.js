@@ -304,7 +304,7 @@ export class CharacterAnimationController {
         }
       }
     }
-    this.cancelPendingFrame();
+    this.stopIdleLoop();
     this.rig.reset();
     for (const [name, transform] of Object.entries(pose)) this.rig.setLocal(name, transform);
     this.renderRig();
@@ -315,7 +315,7 @@ export class CharacterAnimationController {
     if (!Number.isFinite(duration) || duration < 0) {
       throw new RangeError("Animation duration must be a finite non-negative number.");
     }
-    this.cancelPendingFrame();
+    this.stopIdleLoop();
     const from = new Map();
     const target = POSES[state] ?? {};
     for (const definition of this.rig.definitions) from.set(definition.name, this.rig.getLocal(definition.name));
@@ -403,8 +403,8 @@ export class CharacterAnimationController {
       scaleY: bindLocal.scaleY * (transform.scaleY ?? 1)
     };
     if (!this.rig.setLocal(name, next)) return false;
-    // Manual bone edits supersede any in-flight interpolated pose.
-    this.cancelPendingFrame();
+    // Manual bone edits supersede any in-flight pose or idle loop.
+    this.stopIdleLoop();
     this.renderRig();
     return true;
   }
