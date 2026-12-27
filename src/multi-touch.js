@@ -14,11 +14,18 @@ export function bindMultiTouchTap(button, onTap) {
     event.preventDefault();
     onTap();
   };
-  // Some mobile browsers emit a detail=0 compatibility click after a
-  // prevented touch pointerdown. Suppress that duplicate while preserving
-  // genuine keyboard/assistive-technology activation.
+  // Modern PointerEvents identify touch-generated compatibility clicks with
+  // pointerType="touch" (and some engines expose sourceCapabilities). Use
+  // that metadata so a keyboard press immediately after touching still works.
+  // Older engines without either field use the short time-window fallback.
   const onClick = (event) => {
-    if (event.detail === 0 && Date.now() - lastPointerDownAt > 750) onTap();
+    if (event.detail !== 0) return;
+    const hasPointerMetadata = "pointerType" in event || "sourceCapabilities" in event;
+    const touchCompatibilityClick =
+      event.pointerType === "touch" ||
+      event.sourceCapabilities?.firesTouchEvents === true ||
+      (!hasPointerMetadata && Date.now() - lastPointerDownAt <= 750);
+    if (!touchCompatibilityClick) onTap();
   };
   button.addEventListener("pointerdown", onPointerDown, { passive: false });
   button.addEventListener("click", onClick);
