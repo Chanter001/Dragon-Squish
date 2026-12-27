@@ -70,14 +70,14 @@ try {
   await page.locator("#start-button").click();
   await page.locator("#squish-button").tap();
   await page.locator("#squish-button").tap();
-  assert.match(await page.locator("#total-score").innerText(), /1002/);
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1002");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
 
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "1498"));
   await page.reload({ waitUntil: "networkidle" });
   await page.locator("#start-button").click();
   await page.locator("#squish-button").tap();
-  assert.match(await page.locator("#total-score").innerText(), /1500/);
+  assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1500");
   assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="full"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
