@@ -59,11 +59,6 @@ export class SkeletonRig {
       });
     }
 
-    const roots = [...this.bones.values()].filter(bone => bone.parent === null);
-    if (roots.length !== 1) {
-      throw new Error(`Skeleton must have exactly one root bone; found ${roots.length}`);
-    }
-
     for (const bone of this.bones.values()) {
       if (bone.parent && !this.bones.has(bone.parent)) {
         throw new Error(`Missing parent bone: ${bone.parent}`);
@@ -78,6 +73,11 @@ export class SkeletonRig {
       }
     }
     this.validateAcyclic();
+
+    const roots = [...this.bones.values()].filter(bone => bone.parent === null);
+    if (roots.length !== 1) {
+      throw new Error(`Skeleton must have exactly one root bone; found ${roots.length}`);
+    }
   }
 
   validateAcyclic() {
