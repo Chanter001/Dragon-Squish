@@ -181,6 +181,7 @@ try{
   assert.notEqual(transformAfter,transformBefore,"pan drag should translate the mask canvas");
   await page.locator("#mask-pan").click();
   // Page reload intentionally clears in-memory layers; restore the two fixtures before testing rejection.
+  await page.reload({waitUntil:"networkidle"});
   await page.locator("#layer-files").setInputFiles([
     {name:"root.png",mimeType:"image/png",buffer:red},
     {name:"pelvis.png",mimeType:"image/png",buffer:blue}
