@@ -5,6 +5,7 @@ import { REWARDS, getUnlockedRewards, getNextReward, getProgressDetails } from "
 import { readTotalScore, parseTotalScore } from "./score-store.js";
 import { readBestRoundScore, saveBestRoundScore } from "./best-round-store.js";
 import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
+import { createSaveBackup, parseSaveBackup, mergeSaveBackup } from "./save-data.js";
 const STORAGE_KEY="dragon-squish-total-v1";
 const BEST_ROUND_STORAGE_KEY="dragon-squish-best-round-v1";
 const $=id=>document.getElementById(id);
@@ -122,6 +123,34 @@ ui.collectionAction.addEventListener("click",()=>{
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
   renderCollection();
   showToast(collection.includes(id)?"已加入本机收藏":"已取消收藏");
+});
+$("export-save").addEventListener("click",()=>{
+  const backup=createSaveBackup({totalScore,bestRoundScore,collection});
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;link.download="dragon-squish-save-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  showToast("进度备份已导出");
+});
+const importSaveInput=$("import-save-file");
+$("import-save").addEventListener("click",()=>importSaveInput.click());
+importSaveInput.addEventListener("change",async()=>{
+  const file=importSaveInput.files?.[0];if(!file)return;
+  try{
+    if(file.size>1024*1024)throw new Error("备份文件过大，无法导入。");
+    const parsed=parseSaveBackup(await file.text());
+    if(!parsed.ok)throw new Error(parsed.error);
+    const merged=mergeSaveBackup({totalScore,bestRoundScore,collection},parsed.backup);
+    if(!storage)throw new Error("当前浏览器不允许访问本机存储。");
+    storage.setItem(STORAGE_KEY,String(merged.totalScore));
+    storage.setItem(BEST_ROUND_STORAGE_KEY,String(merged.bestRoundScore));
+    if(!saveCollection(storage,merged.collection))throw new Error("收藏数据保存失败，请检查浏览器存储权限。");
+    totalScore=merged.totalScore;bestRoundScore=merged.bestRoundScore;collection=merged.collection;
+    lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
+    render();showToast("备份恢复成功，较高分数和收藏已保留");
+  }catch(error){showToast(error.message||"备份导入失败");}
+  finally{importSaveInput.value="";}
 });
 $("reward-dialog-close").addEventListener("click",()=>ui.dialog.close());$("reward-dialog-action").addEventListener("click",()=>ui.dialog.close());ui.dialog.addEventListener("click",event=>{if(event.target===ui.dialog)ui.dialog.close()});$("round-result-close").addEventListener("click",()=>ui.resultDialog.close());$("round-result-restart").addEventListener("click",()=>{ui.resultDialog.close();startRound()});ui.resultDialog.addEventListener("click",event=>{if(event.target===ui.resultDialog)ui.resultDialog.close()});
 if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}),{once:true});
