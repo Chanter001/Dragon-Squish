@@ -66,6 +66,8 @@ test("workbench exports a structured quality report for all 35 layers", () => {
   assert.match(html, /layersMissingSelections:/);
   assert.match(html, /visibleRatio:pixels\.ratio/);
   assert.match(html, /touchesCanvasEdge:pixels\.touches/);
+  assert.match(html, /duplicate-z-index/);
+  assert.match(html, /pivot-out-of-canvas/);
   assert.match(html, /portrait-layer-quality-report\.json/);
   assert.match(html, /报告不代表美术完整性验收/);
 });
