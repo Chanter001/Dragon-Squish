@@ -71,7 +71,7 @@ function invalidateMaskEditorState(bone){
   maskDraftEpochs.set(bone,(maskDraftEpochs.get(bone)||0)+1);
   maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);
   if(selected===bone){maskDraft=null;maskLoadVersion++;$("mask-save").disabled=true;updateHistoryButtons();}
-  removeSavedMaskDraft(bone).catch(error=>note("旧蒙版草稿清理失败："+error.message,true));
+  removeSavedMaskDraft(bone).then(()=>{document.documentElement.dataset.maskInvalidatedBone=bone;}).catch(error=>note("旧蒙版草稿清理失败："+error.message,true));
 }
 function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
 function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
