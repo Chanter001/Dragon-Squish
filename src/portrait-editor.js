@@ -333,9 +333,15 @@ async function importZipBackup(file){
   }catch(error){for(const layer of staged.values()){revoke(layer);layer.bitmap.close?.();}throw error;}
 }
 async function buildEntries(){
+  // Freeze both binary Blob references and all metadata before the first asynchronous read.
+  const snapshotOrder=[...order],snapshotLayers=snapshotOrder.map((bone,zIndex)=>{
+    const layer=layers.get(bone);
+    return{bone,zIndex,blob:layer?.blob??null,pivotX:layer?.pivotX??null,pivotY:layer?.pivotY??null,visible:layer?layer.visible:false,opacity:layer?layer.opacity:1,available:!!layer};
+  });
+  const snapshotStatus=layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft";
   const entries=[];
-  for(const bone of order){const layer=layers.get(bone);if(layer)entries.push({name:"assets/portrait-layers/"+bone+".png",data:new Uint8Array(await layer.blob.arrayBuffer())});}
-  const draft={canvas:{width:WIDTH,height:HEIGHT},status:layers.size===35?"all-images-present-pivots-unverified":"incomplete-draft",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l?.pivotX??null,pivotY:l?.pivotY??null,visible:l?l.visible:false,opacity:l?l.opacity:1,available:!!l};})};
+  for(const item of snapshotLayers)if(item.blob)entries.push({name:"assets/portrait-layers/"+item.bone+".png",data:new Uint8Array(await item.blob.arrayBuffer())});
+  const draft={canvas:{width:WIDTH,height:HEIGHT},status:snapshotStatus,layers:snapshotLayers.map(item=>({bone:item.bone,src:`./assets/portrait-layers/${item.bone}.png`,width:WIDTH,height:HEIGHT,zIndex:item.zIndex,pivotX:item.pivotX,pivotY:item.pivotY,visible:item.visible,opacity:item.opacity,available:item.available}))};
   entries.push({name:"portrait-layers.draft.json",data:encoderBytes(JSON.stringify(draft,null,2))});
   return entries;
 }
