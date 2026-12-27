@@ -114,6 +114,9 @@ try {
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="standard"]').click();
   await page.screenshot({ path: "companion-experiment/mobile-standard-reward-dialog.png", fullPage: true });
+  assert.match(await page.locator("#reward-dialog-artwork strong").innerText(), /高清正式插画制作中/);
+  assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0, "unfinished standard artwork must not show a fake image");
+  assert.match(await page.locator("#reward-dialog-artwork small").innerText(), /正式高清插画完成后/);
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   assert.deepEqual(
@@ -134,6 +137,9 @@ try {
   await page.locator('[data-reward="full"]').click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
   await page.screenshot({ path: "companion-experiment/mobile-1500-special-reward-dialog.png", fullPage: true });
+  assert.match(await page.locator("#reward-dialog-artwork strong").innerText(), /高清正式插画制作中/);
+  assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0, "unfinished special artwork must not show a fake image");
+  assert.match(await page.locator("#reward-dialog-artwork small").innerText(), /正式高清插画完成后/);
   await page.locator("#reward-dialog-close").click();
   await page.locator('[data-reward="full"]').click();
   await page.locator("#reward-collection-action").click();
