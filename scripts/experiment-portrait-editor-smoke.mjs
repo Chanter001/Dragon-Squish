@@ -368,6 +368,32 @@ try{
   assert.equal(snapshotManifest.layers[0].pivotX,123,"ZIP manifest must retain click-time pivot when the user edits it during encoding");
   assert.equal(snapshotManifest.layers[0].visible,false,"ZIP manifest must retain click-time visibility metadata");
   await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__stage38OriginalBlobArrayBuffer;});
+  // Stage 39: replacing a PNG must invalidate the old in-memory mask draft, history, and persisted draft.
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
+  assert.equal(await page.locator("#mask-save").isDisabled(),true,"replacing a layer must disable its stale mask draft save action");
+  assert.equal(await page.locator("#mask-undo").isDisabled(),true,"replacing a layer must clear stale mask undo history");
+  assert.equal(await page.locator("#mask-redo").isDisabled(),true,"replacing a layer must clear stale mask redo history");
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#mask-save").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 root 的透明 PNG"),{timeout:15000});
+  const refreshedRootExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const refreshedRootExport=await refreshedRootExportPromise;
+  const refreshedRootBytes=await readFile(await refreshedRootExport.path());
+  const refreshedRootPixel=await page.evaluate(async base64=>{
+    const binary=atob(base64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
+    return Array.from(ctx.getImageData(0,0,1,1).data);
+  },refreshedRootBytes.toString("base64"));
+  assert.deepEqual(refreshedRootPixel,[255,0,0,255],"saving a freshly loaded mask after replacement must preserve the new red PNG, not stale blue draft pixels");
   // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
