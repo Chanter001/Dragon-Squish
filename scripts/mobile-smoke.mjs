@@ -356,6 +356,88 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
     rmSync(downloadDir, { recursive: true, force: true });
   }
 
+  // Verify the actual exported PNG contains only masked source pixels, including transparent exterior pixels.
+  const maskProbe = await workbench.evaluate(() => {
+    const probe = document.createElement("canvas");
+    probe.width = W; probe.height = H;
+    const pctx = probe.getContext("2d");
+    pctx.drawImage(source, 0, 0, W, H);
+    const pixels = pctx.getImageData(0, 0, W, H).data;
+    for (let y = 100; y < H - 100; y += 7) {
+      for (let x = 100; x < W - 100; x += 7) {
+        if (pixels[(y * W + x) * 4 + 3] > 200 &&
+            pixels[(y * W + x + 30) * 4 + 3] > 0) {
+          state.root.polygons = [[[x-5,y-5],[x+5,y-5],[x+5,y+5],[x-5,y+5]]];
+          state.root.brushStrokes = [];
+          return {x,y};
+        }
+      }
+    }
+    return null;
+  });
+  assert.ok(maskProbe, "must find an opaque source pixel and a nearby exterior probe");
+  const maskDownloadDir = mkdtempSync(join(tmpdir(), "dragon-squish-mask-png-"));
+  try {
+    const maskDownloadPromise = workbench.waitForEvent("download");
+    await workbench.locator("#exportAll").click();
+    const maskDownload = await maskDownloadPromise;
+    const maskZipPath = join(maskDownloadDir, "masked-layer.zip");
+    await maskDownload.saveAs(maskZipPath);
+    const maskVerify = spawnSync("python3", ["-c", `
+import struct, sys, zipfile, zlib
+path, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+with zipfile.ZipFile(path) as archive:
+    assert archive.testzip() is None, "masked PNG ZIP CRC validation failed"
+    data = archive.read("portrait-layers/root.png")
+assert data[:8] == b"\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n", "masked export is not PNG"
+width, height = struct.unpack(">II", data[16:24])
+assert (width, height) == (1254, 1254), "masked PNG dimensions mismatch"
+pos = 8
+compressed = bytearray()
+while pos < len(data):
+    length = struct.unpack(">I", data[pos:pos+4])[0]
+    kind = data[pos+4:pos+8]
+    chunk = data[pos+8:pos+8+length]
+    if kind == b"IDAT": compressed.extend(chunk)
+    pos += 12 + length
+    if kind == b"IEND": break
+raw = zlib.decompress(compressed)
+channels = 4
+assert data[25] == 6, "expected browser RGBA PNG with alpha channel"
+stride = width * channels
+rows = []
+offset = 0
+previous = bytearray(stride)
+for _ in range(height):
+    filt = raw[offset]; offset += 1
+    scan = bytearray(raw[offset:offset+stride]); offset += stride
+    for i in range(stride):
+        left = scan[i-channels] if i >= channels else 0
+        up = previous[i]
+        upper_left = previous[i-channels] if i >= channels else 0
+        if filt == 1: scan[i] = (scan[i] + left) & 255
+        elif filt == 2: scan[i] = (scan[i] + up) & 255
+        elif filt == 3: scan[i] = (scan[i] + ((left+up)//2)) & 255
+        elif filt == 4:
+            p = left + up - upper_left
+            pa, pb, pc = abs(p-left), abs(p-up), abs(p-upper_left)
+            predictor = left if pa <= pb and pa <= pc else up if pb <= pc else upper_left
+            scan[i] = (scan[i] + predictor) & 255
+        elif filt != 0: raise AssertionError("unsupported PNG filter")
+    rows.append(scan)
+    previous = scan
+inside_alpha = rows[y][x*4+3]
+outside_alpha = rows[y][(x+30)*4+3]
+assert inside_alpha > 0, "selected source pixel must remain visible"
+assert outside_alpha == 0, "pixels outside the polygon must be transparent"
+assert sum(1 for row in rows for i in range(3, len(row), 4) if row[i]) < width*height//2, "export must not contain the full source image"
+print("Masked PNG verified: selected source pixels retained, exterior transparent, no full-image leakage")
+`, maskZipPath, String(maskProbe.x), String(maskProbe.y)], { encoding: "utf8" });
+    assert.equal(maskVerify.status, 0, maskVerify.stderr || maskVerify.stdout);
+  } finally {
+    rmSync(maskDownloadDir, { recursive: true, force: true });
+  }
+
   // Validate the workbench's all-or-nothing import behavior with real file inputs.
   const boneNames = [
     "root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right",
