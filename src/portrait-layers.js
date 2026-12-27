@@ -9,6 +9,9 @@ export function validatePortraitLayerManifest(manifest) {
 
   const errors = [];
   const MASTER_CANVAS = { width: 1254, height: 1254 };
+  if (manifest.width !== MASTER_CANVAS.width || manifest.height !== MASTER_CANVAS.height) {
+    errors.push(`Portrait manifest must declare the approved ${MASTER_CANVAS.width}x${MASTER_CANVAS.height} canvas dimensions.`);
+  }
   const expected = new Set(DRAGON_GIRL_SKELETON.map((bone) => bone.name));
   const seen = new Set();
   const zOrders = new Set();
