@@ -114,19 +114,25 @@ $("previewComposite").onclick=()=>{
 };
 function auditLayerPixels(name){
  const layer=layerCanvas(name),data=layer.getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
- let visible=0,minX=W,minY=H,maxX=-1,maxY=-1;
+ const alphaMask=new Uint8Array(W*H);
+ let visible=0,minX=W,minY=H,maxX=-1,maxY=-1,hashA=2166136261,hashB=0x9e3779b9;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  if(data[(y*W+x)*4+3]===0)continue;
+  const alpha=data[(y*W+x)*4+3],index=y*W+x;alphaMask[index]=alpha;
+  hashA=Math.imul(hashA^alpha,16777619);
+  hashB=Math.imul(hashB^(alpha+index),2246822519);
+  if(alpha===0)continue;
   visible++;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
  }
- if(!visible)return {visible,ratio:0,bounds:null,touches:{left:false,top:false,right:false,bottom:false}};
+ const silhouetteHash=(hashA>>>0).toString(16)+":"+(hashB>>>0).toString(16);
+ if(!visible)return {visible,ratio:0,bounds:null,boundsAreaRatio:0,touches:{left:false,top:false,right:false,bottom:false},alphaMask,silhouetteHash};
  const bounds={minX,minY,maxX,maxY,width:maxX-minX+1,height:maxY-minY+1};
  return {
   visible,
   ratio:visible/(W*H),
   bounds,
   boundsAreaRatio:(bounds.width*bounds.height)/(W*H),
-  touches:{left:minX===0,top:minY===0,right:maxX===W-1,bottom:maxY===H-1}
+  touches:{left:minX===0,top:minY===0,right:maxX===W-1,bottom:maxY===H-1},
+  alphaMask,silhouetteHash
  };
 }
 $("auditLayer").onclick=()=>{
@@ -155,9 +161,20 @@ function buildLayerQualityReport(){
    bone,parent,zIndex:s.zIndex,pivot:{x:s.pivotX,y:s.pivotY},
    selection:{polygonCount:s.polygons.length,paintStrokeCount:paintStrokes,eraseStrokeCount:eraseStrokes,hasSelection},
    pixels:{visible:pixels.visible,visibleRatio:pixels.ratio,boundsAreaRatio:pixels.boundsAreaRatio,bounds:pixels.bounds,touchesCanvasEdge:pixels.touches},
+   silhouette:{hash:pixels.silhouetteHash,mask:pixels.alphaMask},
    warnings
   };
  });
+ const silhouettes=new Map();let duplicateSilhouetteCount=0;
+ for(const layer of layers){
+  if(layer.pixels.visible>0){
+   const candidates=silhouettes.get(layer.silhouette.hash)||[];
+   const duplicate=candidates.find(candidate=>candidate.mask.every((alpha,index)=>alpha===layer.silhouette.mask[index]));
+   if(duplicate){layer.warnings.push("duplicate-alpha-silhouette:"+duplicate.bone);duplicateSilhouetteCount++}
+   else{candidates.push({bone:layer.bone,mask:layer.silhouette.mask});silhouettes.set(layer.silhouette.hash,candidates)}
+  }
+  delete layer.silhouette;
+ }
  const zCounts=new Map();
  for(const layer of layers)zCounts.set(String(layer.zIndex),(zCounts.get(String(layer.zIndex))||0)+1);
  for(const layer of layers){
@@ -168,7 +185,7 @@ function buildLayerQualityReport(){
  const warnings=layers.flatMap(layer=>layer.warnings.map(code=>({bone:layer.bone,code})));
  return {
   reportType:"dragon-squish-portrait-layer-quality",
-  schemaVersion:1,
+  schemaVersion:2,
   generatedAt:new Date().toISOString(),
   canvas:{width:W,height:H},
   sourceImage:source.src,
@@ -177,7 +194,8 @@ function buildLayerQualityReport(){
    layersWithSelections:layers.filter(layer=>layer.selection.hasSelection).length,
    layersWithVisiblePixels:layers.filter(layer=>layer.pixels.visible>0).length,
    layersMissingSelections:layers.filter(layer=>!layer.selection.hasSelection).length,
-   warningCount:warnings.length
+   warningCount:warnings.length,
+   duplicateSilhouettes:duplicateSilhouetteCount
   },
   warnings,
   layers
