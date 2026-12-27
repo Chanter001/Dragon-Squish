@@ -350,8 +350,11 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已导入 root.png"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.evaluate(()=>window.__stage38ReleaseExportRead());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.startsWith("ZIP 导出失败：")||document.querySelector("#notice")?.textContent.includes("ZIP 已生成"),{timeout:15000});
+  const snapshotNotice=await page.locator("#notice").innerText();
+  assert.match(snapshotNotice,/ZIP 已生成/,"snapshot ZIP export should finish successfully; notice: "+snapshotNotice);
   const snapshotDownload=await snapshotExportPromise;
   const snapshotZip=await readFile(await snapshotDownload.path());
   const snapshotEntries=new Map();
