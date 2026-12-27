@@ -21,16 +21,19 @@ function chunk(type, data) {
   return Buffer.concat([header, payload, checksum]);
 }
 
-function pngFixture(width = 1254, height = 1254, { includeData = true } = {}) {
+function pngFixture(width = 1254, height = 1254, {
+  includeData = true, colorType = 6, bitDepth = 8, palette = null, beforeData = [], afterData = []
+} = {}) {
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-  const chunks = [chunk("IHDR", ihdr)];
+  ihdr[8] = bitDepth;
+  ihdr[9] = colorType;
+  const chunks = [chunk("IHDR", ihdr), ...beforeData];
+  if (palette) chunks.push(chunk("PLTE", palette));
   if (includeData) chunks.push(chunk("IDAT", Buffer.from([0])));
-  chunks.push(chunk("IEND", Buffer.alloc(0)));
+  chunks.push(...afterData, chunk("IEND", Buffer.alloc(0)));
   return Buffer.concat([signature, ...chunks]);
 }
 
@@ -63,7 +66,6 @@ test("PNG inspector rejects zero dimensions, duplicate headers and trailing byte
   assert.equal(inspectPng(Buffer.concat([valid, Buffer.from([0])])), null);
 });
 
-
 test("PNG inspector rejects a corrupted chunk CRC", () => {
   const corrupt = pngFixture();
   corrupt[corrupt.length - 1] ^= 0xff;
@@ -72,9 +74,40 @@ test("PNG inspector rejects a corrupted chunk CRC", () => {
 
 test("PNG inspector rejects illegal IHDR color-depth combinations", () => {
   const invalid = pngFixture();
-  // IHDR data begins at byte 16; palette images cannot use a 16-bit depth.
   invalid[24] = 16;
   invalid[25] = 3;
   invalid.writeUInt32BE(crc32(invalid.subarray(12, 29)), 29);
   assert.equal(inspectPng(invalid), null);
+});
+
+test("indexed PNG requires a valid palette and accepts a correctly ordered PLTE", () => {
+  assert.equal(inspectPng(pngFixture(10, 10, { colorType: 3 })), null);
+  assert.deepEqual(
+    inspectPng(pngFixture(10, 10, { colorType: 3, bitDepth: 2, palette: Buffer.from([255, 0, 0, 0, 255, 0]) })),
+    { width: 10, height: 10 }
+  );
+});
+
+test("PNG inspector rejects forbidden, oversized, duplicate and late palettes", () => {
+  const palette = Buffer.from([255, 0, 0]);
+  assert.equal(inspectPng(pngFixture(10, 10, { colorType: 0, palette })), null);
+  assert.equal(inspectPng(pngFixture(10, 10, { palette: Buffer.alloc(771) })), null);
+  assert.equal(inspectPng(pngFixture(10, 10, {
+    palette, afterData: [chunk("PLTE", palette)]
+  })), null);
+});
+
+test("PNG inspector rejects unknown critical chunks and non-contiguous IDAT chunks", () => {
+  assert.equal(inspectPng(pngFixture(10, 10, {
+    beforeData: [chunk("ABCD", Buffer.alloc(0))]
+  })), null);
+  assert.equal(inspectPng(pngFixture(10, 10, {
+    afterData: [chunk("tEXt", Buffer.from("note")), chunk("IDAT", Buffer.from([0]))]
+  })), null);
+});
+
+test("PNG inspector rejects a palette larger than indexed bit depth allows", () => {
+  assert.equal(inspectPng(pngFixture(10, 10, {
+    colorType: 3, bitDepth: 1, palette: Buffer.alloc(9)
+  })), null);
 });
