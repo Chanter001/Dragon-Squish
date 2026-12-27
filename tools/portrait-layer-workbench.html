@@ -330,7 +330,8 @@ $("toggleHeatmap").onclick=()=>{
   $("previewLayer").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");
   $("toggleHeatmap").setAttribute("aria-pressed","true");
   const largest=latestCoverageGaps.regions[0];
-  $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=覆盖层数变化。疑似未覆盖区域 "+latestCoverageGaps.totalRegions+" 块（8邻域）；"+(largest?"最大区域 "+largest.area+" px²，范围 "+largest.bounds.width+"×"+largest.bounds.height+"，编号见图。":"未发现未覆盖区域。")+" 仅辅助定位，不代表美术判定。";
+  const details=latestCoverageGaps.regions.slice(0,3).map(r=>"#"+r.id+" "+r.area+"px²，中心("+r.centroid.x+","+r.centroid.y+")，范围 "+r.bounds.width+"×"+r.bounds.height+" @("+r.bounds.minX+","+r.bounds.minY+")"+(r.micro?"（微小区域）":"")).join("；");
+  $("status").textContent="热力图：红=原图可见但无层覆盖；蓝=1层；绿=2层；黄=3层；紫=4层及以上；青色边缘=覆盖层数变化。疑似未覆盖区域 "+latestCoverageGaps.totalRegions+" 块（8邻域）；"+(largest?"最大区域 "+largest.area+" px²，范围 "+largest.bounds.width+"×"+largest.bounds.height+"；前3块："+details+"。":"未发现未覆盖区域。")+" 仅辅助定位，不代表美术判定。";
   redraw();
  }catch(err){$("status").textContent="重叠热力图生成失败："+err.message}
 };
@@ -340,7 +341,7 @@ $("exportHeatmap").onclick=()=>{
   heatmap.toBlob(blob=>{
    if(!blob){$("status").textContent="热力图 PNG 编码失败";return}
    download(blob,"portrait-overlap-heatmap.png");
-   $("status").textContent="已导出 1254×1254 重叠热力图 PNG。红=未覆盖，蓝=1层，绿=2层，黄=3层，紫=4层及以上，青色=覆盖层数变化提示。请人工复核；颜色不是美术错误判定。";
+   $("status").textContent="已导出 1254×1254 重叠热力图 PNG。疑似未覆盖区域 "+latestCoverageGaps.totalRegions+" 块；编号与前20大区域统计同时写入图和 JSON 报告。请人工复核；颜色不是美术错误判定。";
   },"image/png");
  }catch(err){$("status").textContent="热力图导出失败："+err.message}
 };
