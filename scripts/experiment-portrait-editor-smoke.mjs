@@ -183,6 +183,46 @@ try{
     assert.ok(entry,"ZIP should contain "+bone+".png");
     assert.deepEqual(entry,red,"ZIP must preserve every source byte for "+bone+".png");
   }
+  // Validate the ZIP central directory, end record, CRC-32 values, and embedded draft manifest.
+  const crc32=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};
+  let eocd=-1;
+  for(let i=zip.length-22;i>=Math.max(0,zip.length-65557);i--){if(zip.readUInt32LE(i)===0x06054b50){eocd=i;break;}}
+  assert.notEqual(eocd,-1,"ZIP must contain an end-of-central-directory record");
+  const entryCount=zip.readUInt16LE(eocd+10),centralSize=zip.readUInt32LE(eocd+12),centralOffset=zip.readUInt32LE(eocd+16);
+  assert.equal(entryCount,36,"ZIP should contain 35 PNG layers and one draft manifest");
+  assert.equal(centralOffset+centralSize,eocd,"central directory bounds should meet the end record exactly");
+  let centralCursor=centralOffset;const centralNames=new Set();
+  for(let i=0;i<entryCount;i++){
+    assert.equal(zip.readUInt32LE(centralCursor),0x02014b50,"each central-directory entry must have a valid signature");
+    const crc=zip.readUInt32LE(centralCursor+16),compressed=zip.readUInt32LE(centralCursor+20),uncompressed=zip.readUInt32LE(centralCursor+24);
+    const nameLength=zip.readUInt16LE(centralCursor+28),extra=zip.readUInt16LE(centralCursor+30),comment=zip.readUInt16LE(centralCursor+32),localOffset=zip.readUInt32LE(centralCursor+42);
+    const name=zip.subarray(centralCursor+46,centralCursor+46+nameLength).toString("utf8");
+    assert.equal(centralNames.has(name),false,"ZIP entry names must be unique: "+name);centralNames.add(name);
+    assert.equal(zip.readUInt32LE(localOffset),0x04034b50,"central entry must point to a valid local record: "+name);
+    assert.equal(zip.readUInt32LE(localOffset+14),crc,"local and central CRC-32 must match: "+name);
+    assert.equal(zip.readUInt32LE(localOffset+18),compressed,"local and central compressed sizes must match: "+name);
+    assert.equal(compressed,uncompressed,"stored ZIP entry sizes must match: "+name);
+    const localNameLength=zip.readUInt16LE(localOffset+26),localExtraLength=zip.readUInt16LE(localOffset+28);
+    const dataStart=localOffset+30+localNameLength+localExtraLength,data=zip.subarray(dataStart,dataStart+compressed);
+    assert.equal(crc32(data),crc,"ZIP entry CRC-32 must validate: "+name);
+    assert.equal(data.length,uncompressed,"ZIP entry data length must match central directory: "+name);
+    centralCursor+=46+nameLength+extra+comment;
+  }
+  assert.equal(centralCursor,centralOffset+centralSize,"central-directory entries must consume the declared directory size");
+  const draftBytes=zipEntries.get("portrait-layers.draft.json");
+  assert.ok(draftBytes,"ZIP must include the portable draft manifest");
+  const draft=JSON.parse(draftBytes.toString("utf8"));
+  assert.deepEqual(draft.canvas,{width:1254,height:1254},"draft manifest canvas dimensions must be preserved");
+  assert.equal(draft.status,"all-images-present-pivots-unverified","draft manifest must not claim pivots are verified");
+  assert.equal(draft.layers.length,35,"draft manifest must describe all 35 bones");
+  for(let i=0;i<bones.length;i++){
+    const layer=draft.layers[i];
+    assert.equal(layer.bone,bones[i],"manifest bone order must match the editor rig at index "+i);
+    assert.equal(layer.src,"./assets/portrait-layers/"+bones[i]+".png","manifest asset path must match its ZIP PNG entry");
+    assert.equal(layer.width,1254);assert.equal(layer.height,1254);
+    assert.equal(layer.zIndex,i,"manifest z-order must be explicit and stable");
+    assert.equal(layer.available,true,"manifest must mark every imported layer available");
+  }
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
