@@ -6,6 +6,48 @@ let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPan
 let maskZoom=1,maskPanX=0,maskPanY=0;
 const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
 const HISTORY_LIMIT=20;
+const MASK_DB_NAME="dragon-portrait-mask-drafts";
+let maskDbPromise=null;
+function openMaskDraftDb(){
+  if(!("indexedDB" in window))return Promise.reject(new Error("当前浏览器不支持本地草稿存储"));
+  if(!maskDbPromise)maskDbPromise=new Promise((resolve,reject)=>{
+    const request=indexedDB.open(MASK_DB_NAME,1);
+    request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("drafts"))db.createObjectStore("drafts");};
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error("无法打开本地草稿数据库"));
+  });
+  return maskDbPromise;
+}
+async function readSavedMaskDraft(bone){
+  const db=await openMaskDraftDb();
+  return new Promise((resolve,reject)=>{
+    const request=db.transaction("drafts","readonly").objectStore("drafts").get(bone);
+    request.onsuccess=()=>resolve(request.result||null);
+    request.onerror=()=>reject(request.error||new Error("读取本地草稿失败"));
+  });
+}
+async function persistMaskDraft(bone,draft){
+  if(!bone||!draft)return;
+  const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
+  if(!blob)throw new Error("草稿 PNG 编码失败");
+  const db=await openMaskDraftDb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("drafts","readwrite");
+    tx.objectStore("drafts").put({blob,savedAt:Date.now()},bone);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error||new Error("本地草稿写入失败"));
+    tx.onabort=()=>reject(tx.error||new Error("本地草稿写入中断"));
+  });
+}
+async function removeSavedMaskDraft(bone){
+  const db=await openMaskDraftDb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("drafts","readwrite");
+    tx.objectStore("drafts").delete(bone);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error||new Error("删除本地草稿失败"));
+  });
+}
 function historyFor(map,bone){if(!map.has(bone))map.set(bone,[]);return map.get(bone);}
 function updateHistoryButtons(){const undo=historyFor(maskHistory,selected),redo=historyFor(maskRedo,selected);$("mask-undo").disabled=!maskDraft||undo.length===0;$("mask-redo").disabled=!maskDraft||redo.length===0;}
 function applyMaskView(){maskPreview.style.transform=`translate(${maskPanX}px,${maskPanY}px) scale(${maskZoom})`;$("mask-zoom-value").textContent=Math.round(maskZoom*100)+"%";}
@@ -78,17 +120,24 @@ async function loadMaskForSelected(){
     if(!maskDrafts.has(selected)){
       const draft=document.createElement("canvas");draft.width=WIDTH;draft.height=HEIGHT;
       const draftCtx=draft.getContext("2d",{alpha:true});
-      const existing=layers.get(selected);
-      if(existing?.blob){
-        const bitmap=await createImageBitmap(existing.blob);
+      const saved=await readSavedMaskDraft(selected);
+      if(saved?.blob){
+        const bitmap=await createImageBitmap(saved.blob);
         draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);bitmap.close?.();
-      }else draftCtx.drawImage(master,0,0,WIDTH,HEIGHT);
+      }else{
+        const existing=layers.get(selected);
+        if(existing?.blob){
+          const bitmap=await createImageBitmap(existing.blob);
+          draftCtx.drawImage(bitmap,0,0,WIDTH,HEIGHT);bitmap.close?.();
+        }else draftCtx.drawImage(master,0,0,WIDTH,HEIGHT);
+      }
       maskDrafts.set(selected,draft);
     }
     maskDraft=maskDrafts.get(selected);
     renderMaskPreview();
     $("mask-save").disabled=false;
-    note("已载入 "+selected+" 的遮罩草稿。擦除非目标区域后，保存为独立透明 PNG。");
+    const saved=await readSavedMaskDraft(selected);
+    note("已载入 "+selected+" 的遮罩草稿。"+(saved?.savedAt?"已恢复本机自动保存版本。":"首次编辑时会自动保存到本机。"));
   }catch(error){note("无法载入遮罩底图："+error.message,true);}
 }
 function renderMaskPreview(){
@@ -122,6 +171,7 @@ async function saveMaskDraft(){
   if(!selected||!maskDraft)return;
   const blob=await new Promise(resolve=>maskDraft.toBlob(resolve,"image/png"));
   if(!blob){note("遮罩 PNG 编码失败。",true);return;}
+  try{await persistMaskDraft(selected,maskDraft);}catch(error){note("图层可导出，但本机自动保存失败："+error.message,true);}
   const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
   const old=layers.get(selected);
   revoke(old);old?.bitmap.close?.();
@@ -157,9 +207,9 @@ $("mask-brush-size").addEventListener("input",event=>$("mask-brush-value").textC
 $("mask-save").addEventListener("click",()=>saveMaskDraft().catch(error=>note("遮罩保存失败："+error.message,true)));
 maskPreview.addEventListener("pointerdown",event=>{if(!maskDraft)return;event.preventDefault();maskPreview.setPointerCapture(event.pointerId);if(maskPanMode||event.button===1){maskPanning=true;maskPanStart={x:maskPanX,y:maskPanY,clientX:event.clientX,clientY:event.clientY};return;}maskPainting=true;maskStrokeBefore=maskPreviewCtx.getImageData(0,0,WIDTH,HEIGHT);paintMask(event);});
 maskPreview.addEventListener("pointermove",paintMask);
-maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskDraft){const undo=historyFor(maskHistory,selected);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,selected).length=0;}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
+maskPreview.addEventListener("pointerup",()=>{if(maskPainting&&maskStrokeBefore&&maskDraft){const undo=historyFor(maskHistory,selected);undo.push(maskStrokeBefore);if(undo.length>HISTORY_LIMIT)undo.shift();historyFor(maskRedo,selected).length=0;persistMaskDraft(selected,maskDraft).then(()=>note("草稿已自动保存到本机浏览器。")).catch(error=>note("自动保存失败："+error.message,true));}maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
 maskPreview.addEventListener("pointercancel",()=>{maskPainting=false;maskPanning=false;maskPanStart=null;maskStrokeBefore=null;updateHistoryButtons();});
-function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;const draftCtx=maskDraft.getContext("2d");to.push(draftCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();draftCtx.putImageData(snapshot,0,0);renderMaskPreview();}
+function restoreHistory(source,target){if(!maskDraft||!selected)return;const from=historyFor(source,selected),to=historyFor(target,selected);if(!from.length)return;const draftCtx=maskDraft.getContext("2d");to.push(draftCtx.getImageData(0,0,WIDTH,HEIGHT));const snapshot=from.pop();draftCtx.putImageData(snapshot,0,0);renderMaskPreview();persistMaskDraft(selected,maskDraft).then(()=>note("撤销/重做结果已自动保存。")).catch(error=>note("自动保存失败："+error.message,true));}
 function setZoom(value){maskZoom=Math.max(1,Math.min(4,value));if(maskZoom===1){maskPanX=0;maskPanY=0;}applyMaskView();}
 $("mask-undo").addEventListener("click",()=>restoreHistory(maskHistory,maskRedo));
 $("mask-redo").addEventListener("click",()=>restoreHistory(maskRedo,maskHistory));
@@ -173,7 +223,7 @@ $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!
 $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotY;});
 $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
 function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
-$("remove-layer").addEventListener("click",()=>{const l=layers.get(selected);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(selected);note("已移除 "+selected);render();});
+$("remove-layer").addEventListener("click",()=>{const l=layers.get(selected);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(selected);maskDrafts.delete(selected);maskHistory.delete(selected);maskRedo.delete(selected);removeSavedMaskDraft(selected).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+selected);render();});
 async function exportComposite(){
   const output=document.createElement("canvas");output.width=WIDTH;output.height=HEIGHT;
   const outputContext=output.getContext("2d",{alpha:true});
