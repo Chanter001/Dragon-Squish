@@ -1,0 +1,26 @@
+# Portrait Layer Workshop Guide
+
+Open `portrait-editor.html` from the experiment branch (or use the **素材工坊** link on the game home page).
+
+## Importing source layers
+
+1. Export each part from your drawing application as a transparent RGBA PNG.
+2. Keep every part on the exact same 1254 × 1254 canvas. Do not crop to the visible bounds.
+3. Name each file with its exact bone identifier, such as `head.png`, `hair-back.png`, or `tail-tip.png`.
+4. Select all available PNGs with **导入 PNG 图层**. The editor rejects unknown names, invalid PNG signatures, decode failures, and dimensions other than 1254 × 1254.
+5. Use the layer list to toggle visibility and select a bone. The settings panel supports opacity, z-order, and pivot coordinate edits.
+
+## Preview and exports
+
+- **合成 PNG** renders visible layers at full 1254 × 1254 resolution. The master portrait reference is never included.
+- **图层 ZIP** stores each imported source PNG byte-for-byte under `assets/portrait-layers/<bone>.png` and includes a draft manifest.
+- **35 层清单** is enabled only when all 35 bone images are present. It exports a manifest with the selected z-order and pivot values.
+
+The editor keeps smaller decoded preview bitmaps in memory to reduce mobile-device memory pressure. Original imported PNG blobs are retained for ZIP export and are decoded at full size one at a time for composite export.
+
+## Important acceptance notes
+
+- The default pivot (627, 627) is only a temporary center value. It is not a measured joint position.
+- A complete 35-file import does not mean the art is approved. Each pivot must be calibrated, hidden joint overlaps must be painted, and the composite must be compared against the approved master portrait.
+- The editor does not automatically separate a flattened image, invent hidden pixels, or repair gaps.
+- Keep the production game on the approved flattened portrait until all 35 independent layers pass visual and rig stress tests.
