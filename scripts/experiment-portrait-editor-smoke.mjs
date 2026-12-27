@@ -65,7 +65,7 @@ try{
   await page.locator("#mask-redo").click();
   maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("撤销/重做结果已自动保存"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("草稿已自动保存到本机浏览器"),{timeout:10000});
   await page.reload({waitUntil:"networkidle"});
   await page.getByRole("button",{name:"head",exact:true}).click();
   await page.locator("#load-mask-source").click();
