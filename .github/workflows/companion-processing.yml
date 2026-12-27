@@ -20,7 +20,11 @@ on:
       - "scripts/experiment-companion-cloud-touch-response.py"
       - "scripts/experiment-companion-cloud-combined-motion.py"
       - "src/companion-animation.js"
-      - "test/companion-animation.test.js"
+      - "test/**"
+      - "src/rig.js"
+      - "src/animation.js"
+      - "src/portrait-layers.js"
+      - "src/portrait-layer-loader.js"
       - "assets/银白龙姬与云灵伙伴(2).png"
       - ".github/workflows/companion-processing.yml"
 permissions:
@@ -36,7 +40,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run companion animation unit tests
-        run: node --test test/companion-animation.test.js
+        run: node --test
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
