@@ -249,23 +249,29 @@ async function importZipBackup(file){
   localRanges.sort((a,b)=>a.start-b.start);
   for(let i=1;i<localRanges.length;i++)if(localRanges[i].start<localRanges[i-1].end)throw new Error("ZIP 本地文件记录互相重叠："+localRanges[i].name);
   const manifestBytes=entries.get("portrait-layers.draft.json");if(!manifestBytes)throw new Error("备份缺少图层清单");
-  const manifest=JSON.parse(new TextDecoder().decode(manifestBytes));
-  if(manifest.canvas?.width!==WIDTH||manifest.canvas?.height!==HEIGHT||manifest.status!=="all-images-present-pivots-unverified"||!Array.isArray(manifest.layers)||manifest.layers.length!==35)throw new Error("图层清单规格无效或并非完整 35 层备份");
+  let manifest;
+  try{manifest=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(manifestBytes));}
+  catch{throw new Error("图层清单不是有效 UTF-8 JSON");}
+  if(!manifest||typeof manifest!=="object"||Array.isArray(manifest)||!manifest.canvas||typeof manifest.canvas!=="object"||manifest.canvas.width!==WIDTH||manifest.canvas.height!==HEIGHT||manifest.status!=="all-images-present-pivots-unverified"||!Array.isArray(manifest.layers)||manifest.layers.length!==35)throw new Error("图层清单规格无效或并非完整 35 层备份");
+  const expectedNames=new Set(["portrait-layers.draft.json",...BONES.map(bone=>"assets/portrait-layers/"+bone+".png")]);
+  if(entries.size!==36||[...entries.keys()].some(name=>!expectedNames.has(name))||[...expectedNames].some(name=>!entries.has(name)))throw new Error("备份文件集合与 35 层骨骼清单不一致");
+  for(let i=0;i<BONES.length;i++){
+    const meta=manifest.layers[i],bone=BONES[i],path="assets/portrait-layers/"+bone+".png";
+    if(!meta||typeof meta!=="object"||Array.isArray(meta)||meta.bone!==bone||meta.src!=="./"+path||meta.width!==WIDTH||meta.height!==HEIGHT||meta.zIndex!==i||meta.available!==true)throw new Error("图层清单顺序、字段或 PNG 路径无效："+bone);
+    for(const key of ["pivotX","pivotY"]){const value=meta[key];if(value!==null&&(typeof value!=="number"||!Number.isFinite(value)||value<0||value>= (key==="pivotX"?WIDTH:HEIGHT)))throw new Error("Pivot 数据超出画布或格式无效："+bone);}
+  }
   const staged=new Map(),stagedOrder=[];
   try{
     for(let i=0;i<manifest.layers.length;i++){
-      const meta=manifest.layers[i],bone=meta.bone,path="assets/portrait-layers/"+bone+".png",data=entries.get(path);
-      if(!BONES.includes(bone)||meta.src!=="./"+path||meta.width!==WIDTH||meta.height!==HEIGHT||meta.zIndex!==i||meta.available!==true||staged.has(bone)||!data)throw new Error("图层清单或 PNG 缺失/错位："+String(bone));
+      const meta=manifest.layers[i],bone=BONES[i],path="assets/portrait-layers/"+bone+".png",data=entries.get(path);
       if(data.length<24||![137,80,78,71,13,10,26,10].every((v,j)=>data[j]===v))throw new Error("PNG 签名无效："+bone);
       const pngView=new DataView(data.buffer,data.byteOffset,data.byteLength);
       if(pngView.getUint32(16,false)!==WIDTH||pngView.getUint32(20,false)!==HEIGHT)throw new Error("PNG 尺寸无效："+bone);
       const blob=new Blob([data],{type:"image/png"}),bitmap=await createImageBitmap(blob);
       if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
       const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
-      if(typeof pivotX!=="number"||typeof pivotY!=="number"||!Number.isFinite(pivotX)||!Number.isFinite(pivotY)||pivotX<0||pivotX>=WIDTH||pivotY<0||pivotY>=HEIGHT){bitmap.close?.();throw new Error("Pivot 数据超出画布或格式无效："+bone);}
       staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:true,opacity:1,pivotX,pivotY});stagedOrder.push(bone);
     }
-    if(entries.size!==36)throw new Error("备份包含未识别的额外文件");
     for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}
     layers.clear();for(const [bone,layer] of staged)layers.set(bone,layer);
     order=stagedOrder;selected=order[0]||null;render();
