@@ -27,22 +27,42 @@ test("each simultaneous touch pointer is counted independently", () => {
 test("primary pen and mouse buttons work, secondary buttons are ignored", () => {
   const button = new FakeButton();
   let taps = 0;
+  bindMultiTouchTap(button, () => taps++);
+  button.fire("pointerdown", { pointerType: "pen", button: 0, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 0, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "pen", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 2, preventDefault() {} });
+  button.fire("pointerdown", { pointerType: "mouse", button: 1, preventDefault() {} });
+  button.fire("click", { detail: 1, pointerType: "mouse" });
+  button.fire("click", { detail: 0, pointerType: "" });
+  assert.equal(taps, 3, "standalone keyboard/assistive activation must work");
+});
+
+test("touch compatibility clicks are ignored without blocking immediate keyboard activation", () => {
+  const button = new FakeButton();
+  let taps = 0;
+  bindMultiTouchTap(button, () => taps++);
+  button.fire("pointerdown", { pointerType: "touch", button: 0, preventDefault() {} });
+  button.fire("click", { detail: 0, pointerType: "touch" });
+  assert.equal(taps, 1, "touch compatibility click must not duplicate pointerdown");
+  button.fire("click", { detail: 0, pointerType: "" });
+  assert.equal(taps, 2, "keyboard activation must work immediately after touch");
+});
+
+test("legacy click events without pointer metadata use a short compatibility fallback", () => {
+  const button = new FakeButton();
+  let taps = 0;
   const originalNow = Date.now;
   let now = 1000;
   Date.now = () => now;
   try {
     bindMultiTouchTap(button, () => taps++);
-    button.fire("pointerdown", { pointerType: "pen", button: 0, preventDefault() {} });
-    button.fire("pointerdown", { pointerType: "mouse", button: 0, preventDefault() {} });
-    button.fire("pointerdown", { pointerType: "pen", button: 2, preventDefault() {} });
-    button.fire("pointerdown", { pointerType: "mouse", button: 2, preventDefault() {} });
-    button.fire("pointerdown", { pointerType: "mouse", button: 1, preventDefault() {} });
-    button.fire("click", { detail: 1 });
+    button.fire("pointerdown", { pointerType: "touch", button: 0, preventDefault() {} });
     button.fire("click", { detail: 0 });
-    assert.equal(taps, 2, "compatibility click immediately after pointerdown must not duplicate the tap");
+    assert.equal(taps, 1, "legacy touch compatibility click must be ignored");
     now += 751;
     button.fire("click", { detail: 0 });
-    assert.equal(taps, 3, "standalone keyboard/assistive activation must still work");
+    assert.equal(taps, 2, "later keyboard activation must work");
   } finally {
     Date.now = originalNow;
   }
