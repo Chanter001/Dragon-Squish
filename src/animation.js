@@ -181,7 +181,10 @@ export class CharacterAnimationController {
   }
 
   animateTo(state, duration = 220) {
-    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new RangeError("Animation duration must be a finite non-negative number.");
+    }
+    this.cancelPendingFrame();
     const from = new Map();
     const target = POSES[state] ?? {};
     for (const definition of this.rig.definitions) from.set(definition.name, this.rig.getLocal(definition.name));
