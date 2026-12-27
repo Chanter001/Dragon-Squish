@@ -40,7 +40,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
 </aside>
 <main>
-<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合覆盖</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
+<div id="toolbar"><button id="showAll">显示全部选区</button><button id="hideAll">隐藏选区线</button><button id="solo">仅看当前骨骼</button><button id="previewLayer" aria-pressed="false">预览当前图层</button><button id="previewComposite" aria-pressed="false">预览35层拼合</button><button id="exportComposite">导出拼合检查图</button><button id="auditComposite">检查拼合与重叠</button><button id="auditLayer">检查当前图层像素</button><button id="exportAudit">导出35层质量报告</button><button id="zoomOut" aria-label="缩小画布">－</button><input id="zoomRange" type="range" min="50" max="250" step="10" value="100" aria-label="画布缩放比例"><button id="zoomIn" aria-label="放大画布">＋</button><span id="zoomLevel">100%</span><button id="resetView">适应窗口</button></div>
 <div id="stage"><canvas id="canvas" width="1254" height="1254"></canvas></div>
 <div id="status">正在加载原始角色图……</div>
 </main>
@@ -207,13 +207,46 @@ function auditCompositePixels(composite){
  }
  return {sourceVisible,missing,mismatch,coverage:sourceVisible?((sourceVisible-missing)/sourceVisible*100):100};
 }
+function auditCompositeOverlap(){
+ const pixelCount=W*H,coverage=new Uint8Array(pixelCount);
+ const sourceCanvas=document.createElement("canvas");sourceCanvas.width=W;sourceCanvas.height=H;
+ const sourceContext=sourceCanvas.getContext("2d",{willReadFrequently:true});
+ sourceContext.drawImage(source,0,0,W,H);
+ const sourceAlpha=sourceContext.getImageData(0,0,W,H).data;
+ const layers=bones.map(([bone])=>({bone,zIndex:state[bone].zIndex})).sort((a,b)=>a.zIndex-b.zIndex);
+ if(new Set(layers.map(layer=>layer.zIndex)).size!==layers.length)throw Error("Z 顺序必须全部唯一，无法可靠审计");
+ for(const layer of layers){
+  const pixels=layerCanvas(layer.bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  for(let i=0,p=0;i<pixels.length;i+=4,p++)if(pixels[i+3]>0&&coverage[p]<255)coverage[p]++;
+ }
+ let uncoveredPixels=0,singleLayerPixels=0,overlapPixels=0,sourceOverlapPixels=0,overlapOutsideSourcePixels=0,maxLayersPerPixel=0;
+ const distribution={"0":0,"1":0,"2":0,"3":0,"4+":0};
+ for(let p=0;p<pixelCount;p++){
+  const count=coverage[p],sourceVisible=sourceAlpha[p*4+3]>0;
+  if(count===0)uncoveredPixels++;
+  else if(count===1)singleLayerPixels++;
+  else{
+   overlapPixels++;
+   if(sourceVisible)sourceOverlapPixels++;else overlapOutsideSourcePixels++;
+  }
+  if(count>maxLayersPerPixel)maxLayersPerPixel=count;
+  if(count>=4)distribution["4+"]++;else distribution[String(count)]++;
+ }
+ const coveredPixels=singleLayerPixels+overlapPixels;
+ return {
+  totalPixels:pixelCount,layerCount:layers.length,uncoveredPixels,singleLayerPixels,overlapPixels,
+  sourceOverlapPixels,overlapOutsideSourcePixels,maxLayersPerPixel,
+  overlapRatioOfCoveredPixels:coveredPixels?overlapPixels/coveredPixels:0,
+  distribution
+ };
+}
 $("auditComposite").onclick=()=>{
  try{
   if(!compositeCanvas)compositeCanvas=buildComposite();
-  const report=auditCompositePixels(compositeCanvas);
-  const percent=report.coverage.toFixed(3);
-  $("status").textContent="拼合覆盖检查：原图可见像素 "+report.sourceVisible+"；未覆盖 "+report.missing+"；像素差异 "+report.mismatch+"；覆盖率 "+percent+"%。差异需结合图像人工判断，不能替代遮挡区域补画检查。";
- }catch(err){$("status").textContent="拼合覆盖检查失败："+err.message}
+  const coverage=auditCompositePixels(compositeCanvas);
+  const overlap=auditCompositeOverlap();
+  $("status").textContent="拼合与重叠检查：原图可见像素 "+coverage.sourceVisible+"；未覆盖 "+coverage.missing+"；拼合像素差异 "+coverage.mismatch+"；覆盖率 "+coverage.coverage.toFixed(3)+"%。35层重叠像素 "+overlap.overlapPixels+"（其中原图可见区域 "+overlap.sourceOverlapPixels+"）；最大单像素叠层数 "+overlap.maxLayersPerPixel+"；已覆盖区域重叠比例 "+(overlap.overlapRatioOfCoveredPixels*100).toFixed(3)+"%。重叠可能是正常遮挡，须结合Z顺序和画面人工复核。";
+ }catch(err){$("status").textContent="拼合与重叠检查失败："+err.message}
 };
 $("exportComposite").onclick=()=>{
  try{
