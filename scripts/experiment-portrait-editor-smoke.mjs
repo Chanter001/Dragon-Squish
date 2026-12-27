@@ -300,6 +300,31 @@ try{
   assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"invalid opacity metadata must preserve root visibility");
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   assert.equal(await page.locator("#layer-opacity").inputValue(),"35","invalid opacity metadata must preserve the existing pelvis opacity");
+  // Stage 31: a late PNG decode failure must release earlier staged object URLs and preserve the live session.
+  const brokenPng=Buffer.alloc(33);Buffer.from([137,80,78,71,13,10,26,10]).copy(brokenPng);brokenPng.writeUInt32BE(13,8);brokenPng.write("IHDR",12,"ascii");brokenPng.writeUInt32BE(1254,16);brokenPng.writeUInt32BE(1254,20);brokenPng[24]=8;brokenPng[25]=6;
+  const lateDecodeFailureEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="assets/portrait-layers/pelvis.png"?brokenPng:data]);
+  const lateDecodeFailureZip=buildStoredZip(lateDecodeFailureEntries);
+  await page.evaluate(()=>{
+    window.__stage31ObjectUrls={created:[],revoked:[]};
+    window.__stage31OriginalCreate=URL.createObjectURL;window.__stage31OriginalRevoke=URL.revokeObjectURL;
+    URL.createObjectURL=function(value){const url=window.__stage31OriginalCreate.call(this,value);window.__stage31ObjectUrls.created.push(url);return url;};
+    URL.revokeObjectURL=function(url){window.__stage31ObjectUrls.revoked.push(url);return window.__stage31OriginalRevoke.call(this,url);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"late-png-decode-failure.zip",mimeType:"application/zip",buffer:lateDecodeFailureZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败："));
+  const resourceAudit=await page.evaluate(()=>{
+    URL.createObjectURL=window.__stage31OriginalCreate;URL.revokeObjectURL=window.__stage31OriginalRevoke;
+    return {created:window.__stage31ObjectUrls.created,revoked:window.__stage31ObjectUrls.revoked};
+  });
+  assert.equal(resourceAudit.created.length,1,"first staged layer should allocate exactly one object URL before the second PNG decode fails");
+  assert.deepEqual(resourceAudit.revoked,resourceAudit.created,"all staged object URLs must be revoked after a later PNG decode failure");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","late PNG decode failure must preserve the existing 35-layer session");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"late PNG decode failure must preserve hidden root visibility");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","late PNG decode failure must preserve the existing pelvis opacity");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","late PNG decode failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","late PNG decode failure must preserve root pivot Y");
   // A corrupted central-directory CRC must be rejected without partially replacing the restored 35-layer session.
   const corruptedZip=Buffer.from(zip);
   corruptedZip.writeUInt32LE((corruptedZip.readUInt32LE(centralOffset+16)^0xffffffff)>>>0,centralOffset+16);
