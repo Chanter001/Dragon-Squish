@@ -239,6 +239,11 @@ if (invoked) {
     process.exitCode = 1;
   } else {
     console.log(`Portrait assets valid: ${result.layerCount} layers, ${result.canvas.width}x${result.canvas.height}.`);
+    for (const layer of result.layerQuality) {
+      const bounds = layer.visibleBounds;
+      const area = bounds ? `${bounds.width}x${bounds.height} at (${bounds.minX},${bounds.minY})` : "none";
+      console.log(` - ${layer.bone}: ${layer.visiblePixels} visible pixels (${(layer.visibleRatio * 100).toFixed(4)}%), bounds ${area}`);
+    }
     for (const warning of result.warnings) console.warn(" - WARNING: " + warning);
   }
 }
