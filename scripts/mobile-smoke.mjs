@@ -206,16 +206,20 @@ try {
     return best;
   });
   assert.ok(brushPoint, "source image must contain an opaque pixel for mask editing test");
-  // Playwright boundingBox() is frame-relative, while PointerEvent.clientY is viewport-relative.
-  // Bring the canvas into view before converting source coordinates to client coordinates.
-  await layerCanvas.scrollIntoViewIfNeeded();
-  const brushBounds = await layerCanvas.boundingBox();
-  const toScreen = ([x, y]) => ({
-    x: brushBounds.x + x * brushBounds.width / 1254,
-    y: brushBounds.y + y * brushBounds.height / 1254
-  });
-  const start = toScreen(brushPoint);
-  const end = toScreen([Math.min(1240, brushPoint[0] + 24), brushPoint[1]]);
+  // Calculate client coordinates in the page itself: Playwright's boundingBox is
+  // frame-relative and can diverge from PointerEvent.clientY on a scrolled mobile page.
+  const brushScreen = await workbench.evaluate(([x, y]) => {
+    const target = document.querySelector("#canvas");
+    target.scrollIntoView({ block: "center", inline: "center" });
+    const r = target.getBoundingClientRect();
+    return {
+      start: { x: r.left + x * r.width / 1254, y: r.top + y * r.height / 1254 },
+      end: { x: r.left + Math.min(1240, x + 24) * r.width / 1254, y: r.top + y * r.height / 1254 },
+      rect: { left:r.left, top:r.top, width:r.width, height:r.height }
+    };
+  }, brushPoint);
+  const start = brushScreen.start;
+  const end = brushScreen.end;
   await workbench.locator("#toolBrush").click();
   await workbench.locator("#brushSize").evaluate(el => { el.value = "12"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   // Dispatch pointer events at exact canvas coordinates. This avoids mobile-emulation
