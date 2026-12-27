@@ -36,7 +36,7 @@ export function inspectPng(bytes) {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString("ascii", offset + 4, offset + 8);
     const chunkEnd = offset + 12 + length;
-    if (chunkEnd > bytes.length || !/^[A-Za-z]{4}$/.test(type)) return null;
+    if (chunkEnd > bytes.length || !/^[A-Za-z]{4}$/.test(type) || type[2] !== type[2].toUpperCase()) return null;
 
     const expectedCrc = bytes.readUInt32BE(offset + 8 + length);
     const actualCrc = pngCrc32(bytes.subarray(offset + 4, offset + 8 + length));
