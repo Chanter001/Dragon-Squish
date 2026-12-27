@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE_PATH || "/tmp/dragon-playwright/node_modules/playwright");
+const server = spawn("python3", ["-m", "http.server", "4173", "--bind", "127.0.0.1"], {
+  cwd: process.cwd(), stdio: "ignore"
+});
+let browser;
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      const response = await fetch("http://127.0.0.1:4173/");
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(250);
+  }
+  assert.equal(ready, true, "local site server did not start");
+
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+
+  await page.addInitScript(() => localStorage.setItem("dragon-squish-total-v1", "498"));
+  await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+  assert.match(await page.title(), /龙娘捏捏/);
+  assert.equal(await page.locator("#squish-button").isDisabled(), true, "tap must be disabled before a round starts");
+  assert.equal(await page.locator("#timer").innerText(), "30s");
+  await page.locator("#start-button").click();
+  assert.equal(await page.locator("#squish-button").isDisabled(), false, "tap must enable after starting");
+  await page.locator("#squish-button").tap();
+  await page.locator("#squish-button").tap();
+  assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
+  assert.match(await page.locator("#total-score").innerText(), /502/);
+  assert.match(await page.locator('[data-reward="encourage"] .reward-state').innerText(), /已解锁/);
+  await page.locator('[data-reward="encourage"]').click();
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  await page.locator("#reward-dialog-close").click();
+
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "998"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#start-button").click();
+  await page.locator("#squish-button").tap();
+  await page.locator("#squish-button").tap();
+  assert.match(await page.locator("#total-score").innerText(), /1002/);
+  assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
+
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "1498"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator("#start-button").click();
+  await page.locator("#squish-button").tap();
+  assert.match(await page.locator("#total-score").innerText(), /1500/);
+  assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
+  await page.locator('[data-reward="full"]').click();
+  assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true);
+  await page.locator("#reward-dialog-close").click();
+
+  await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "0"));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.clock.install();
+  await page.locator("#start-button").click();
+  await page.clock.fastForward(30_200);
+  await page.waitForFunction(() => document.querySelector("#timer")?.textContent?.includes("0"));
+  assert.equal(await page.locator("#squish-button").isDisabled(), true, "tap must disable after the 30-second round");
+  assert.match(await page.locator("#start-button").innerText(), /再来一局/);
+  assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
+
+  console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, no uncaught page errors.");
+  await context.close();
+} finally {
+  if (browser) await browser.close();
+  server.kill("SIGTERM");
+}
