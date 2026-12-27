@@ -27,6 +27,11 @@ try{
     {name:"pelvis.png",mimeType:"image/png",buffer:blue}
   ]);
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="2 / 35 层");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("整张画布完全不透明"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 0（0\.00%），半透明 0，不透明 1,572,516/,"opaque fixture should report exact alpha distribution");
+
   let pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(pixel,[0,0,255,255],"later z-order layer should appear above root");
   await page.locator("#pivot-x").fill("600");
