@@ -464,6 +464,20 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
   assert.ok(overlapReport.overlap.distribution["4+"] > 0);
   assert.ok(overlapReport.limitations.some(item => item.includes("不自动判定为错误")),
     "limitations should explain overlap is not automatically treated as an error");
+  // Use deterministic, staggered masks so every heatmap color class is exercised.
+  await workbench.evaluate(() => {
+    bones.forEach(([name], index) => {
+      const x = 10 + (index % 5) * 35, y = 10 + Math.floor(index / 5) * 35;
+      const rect = (left, top) => [[left,top],[left+20,top],[left+20,top+20],[left,top+20]];
+      const polygons = [rect(x, y)];
+      if (index < 4) polygons.push(rect(300, 300));
+      if (index < 3) polygons.push(rect(350, 300));
+      if (index < 2) polygons.push(rect(400, 300));
+      if (index < 1) polygons.push(rect(450, 300));
+      state[name].polygons = polygons;
+      state[name].brushStrokes = [];
+    });
+  });
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "true");
   assert.match(await workbench.locator("#status").innerText(), /红=原图可见但无层覆盖.*紫=4层及以上.*青色边缘/);
@@ -482,9 +496,10 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
     return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors };
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
-  console.log("HEATMAP DIAGNOSTICS " + JSON.stringify(heatmapDiagnostics.colors));
-  assert.ok(Object.values(heatmapDiagnostics.colors).some(count => count > 0),
-    "heatmap should render at least one classified pixel: " + JSON.stringify(heatmapDiagnostics.colors));
+  for (const category of ["single", "double", "triple", "overlap4Plus", "boundary"]) {
+    assert.ok(heatmapDiagnostics.colors[category] > 0,
+      "heatmap should render " + category + " pixels: " + JSON.stringify(heatmapDiagnostics.colors));
+  }
   await workbench.locator("#toggleHeatmap").click();
   assert.equal(await workbench.locator("#toggleHeatmap").getAttribute("aria-pressed"), "false");
   assert.match(await workbench.locator("#status").innerText(), /原图与选区未更改/);
