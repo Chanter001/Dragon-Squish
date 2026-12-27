@@ -100,6 +100,11 @@ export class SkeletonRig {
     const bone = this.bones.get(name);
     if (!bone) return false;
     // Validate the complete patch before mutating anything.
+    for (const key of Object.keys(transform)) {
+      if (!TRANSFORM_KEYS.includes(key)) {
+        throw new TypeError(`Unsupported transform key for bone ${name}: ${key}`);
+      }
+    }
     for (const key of TRANSFORM_KEYS) {
       if (transform[key] === undefined) continue;
       if (!Number.isFinite(transform[key])) {
