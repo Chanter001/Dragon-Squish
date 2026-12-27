@@ -281,7 +281,7 @@ function buildOverlapHeatmap(){
   else if(count===3){data[i]=255;data[i+1]=205;data[i+2]=55;data[i+3]=185;}
   else{data[i]=215;data[i+1]=80;data[i+2]=255;data[i+3]=195;}
  }
- // Cyan marks show where adjacent source-visible pixels have different layer counts.
+ // Cyan marks show where adjacent pixels have different selection-coverage counts.
  // This is a coverage boundary hint, not a semantic seam detector.
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const p=y*W+x,i=p*4;if(coverage[p]===0)continue;
