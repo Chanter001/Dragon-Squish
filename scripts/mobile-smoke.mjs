@@ -214,7 +214,7 @@ try {
   const start = toScreen(brushPoint);
   const end = toScreen([Math.min(1240, brushPoint[0] + 24), brushPoint[1]]);
   await workbench.locator("#toolBrush").click();
-  await workbench.locator("#brushSize").fill("12");
+  await workbench.locator("#brushSize").evaluate(el => { el.value = "12"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await workbench.mouse.move(start.x, start.y);
   await workbench.mouse.down();
   await workbench.mouse.move(end.x, end.y, { steps: 8 });
