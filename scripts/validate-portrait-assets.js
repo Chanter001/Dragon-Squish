@@ -168,6 +168,12 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       errors.push(`Bone ${String(layer.bone)} PNG is ${width}x${height}, manifest declares ${layer.width}x${layer.height}.`);
       continue;
     }
+    const hasAlphaChannel = inspected.colorType === 4 || inspected.colorType === 6;
+    const hasTransparencyKey = inspected.chunks.some(chunk => chunk.type === "tRNS");
+    if (!hasAlphaChannel && !hasTransparencyKey) {
+      errors.push(`Bone ${String(layer.bone)} PNG must support transparency via an alpha channel or tRNS chunk.`);
+      continue;
+    }
     const decoded = decodePngTransparency(inspected);
     if (!decoded.valid) {
       errors.push(`Bone ${String(layer.bone)} PNG cannot be pixel-validated: ${decoded.error}.`);
