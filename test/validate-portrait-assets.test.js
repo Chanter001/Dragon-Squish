@@ -29,13 +29,14 @@ function chunk(type, data) {
   return Buffer.concat([length, name, data, checksum]);
 }
 
-function rgbaPng({ visible = true, visibleRect = { x: 627, y: 627, width: 1, height: 1 } } = {}) {
+function rgbaPng({ visible = true, visibleRect = { x: 627, y: 627, width: 1, height: 1 }, partialRect = null } = {}) {
   const stride = WIDTH * 4;
   const raw = Buffer.alloc(HEIGHT * (stride + 1));
   if (visible) {
     for (let y = visibleRect.y; y < visibleRect.y + visibleRect.height; y++) {
       for (let x = visibleRect.x; x < visibleRect.x + visibleRect.width; x++) {
-        raw[y * (stride + 1) + 1 + x * 4 + 3] = 255;
+        const inPartial = partialRect && x >= partialRect.x && x < partialRect.x + partialRect.width && y >= partialRect.y && y < partialRect.y + partialRect.height;
+        raw[y * (stride + 1) + 1 + x * 4 + 3] = inPartial ? 128 : 255;
       }
     }
   }
@@ -168,6 +169,26 @@ test("portrait asset validator warns when visible pixels touch the canvas edge",
     assert.ok(result.warnings.some(warning =>
       warning.includes("wing-left") && warning.includes("touching the canvas edge (left)")
     ));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("portrait asset validator reports opaque and anti-aliased alpha pixel counts", async () => {
+  const { root, assetDir } = await createAssetProject();
+  try {
+    await writeFile(join(assetDir, "head.png"), rgbaPng({
+      visibleRect: { x: 10, y: 20, width: 4, height: 3 },
+      partialRect: { x: 10, y: 20, width: 2, height: 3 }
+    }));
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, true, result.errors.join("\\n"));
+    const head = result.layerQuality.find(layer => layer.bone === "head");
+    assert.equal(head.visiblePixels, 12);
+    assert.equal(head.opaquePixels, 6);
+    assert.equal(head.partialAlphaPixels, 6);
+    assert.equal(head.opaquePixels + head.partialAlphaPixels, head.visiblePixels);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
