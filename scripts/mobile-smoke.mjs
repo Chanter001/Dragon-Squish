@@ -383,12 +383,18 @@ print("ZIP verified: CRC, PNG signature/dimensions, project JSON, README and man
     const maskDownload = await maskDownloadPromise;
     const maskZipPath = join(maskDownloadDir, "masked-layer.zip");
     await maskDownload.saveAs(maskZipPath);
+    const singleDownloadPromise = workbench.waitForEvent("download");
+    await workbench.locator("#export").click();
+    const singleDownload = await singleDownloadPromise;
+    const singlePngPath = join(maskDownloadDir, "root-single.png");
+    await singleDownload.saveAs(singlePngPath);
     const maskVerify = spawnSync("python3", ["-c", `
 import struct, sys, zipfile, zlib
-path, x, y = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+path, single_path, x, y = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 with zipfile.ZipFile(path) as archive:
     assert archive.testzip() is None, "masked PNG ZIP CRC validation failed"
     data = archive.read("portrait-layers/root.png")
+assert data == open(single_path, "rb").read(), "single-layer PNG and ZIP PNG must be byte-identical"
 assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "masked export is not PNG"
 width, height = struct.unpack(">II", data[16:24])
 assert (width, height) == (1254, 1254), "masked PNG dimensions mismatch"
@@ -432,7 +438,7 @@ assert inside_alpha > 0, "selected source pixel must remain visible"
 assert outside_alpha == 0, "pixels outside the polygon must be transparent"
 assert sum(1 for row in rows for i in range(3, len(row), 4) if row[i]) < width*height//2, "export must not contain the full source image"
 print("Masked PNG verified: selected source pixels retained, exterior transparent, no full-image leakage")
-`, maskZipPath, String(maskProbe.x), String(maskProbe.y)], { encoding: "utf8" });
+`, maskZipPath, singlePngPath, String(maskProbe.x), String(maskProbe.y)], { encoding: "utf8" });
     assert.equal(maskVerify.status, 0, maskVerify.stderr || maskVerify.stdout);
   } finally {
     rmSync(maskDownloadDir, { recursive: true, force: true });
