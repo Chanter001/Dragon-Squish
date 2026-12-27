@@ -158,6 +158,13 @@ function buildLayerQualityReport(){
    warnings
   };
  });
+ const zCounts=new Map();
+ for(const layer of layers)zCounts.set(String(layer.zIndex),(zCounts.get(String(layer.zIndex))||0)+1);
+ for(const layer of layers){
+  if(zCounts.get(String(layer.zIndex))>1)layer.warnings.push("duplicate-z-index");
+  const {x,y}=layer.pivot;
+  if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=W||y<0||y>=H)layer.warnings.push("pivot-out-of-canvas");
+ }
  const warnings=layers.flatMap(layer=>layer.warnings.map(code=>({bone:layer.bone,code})));
  return {
   reportType:"dragon-squish-portrait-layer-quality",
