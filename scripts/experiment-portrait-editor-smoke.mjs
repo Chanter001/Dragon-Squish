@@ -93,24 +93,24 @@ try{
   maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.equal(maskAlpha,0,"eraser should clear alpha in the selected bone mask");
   await page.locator("#mask-undo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"undo should restore pixels removed by the eraser");
   await page.locator("#mask-redo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.equal(maskAlpha,0,"redo should reapply the eraser stroke");
   await page.locator("#mask-restore").click();
   await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"restore brush should recover original master pixels");
   await page.locator("#mask-undo").click();
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.equal(maskAlpha,0,"undo should reverse the restore stroke");
   const requestedSaveBeforeRedo=Number(await page.locator("html").getAttribute("data-mask-save-requested-version")||0);
   await page.locator("#mask-redo").click();
   await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,requestedSaveBeforeRedo,{timeout:10000});
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
-  await page.waitForFunction(async()=>{
+  await page.waitForFunction(async(p)=>{
     const open=indexedDB.open("dragon-portrait-mask-drafts",1);
     const db=await new Promise((resolve,reject)=>{open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
     const saved=await new Promise((resolve,reject)=>{const request=db.transaction("drafts","readonly").objectStore("drafts").get("neck");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
@@ -125,7 +125,7 @@ try{
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
-  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(masterSample.x,masterSample.y,1,1).data[3]);
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"mask draft should survive page reload via IndexedDB; restored center alpha="+maskAlpha);
   await page.locator("#mask-zoom-in").click();
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
