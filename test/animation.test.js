@@ -556,3 +556,25 @@ test("idle loop does not waste frames when only the flattened portrait is presen
     else globalThis.requestAnimationFrame = previousRequest;
   }
 });
+
+
+test("layer registration omits the CSS none keyword from composed transforms", () => {
+  const previousWindow = globalThis.window;
+  const previousComputedStyle = globalThis.getComputedStyle;
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  globalThis.getComputedStyle = () => ({ transform: "none" });
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    const element = { style: {} };
+    controller.registerBone("head", element, "neck", {
+      canvasWidth: 1254, canvasHeight: 1254, pivotX: 627, pivotY: 250
+    });
+    assert.ok(element.style.transform.includes("matrix("));
+    assert.equal(element.style.transform.includes(" none"), false);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousComputedStyle === undefined) delete globalThis.getComputedStyle;
+    else globalThis.getComputedStyle = previousComputedStyle;
+  }
+});
