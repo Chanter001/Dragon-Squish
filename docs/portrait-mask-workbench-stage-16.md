@@ -1,4 +1,4 @@
-# Portrait mask workbench — stage 16 and 17
+# Portrait mask workbench — stages 16 to 19
 
 ## Stage 16 — editing history and viewport
 
@@ -16,7 +16,7 @@
 - Draft persistence is local to the current browser profile and device; it is not cloud sync or a backup. Export the ZIP regularly for portable backup.
 - Undo/redo history remains in memory only; after reload, the latest draft is recovered but its previous stroke history is not.
 
-## Validation gate
+## Stage 18 — independent bone PNG export\n\n- The selected imported/saved bone can be downloaded as `<bone>.png` without recompression or resizing; the original PNG Blob is passed directly to download.\n- Mobile Chromium smoke verifies the selected filename, PNG signature, 1254 × 1254 dimensions, and non-empty image bytes.\n- Verified by GitHub Actions run 52148473999 (commit 61d7702b54bdcf8e66eef46b9772529efd2c5fe9), completed / success; all editor/game smoke and companion/cloud diagnostic steps passed.\n\nStage 18 validation gate: **passed**.\n\n## Stage 19 — per-layer alpha diagnostics (implementation in progress)\n\n- Adds an explicit selected-layer pixel inspection for transparent, partially transparent, and fully opaque pixel counts plus the non-transparent bounding box.\n- Reports empty and fully opaque canvases as diagnostic warnings, without automatically approving any artwork.\n- This is a technical alpha check only; it does not assess anatomy, edge quality, occlusion repair, or pivot placement.\n\n## Validation gate
 
 The mobile Chromium smoke test waits for the exact final save revision to complete before reading IndexedDB and reloading the editor. It then reopens the same bone and verifies that the saved pixel alpha is restored.
 
