@@ -79,6 +79,7 @@ test("mounts all validated layers before hiding the master portrait", async () =
     assert.equal(entry.element.src, manifest.layers[index].src);
     assert.equal(entry.element.dataset.bone, definition.name);
     assert.equal(entry.element.style.zIndex, String(index));
+    assert.equal(entry.element.style.objectFit, "contain", "layer canvas must align with the master portrait's contain fit");
     assert.deepEqual(entry.geometry, {
       canvasWidth: 1254, canvasHeight: 1254, pivotX: 627, pivotY: 627
     });
