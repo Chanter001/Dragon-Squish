@@ -56,6 +56,9 @@ test("composite overlap audit can be exported as a structured JSON report", () =
   assert.match(html, /id="exportOverlapAudit">导出拼合与重叠报告/);
   assert.match(html, /function buildCompositeQualityReport\(\)/);
   assert.match(html, /reportType:"dragon-squish-composite-overlap-audit"/);
+  assert.match(html, /schemaVersion:2/);
+  assert.match(html, /buildOverlapHeatmap\(\);\s*return \{/);
+  assert.match(html, /coverageGaps:latestCoverageGaps/);
   assert.match(html, /coverage:auditCompositePixels\(compositeCanvas\)/);
   assert.match(html, /overlap:auditCompositeOverlap\(\)/);
   assert.match(html, /portrait-composite-overlap-audit\.json/);
@@ -105,6 +108,17 @@ test("overlap heatmap visualizes uncovered, single, multi-layer and coverage-bou
   assert.match(html, /\$\("toggleHeatmap"\)\.onclick/);
 });
 
+
+test("uncovered source pixels are grouped into 8-neighbor connected coverage gaps", () => {
+  assert.match(html, /function analyzeCoverageGaps\(coverage,sourceAlpha\)/);
+  assert.match(html, /const visited=new Uint8Array\(W\*H\),queue=new Int32Array\(W\*H\)/);
+  assert.match(html, /connectivity:8/);
+  assert.match(html, /totalRegions:regions\.length/);
+  assert.match(html, /centroid:/);
+  assert.match(html, /micro:tail<8/);
+  assert.match(html, /疑似未覆盖区域 /);
+  assert.match(html, /编号见图/);
+});
 
 test("overlap heatmap can be exported as a full-size PNG without changing project state", () => {
   assert.match(html, /id="exportHeatmap">导出热力图 PNG/);
