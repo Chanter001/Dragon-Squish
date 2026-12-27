@@ -512,7 +512,12 @@ print("Complete export verified: 35 PNGs, alpha-capable images, exact manifest, 
       else if (pixels[i] === 215 && pixels[i + 1] === 80) colors.overlap4Plus++;
       else if (pixels[i] === 80 && pixels[i + 1] === 235) colors.boundary++;
     }
-    return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors, gaps: latestCoverageGaps };
+    const samples = heatmapPatches.map((patch, index) => {
+      const offset = ((patch.y + 5) * heatmapCanvas.width + patch.x + 5) * 4;
+      return { index, x: patch.x + 5, y: patch.y + 5,
+        rgba: Array.from(pixels.slice(offset, offset + 4)) };
+    });
+    return { width: heatmapCanvas.width, height: heatmapCanvas.height, colors, samples, gaps: latestCoverageGaps };
   });
   assert.deepEqual([heatmapDiagnostics.width, heatmapDiagnostics.height], [1254, 1254]);
   assert.ok(heatmapDiagnostics.colors.uncovered > 0, "heatmap should render visible uncovered source pixels; diagnostics: " + JSON.stringify(heatmapDiagnostics));
