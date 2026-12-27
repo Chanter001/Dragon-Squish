@@ -120,6 +120,35 @@ export class SkeletonRig {
     };
   }
 
+  // Exact affine composition preserves shear created by rotated non-uniform scales.
+  // Matrix fields follow the Canvas2D convention: x'=a*x+c*y+e, y'=b*x+d*y+f.
+  getWorldMatrix(name) {
+    const bone = this.bones.get(name);
+    if (!bone) return null;
+    const local = bone.local;
+    const angle = local.rotation * Math.PI / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const own = {
+      a: cos * local.scaleX,
+      b: sin * local.scaleX,
+      c: -sin * local.scaleY,
+      d: cos * local.scaleY,
+      e: local.x,
+      f: local.y
+    };
+    if (!bone.parent) return own;
+    const parent = this.getWorldMatrix(bone.parent);
+    return {
+      a: parent.a * own.a + parent.c * own.b,
+      b: parent.b * own.a + parent.d * own.b,
+      c: parent.a * own.c + parent.c * own.d,
+      d: parent.b * own.c + parent.d * own.d,
+      e: parent.a * own.e + parent.c * own.f + parent.e,
+      f: parent.b * own.e + parent.d * own.f + parent.f
+    };
+  }
+
   reset() {
     for (const item of this.definitions) {
       const bone = this.bones.get(item.name);
