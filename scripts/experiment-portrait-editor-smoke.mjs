@@ -63,7 +63,8 @@ try{
   await page.locator('[aria-label="root 可见"]').uncheck();
   pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(pixel,[0,0,255,255],"visibility toggle should update composite");
-  await page.getByRole("button",{name:"head",exact:true}).click();
+  // Use a bone with no imported fixture so the editor initializes from the master portrait.
+  await page.getByRole("button",{name:"neck",exact:true}).click();
   const masterSample=await page.evaluate(async()=>{
     const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png");
     const bitmap=await createImageBitmap(await response.blob());
@@ -112,7 +113,7 @@ try{
   await page.waitForFunction(async()=>{
     const open=indexedDB.open("dragon-portrait-mask-drafts",1);
     const db=await new Promise((resolve,reject)=>{open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
-    const saved=await new Promise((resolve,reject)=>{const request=db.transaction("drafts","readonly").objectStore("drafts").get("head");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    const saved=await new Promise((resolve,reject)=>{const request=db.transaction("drafts","readonly").objectStore("drafts").get("neck");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
     if(!saved?.blob)return false;
     const bitmap=await createImageBitmap(saved.blob);
     const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
@@ -120,7 +121,7 @@ try{
     return context.getImageData(masterSample.x,masterSample.y,1,1).data[3]>200;
   },{timeout:10000});
   await page.reload({waitUntil:"networkidle"});
-  await page.getByRole("button",{name:"head",exact:true}).click();
+  await page.getByRole("button",{name:"neck",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
