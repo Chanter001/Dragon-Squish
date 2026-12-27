@@ -32,11 +32,15 @@ export async function loadPortraitLayers({
 
   const ordered = [...manifest.layers].sort((a, b) => a.zIndex - b.zIndex);
   const decoded = await Promise.all(ordered.map(layer => new Promise(resolve => {
-    const image = new ImageCtor();
-    image.onload = () => resolve({ layer, image });
-    image.onerror = () => resolve(null);
-    image.src = layer.src;
-    if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+    try {
+      const image = new ImageCtor();
+      image.onload = () => resolve({ layer, image });
+      image.onerror = () => resolve(null);
+      image.src = layer.src;
+      if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+    } catch {
+      resolve(null);
+    }
   })));
   if (decoded.some(item => !item)) {
     return { mounted: false, reason: "layer-load-failed" };
@@ -67,8 +71,9 @@ export async function loadPortraitLayers({
       image.style.visibility = "hidden";
       image.style.zIndex = String(layer.zIndex);
       elements.set(layer.bone, { layer, image });
-      root.append(image);
+      // Track before append: custom DOM roots may attach the node and then throw.
       appendedImages.push(image);
+      root.append(image);
     }
   } catch (error) {
     for (const image of appendedImages) image.remove();
@@ -96,15 +101,35 @@ export async function loadPortraitLayers({
     // Roll back both DOM nodes and controller registrations. A partial rig
     // must never survive while the approved master portrait remains visible.
     for (const bone of registeredBones.reverse()) {
-      if (typeof controller.unregisterBone === "function") controller.unregisterBone(bone);
-      else controller.bones?.delete?.(bone);
+      try {
+        if (typeof controller.unregisterBone === "function") controller.unregisterBone(bone);
+        else controller.bones?.delete?.(bone);
+      } catch {
+        // A faulty unregister hook must not prevent the remaining rollback.
+        controller.bones?.delete?.(bone);
+      }
     }
     for (const { image } of decoded) image.remove();
     return { mounted: false, reason: "skeleton-rejected-layer", error };
   }
 
-  for (const { image } of decoded) image.style.visibility = "visible";
-  master.hidden = true;
-  root.classList.add("has-layered-portrait");
+  try {
+    for (const { image } of decoded) image.style.visibility = "visible";
+    master.hidden = true;
+    root.classList.add("has-layered-portrait");
+  } catch (error) {
+    master.hidden = false;
+    root.classList.remove?.("has-layered-portrait");
+    for (const bone of registeredBones.reverse()) {
+      try {
+        if (typeof controller.unregisterBone === "function") controller.unregisterBone(bone);
+        else controller.bones?.delete?.(bone);
+      } catch {
+        controller.bones?.delete?.(bone);
+      }
+    }
+    for (const { image } of decoded) image.remove();
+    return { mounted: false, reason: "layer-commit-failed", error };
+  }
   return { mounted: true, layerCount: decoded.length };
 }
