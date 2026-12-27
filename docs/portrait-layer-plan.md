@@ -38,3 +38,12 @@ A layered export is accepted only when:
 5. Mobile layout, offline precache, and reduced-motion behavior pass automated tests.\n6. A neutral-pose overlay comparison confirms that all layer pixels align with the approved master portrait before animation is enabled.
 
 Until then, the single master portrait remains the only displayed character artwork.
+
+
+## Engineering progress — Stage 35
+
+- Stage 33 verified that asynchronous mask loading and saving remain attached to the originally selected bone when selection changes.
+- Stage 34 verified that removing a layer invalidates queued local-draft writes and clears the corresponding IndexedDB record.
+- Stage 35 adds per-bone layer epochs and save versions. A manual save that is still encoding or decoding when its layer is removed or replaced is discarded instead of recreating the removed layer. The save also captures the draft epoch before PNG encoding so it cannot enqueue a new IndexedDB write after removal has invalidated that draft.
+- The Stage 35 mobile Chromium regression test starts a manual save and immediately removes the same layer, then verifies that neither the imported layer nor its persisted draft reappears.
+- Latest verified experiment-branch run: [52160260756](https://github.com/Chanter001/Dragon-Squish/actions/runs/52160260756) — completed successfully. This is editor-engineering validation only; it does not approve or complete the 35 production art layers.
