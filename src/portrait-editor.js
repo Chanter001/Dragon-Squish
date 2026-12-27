@@ -1,6 +1,6 @@
 const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
-const layers=new Map();
+const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map();
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
@@ -124,6 +124,7 @@ async function importFiles(files){
     if(width!==WIDTH||height!==HEIGHT){ignored.push(file.name+`（尺寸 ${width}×${height}）`);continue;}
     let bitmap;
     try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{ignored.push(file.name+"（无法解码）");continue;}
+    layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);
     const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
     layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627});
     selected=bone;accepted++;
@@ -201,11 +202,16 @@ function paintMask(event){
 async function saveMaskDraft(){
   const bone=selected,draft=maskDraft;
   if(!bone||!draft)return;
+  const epoch=layerEpochs.get(bone)||0,saveVersion=(maskLayerSaveVersions.get(bone)||0)+1;
+  maskLayerSaveVersions.set(bone,saveVersion);
+  const isCurrent=()=>selected===bone&&maskDrafts.get(bone)===draft&&(layerEpochs.get(bone)||0)===epoch&&maskLayerSaveVersions.get(bone)===saveVersion;
   const blob=await new Promise(resolve=>draft.toBlob(resolve,"image/png"));
   if(!blob)throw new Error("遮罩 PNG 编码失败");
   let persistenceError=null;
   try{await persistMaskDraft(bone,draft);}catch(error){persistenceError=error;}
+  if(!isCurrent())return;
   const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
+  if(!isCurrent()){bitmap.close?.();return;}
   const old=layers.get(bone);
   const url=URL.createObjectURL(blob);
   revoke(old);old?.bitmap.close?.();
@@ -347,7 +353,7 @@ $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!
 $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));event.target.value=l.pivotY;});
 $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
 function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
-$("remove-layer").addEventListener("click",()=>{const bone=selected,l=layers.get(bone);if(!l)return;revoke(l);l.bitmap.close?.();layers.delete(bone);maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);if(selected===bone){maskDraft=null;$("mask-save").disabled=true;maskLoadVersion++;}removeSavedMaskDraft(bone).then(()=>{if(selected===bone)note("已移除 "+bone+"，其本机遮罩草稿也已清理。");}).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+bone);render();});
+$("remove-layer").addEventListener("click",()=>{const bone=selected,l=layers.get(bone);if(!l)return;layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);revoke(l);l.bitmap.close?.();layers.delete(bone);maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);if(selected===bone){maskDraft=null;$("mask-save").disabled=true;maskLoadVersion++;}removeSavedMaskDraft(bone).then(()=>{if(selected===bone)note("已移除 "+bone+"，其本机遮罩草稿也已清理。");}).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+bone);render();});
 async function exportComposite(){
   const output=document.createElement("canvas");output.width=WIDTH;output.height=HEIGHT;
   const outputContext=output.getContext("2d",{alpha:true});
