@@ -118,6 +118,8 @@ test("uncovered source pixels are grouped into 8-neighbor connected coverage gap
   assert.match(html, /micro:tail<8/);
   assert.match(html, /疑似未覆盖区域 /);
   assert.match(html, /编号见图/);
+  assert.match(html, /中心\(/);
+  assert.match(html, /前3块：/);
 });
 
 test("overlap heatmap can be exported as a full-size PNG without changing project state", () => {
