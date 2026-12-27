@@ -158,6 +158,20 @@ export class CharacterAnimationController {
 
   applyPose(pose = {}) {
     // An explicit pose is authoritative: an older RAF must not overwrite it.
+    // Validate the entire pose first so a bad entry cannot leave a partial pose.
+    for (const [name, transform] of Object.entries(pose)) {
+      if (!this.rig.bones.has(name)) throw new Error(`Unknown bone in pose: ${name}`);
+      if (!transform || typeof transform !== "object" || Array.isArray(transform)) {
+        throw new TypeError(`Invalid transform for bone ${name}`);
+      }
+      for (const [key, value] of Object.entries(transform)) {
+        if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) continue;
+        if (!Number.isFinite(value)) throw new TypeError(`Invalid ${key} for bone ${name}`);
+        if ((key === "scaleX" || key === "scaleY") && value === 0) {
+          throw new RangeError(`Bone ${name} cannot have zero ${key}`);
+        }
+      }
+    }
     this.cancelPendingFrame();
     this.rig.reset();
     for (const [name, transform] of Object.entries(pose)) this.rig.setLocal(name, transform);
@@ -231,6 +245,13 @@ export class CharacterAnimationController {
     const registered = this.bones.get(name);
     if (!registered) return false;
     const bindLocal = registered.bindLocal;
+    for (const [key, value] of Object.entries(transform)) {
+      if (!["x", "y", "rotation", "scaleX", "scaleY"].includes(key)) continue;
+      if (!Number.isFinite(value)) throw new TypeError(`Invalid ${key} for bone ${name}`);
+      if ((key === "scaleX" || key === "scaleY") && value === 0) {
+        throw new RangeError(`Bone ${name} cannot have zero ${key}`);
+      }
+    }
     const next = {
       x: bindLocal.x + (transform.x ?? 0),
       y: bindLocal.y + (transform.y ?? 0),
