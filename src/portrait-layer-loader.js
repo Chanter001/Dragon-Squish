@@ -37,14 +37,22 @@ export async function loadPortraitLayers({
   // Promise.all never rejects and the master portrait remains the safe fallback.
   const decoded = await Promise.all(ordered.map(layer => new Promise(resolve => {
     let image;
+    let timeout;
+    const settle = value => {
+      if (timeout !== undefined) globalThis.clearTimeout(timeout);
+      resolve(value);
+    };
     try {
+      // A broken request or browser edge case may never emit load/error.
+      // Bound each layer's wait so the approved master portrait stays usable.
+      timeout = globalThis.setTimeout(() => settle(null), 15000);
       image = new ImageCtor();
-      image.onload = () => resolve({ layer, image });
-      image.onerror = () => resolve(null);
+      image.onload = () => settle({ layer, image });
+      image.onerror = () => settle(null);
       image.src = layer.src;
-      if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+      if (image.complete && image.naturalWidth > 0) settle({ layer, image });
     } catch {
-      resolve(null);
+      settle(null);
     }
   })));
   if (decoded.some(item => !item)) {
