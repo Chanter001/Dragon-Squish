@@ -87,6 +87,7 @@ function decodePngTransparency(inspected) {
   let previous = Buffer.alloc(stride);
   let transparentPixels = 0;
   let visiblePixels = 0;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
   let offset = 0;
   for (let y = 0; y < height; y++) {
     const filterType = raw[offset++];
@@ -119,11 +120,28 @@ function decodePngTransparency(inspected) {
         if (scanline[p] === transparency.readUInt16BE(0) && scanline[p + 1] === transparency.readUInt16BE(2) && scanline[p + 2] === transparency.readUInt16BE(4)) alpha = 0;
       }
       if (alpha === 0) transparentPixels++;
-      else visiblePixels++;
+      else {
+        visiblePixels++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
     }
     previous = scanline;
   }
-  return { valid: true, transparentPixels, visiblePixels };
+  const visibleBounds = visiblePixels > 0 ? {
+    minX, minY, maxX, maxY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1
+  } : null;
+  return {
+    valid: true,
+    transparentPixels,
+    visiblePixels,
+    visibleRatio: visiblePixels / (width * height),
+    visibleBounds
+  };
 }
 
 export async function validatePortraitAssets({ root = process.cwd(), manifestPath = "assets/portrait-layers.json" } = {}) {
@@ -149,6 +167,8 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
 
   const structural = validatePortraitLayerManifest(manifest);
   const errors = [...structural.errors];
+  const warnings = [];
+  const layerQuality = [];
   for (const layer of manifest.layers ?? []) {
     if (!layer || typeof layer.src !== "string") continue;
     const relativeAsset = layer.src.replace(/^\.\//, "");
@@ -187,11 +207,27 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       errors.push(`Bone ${String(layer.bone)} PNG cannot be pixel-validated: ${decoded.error}.`);
       continue;
     }
+    layerQuality.push({
+      bone: layer.bone,
+      visiblePixels: decoded.visiblePixels,
+      transparentPixels: decoded.transparentPixels,
+      visibleRatio: decoded.visibleRatio,
+      visibleBounds: decoded.visibleBounds
+    });
     if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
       errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
+    } else if (decoded.visiblePixels < 32) {
+      warnings.push(`Bone ${String(layer.bone)} has only ${decoded.visiblePixels} visible pixel(s); review this layer for accidental specks or an incomplete selection.`);
     }
   }
-  return { valid: errors.length === 0, errors, layerCount: manifest.layers?.length ?? 0, canvas: structural.canvas };
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    layerQuality,
+    layerCount: manifest.layers?.length ?? 0,
+    canvas: structural.canvas
+  };
 }
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -203,5 +239,6 @@ if (invoked) {
     process.exitCode = 1;
   } else {
     console.log(`Portrait assets valid: ${result.layerCount} layers, ${result.canvas.width}x${result.canvas.height}.`);
+    for (const warning of result.warnings) console.warn(" - WARNING: " + warning);
   }
 }
