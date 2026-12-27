@@ -62,7 +62,7 @@ Stage 22 validation gate: **passed**.
 - Extends the mobile Chromium smoke to locate and validate the ZIP end-of-central-directory record and all 36 central-directory entries.
 - Verifies unique entry names, local/central header agreement, stored sizes, and CRC-32 for every packaged entry.
 - Parses the embedded `portrait-layers.draft.json` and checks the 35-bone order, asset paths, 1254 × 1254 canvas dimensions, z-index sequence, availability flags, and explicitly unverified pivot status.
-- Stage 23 is under validation; do not treat implementation as passed until its GitHub Actions run completes successfully.
+- Verified by GitHub Actions run 52151656879 (commit fa7cd7fdfea7d16a7dc0da5d9557d5e1d6f3c304), completed / success; the complete isolate-candidate job passed.
 
 ## Validation gate
 
