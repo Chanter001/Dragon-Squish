@@ -89,7 +89,7 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
     }
     const png = inspectPng(bytes);
     if (!png) {
-      errors.push(`Bone ${String(layer.bone)} is not a complete PNG with IHDR, IDAT, and IEND chunks.`);
+      errors.push(`Bone ${String(layer.bone)} does not have a valid PNG chunk envelope (IHDR, IDAT, IEND).`);
       continue;
     }
     if (png.width !== layer.width || png.height !== layer.height) {
