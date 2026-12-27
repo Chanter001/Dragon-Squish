@@ -88,6 +88,8 @@ async function loadMaskForSelected(){
 }
 function renderMaskPreview(){
   maskPreviewCtx.clearRect(0,0,WIDTH,HEIGHT);
+  const wrap=maskPreview.closest(".mask-canvas-wrap");
+  wrap?.classList.toggle("active",!!maskDraft);
   if(maskDraft)maskPreviewCtx.drawImage(maskDraft,0,0);
 }
 function setMaskMode(mode){
