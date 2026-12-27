@@ -65,6 +65,14 @@ try{
   await page.locator("#mask-redo").click();
   maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("自动保存")||document.querySelector("#notice")?.textContent.includes("草稿已自动保存"),{timeout:10000});
+  await page.reload({waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"head",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
+  maskAlpha=await page.locator("#mask-preview").evaluate(c=>c.getContext("2d").getImageData(627,627,1,1).data[3]);
+  assert.ok(maskAlpha>200,"mask draft should survive page reload via IndexedDB");
   await page.locator("#mask-zoom-in").click();
   assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
   await page.locator("#mask-zoom-reset").click();
