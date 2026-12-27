@@ -55,7 +55,7 @@ try{
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   const composite=await compositePromise,compositePath=await composite.path();
-  assert.equal((await readFile(compositePath)).subarray(0,8).toString("hex"),"89504e470d0a1a0a","composite export should be a PNG");
+  const compositeBytes=await readFile(compositePath);\n  assert.equal(compositeBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a","composite export should be a PNG");\n  assert.equal(compositeBytes.readUInt32BE(16),1254,"composite export must retain full canvas width");\n  assert.equal(compositeBytes.readUInt32BE(20),1254,"composite export must retain full canvas height");
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
