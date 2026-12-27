@@ -159,13 +159,13 @@ export class CharacterAnimationController {
   }
 
   animateTo(state, duration = 220) {
-    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    if (this.frameId !== null) globalThis.cancelAnimationFrame?.(this.frameId);
     const from = new Map();
     const target = POSES[state] ?? {};
     for (const definition of this.rig.definitions) from.set(definition.name, this.rig.getLocal(definition.name));
     const start = performance.now();
     const finish = () => { this.applyPose(target); this.frameId = null; };
-    if (this.reducedMotion || duration <= 0) return finish();
+    if (this.reducedMotion || duration <= 0 || typeof globalThis.requestAnimationFrame !== "function") return finish();
 
     const tick = (now) => {
       const progress = Math.min(1, (now - start) / duration);
@@ -182,10 +182,10 @@ export class CharacterAnimationController {
         this.rig.setLocal(name, mixed);
       }
       this.renderRig();
-      if (progress < 1) this.frameId = requestAnimationFrame(tick);
+      if (progress < 1) this.frameId = globalThis.requestAnimationFrame(tick);
       else this.frameId = null;
     };
-    this.frameId = requestAnimationFrame(tick);
+    this.frameId = globalThis.requestAnimationFrame(tick);
   }
 
   play(state = "idle") {
@@ -239,7 +239,7 @@ export class CharacterAnimationController {
 
   reset() {
     clearTimeout(this.motionTimer);
-    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    if (this.frameId !== null) globalThis.cancelAnimationFrame?.(this.frameId);
     this.frameId = null;
     this.state = "idle";
     this.rig.reset();
