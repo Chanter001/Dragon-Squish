@@ -162,3 +162,16 @@ test("work progress import restores current bone and draft while retaining legac
   assert.match(implementation, /current=nextCurrent;select\.value=current;draft=nextDraft\.map/);
   assert.match(implementation, /for\(const \[name\] of bones\)state\[name\]=staged\[name\]/);
 });
+
+
+test("brush strokes are owned by one pointer and ignore unrelated multi-touch events", () => {
+  const start = html.indexOf('canvas.addEventListener("pointerdown"');
+  const end = html.indexOf('function setTool(next)', start);
+  const implementation = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /if\(activeStroke\)return/);
+  assert.match(implementation, /pointerId:e\.pointerId/);
+  assert.match(implementation, /e\.pointerId!==activeStroke\.pointerId/);
+  assert.match(implementation, /function finishStroke\(e\)/);
+  assert.match(implementation, /canvas\.addEventListener\("lostpointercapture",finishStroke\)/);
+});
