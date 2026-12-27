@@ -133,6 +133,7 @@ try {
   await page.locator('[data-reward="encourage"]').click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   assert.equal(await page.locator("#saved-collection-count").innerText(), "1 项", "saved reward should survive reload");
+  await page.locator("#reward-dialog-close").click();
   await page.locator("#saved-collection-list [data-saved-reward]").click();
   assert.equal(await page.locator("#reward-dialog").evaluate(el => el.open), true, "saved reward card should reopen reward details");
   await page.locator("#reward-dialog-close").click();
