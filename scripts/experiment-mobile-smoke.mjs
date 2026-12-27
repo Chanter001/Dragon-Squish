@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { createRequire } from "node:module";
@@ -28,6 +29,7 @@ try {
     hasTouch: true
   });
   const page = await context.newPage();
+  await mkdir("companion-experiment", { recursive: true });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -110,6 +112,7 @@ try {
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1002");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="standard"]').click();
+  await page.screenshot({ path: "companion-experiment/mobile-standard-reward-dialog.png", fullPage: true });
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
   assert.deepEqual(
@@ -151,6 +154,7 @@ try {
   assert.equal(await page.locator("#squish-button").isDisabled(), true, "tap must disable after the 30-second round");
   assert.match(await page.locator("#start-button").innerText(), /再来一局/);
   assert.deepEqual(pageErrors, [], "browser console reported uncaught page errors");
+  await page.screenshot({ path: "companion-experiment/mobile-round-complete.png", fullPage: true });
 
   console.log("PASS: mobile Chromium smoke test — page load, 30s round start/end, +2 tap scoring, 500/1000/1500 unlocks, reward dialogs, all reward collection persistence, no uncaught page errors.");
   await context.close();
