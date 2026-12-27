@@ -612,6 +612,50 @@ print("Heatmap PNG verified: signature and 1254x1254 dimensions")
   assert.equal(undoCount, 80, "undo history must retain no more than 80 snapshots");
   assert.equal(await workbench.locator("#undo").isDisabled(), true);
 
+  // Project save/load must preserve the active bone and unfinished polygon draft.
+  const projectDir = mkdtempSync(join(tmpdir(), "dragon-squish-project-"));
+  try {
+    await workbench.evaluate(() => {
+      current = "head";
+      select.value = "head";
+      draft = [[321, 456], [654, 789]];
+      state.head.pivotX = 333;
+      state.head.pivotY = 444;
+      loadFields();
+      redraw();
+    });
+    const projectDownloadPromise = workbench.waitForEvent("download");
+    await workbench.locator("#project").click();
+    const projectDownload = await projectDownloadPromise;
+    const projectPath = join(projectDir, "portrait-layer-work.json");
+    await projectDownload.saveAs(projectPath);
+    const savedProject = JSON.parse(readFileSync(projectPath, "utf8"));
+    assert.equal(savedProject.current, "head");
+    assert.deepEqual(savedProject.draft, [[321, 456], [654, 789]]);
+    assert.equal(savedProject.bones.head.pivotX, 333);
+    assert.equal(savedProject.bones.head.pivotY, 444);
+
+    await workbench.evaluate(() => {
+      current = "root";
+      select.value = "root";
+      draft = [];
+      state.head.pivotX = 100;
+      state.head.pivotY = 100;
+      loadFields();
+      redraw();
+    });
+    await workbench.locator("#import").setInputFiles(projectPath);
+    await workbench.waitForFunction(() => document.querySelector("#status")?.textContent.includes("草稿点：2"));
+    const restoredProject = await workbench.evaluate(() => ({
+      current, draft, pivotX: state.head.pivotX, pivotY: state.head.pivotY
+    }));
+    assert.equal(restoredProject.current, "head");
+    assert.deepEqual(restoredProject.draft, [[321, 456], [654, 789]]);
+    assert.deepEqual([restoredProject.pivotX, restoredProject.pivotY], [333, 444]);
+  } finally {
+    rmSync(projectDir, { recursive: true, force: true });
+  }
+
   assert.deepEqual(workbenchErrors, [], "workbench reported uncaught browser errors");
   await workbench.close();
 
