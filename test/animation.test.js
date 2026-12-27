@@ -147,3 +147,21 @@ test("standalone squish animation clears its state and returns to idle", async (
   assert.equal(controller.state, "idle");
   assert.equal(root.classList.contains("squish"), false);
 });
+
+
+test("controller can be constructed in a non-browser environment", () => {
+  const previousWindow = globalThis.window;
+  const previousMatchMedia = globalThis.matchMedia;
+  try {
+    delete globalThis.window;
+    delete globalThis.matchMedia;
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    assert.equal(controller.reducedMotion, false);
+    assert.equal(controller.state, "idle");
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousMatchMedia === undefined) delete globalThis.matchMedia;
+    else globalThis.matchMedia = previousMatchMedia;
+  }
+});
