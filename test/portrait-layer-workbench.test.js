@@ -92,3 +92,15 @@ test("workbench exports a structured quality report for all 35 layers", () => {
   assert.match(html, /portrait-layer-quality-report\.json/);
   assert.match(html, /报告不代表美术完整性验收/);
 });
+
+
+test("overlap heatmap visualizes uncovered, single, multi-layer and coverage-boundary hints", () => {
+  assert.match(html, /id="toggleHeatmap" aria-pressed="false">重叠热力图/);
+  assert.match(html, /function buildOverlapHeatmap\(\)/);
+  assert.match(html, /data\[i\]=255;data\[i\+1\]=55;data\[i\+2\]=70/);
+  assert.match(html, /data\[i\]=60;data\[i\+1\]=150;data\[i\+2\]=255/);
+  assert.match(html, /data\[i\]=215;data\[i\+1\]=80;data\[i\+2\]=255/);
+  assert.match(html, /相邻覆盖层数变化/);
+  assert.match(html, /不代表美术判定/);
+  assert.match(html, /$("toggleHeatmap")\.onclick/);
+});
