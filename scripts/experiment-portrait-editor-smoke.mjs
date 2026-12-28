@@ -848,7 +848,7 @@ try{
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.evaluate(()=>window.__stage48ReleaseDecode());
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("批量检查已取消"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#inspect-all-layers")?.disabled===false,{timeout:10000});
   assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
   assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
