@@ -85,3 +85,13 @@ test("a running tab cannot resurrect its stale score after storage clear", async
   assert.equal(result.value, 2);
   assert.equal(storage.getItem("dragon-squish-total-v1"), "2");
 });
+
+test("same-tab operations remain ordered when storage is unavailable", async () => {
+  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  let inMemoryScore = 10;
+  const update = () => incrementStoredScore({
+    locks: null, storage: broken, currentScore: () => inMemoryScore, points: 2
+  }).then(result => { inMemoryScore = result.value; return result; });
+  await Promise.all([update(), update(), update()]);
+  assert.equal(inMemoryScore, 16);
+});
