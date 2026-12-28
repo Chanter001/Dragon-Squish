@@ -646,6 +646,26 @@ try{
     const opacity=document.querySelector("#layer-opacity");
     opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));
   });
+  // Stage 43: a failed later decode must abort the export and close earlier temporary bitmaps.
+  await page.evaluate(()=>{
+    window.__stage43OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage43DecodeCount=0;window.__stage43ClosedBitmapCount=0;
+    window.createImageBitmap=async function(source,...args){
+      window.__stage43DecodeCount++;
+      if(window.__stage43DecodeCount===2)throw new Error("Stage43 injected decode failure");
+      const bitmap=await window.__stage43OriginalCreateImageBitmap.call(this,source,...args);
+      const close=bitmap.close.bind(bitmap);
+      bitmap.close=()=>{window.__stage43ClosedBitmapCount++;close();};
+      return bitmap;
+    };
+  });
+  const unexpectedCompositeDownload=page.waitForEvent("download",{timeout:1500}).then(()=>true).catch(()=>false);
+  await page.locator("#export-composite").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("合成 PNG 导出失败：Stage43 injected decode failure"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage43DecodeCount),2,"the injected failure should occur on the second visible layer decode");
+  assert.equal(await page.evaluate(()=>window.__stage43ClosedBitmapCount),1,"the successfully decoded first temporary bitmap must be closed after a later decode fails");
+  assert.equal(await unexpectedCompositeDownload,false,"a failed composite decode must not download a partial PNG");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage43OriginalCreateImageBitmap;});
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
