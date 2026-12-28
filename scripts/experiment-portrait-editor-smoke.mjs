@@ -729,7 +729,7 @@ try{
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>window.__stage45DecodeStarted===true,{timeout:10000});
   await page.locator("#remove-layer").click();
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="3 / 35 层");
   await page.evaluate(()=>window.__stage45ReleaseDecode());
   await page.waitForTimeout(100);
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
