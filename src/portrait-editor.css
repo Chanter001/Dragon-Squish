@@ -34,3 +34,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .mask-canvas-wrap[data-mask-background="light"]{background:#f4f0e9;background-image:none}
 .mask-canvas-wrap[data-mask-background="dark"]{background:#111018;background-image:none}
 .preview-background-label{font-size:10px;color:var(--muted);padding:0 3px}
+
+/* Keep long diagnostic reports inside their own scroll area on narrow screens. */
+#batch-qa-result{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain}
