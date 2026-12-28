@@ -696,6 +696,23 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported data-descriptor flags must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage55OriginalCreateImageBitmap;});
 
+  // Stage 56: reject unsupported ZIP general-purpose flags (e.g. strong encryption) before decoding.
+  const unsupportedFlagZip=Buffer.from(zip);
+  unsupportedFlagZip.writeUInt16LE(0x0040,rootCentralOffset+8);
+  unsupportedFlagZip.writeUInt16LE(0x0040,rootLocalOffset+6);
+  await page.evaluate(()=>{
+    window.__stage56DecodeCount=0;window.__stage56OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage56DecodeCount++;return window.__stage56OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"unsupported-general-purpose-flag.zip",mimeType:"application/zip",buffer:unsupportedFlagZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage56DecodeCount),0,"unsupported ZIP general-purpose flags must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","unsupported ZIP flags must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","unsupported ZIP flags must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported ZIP flags must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage56OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
