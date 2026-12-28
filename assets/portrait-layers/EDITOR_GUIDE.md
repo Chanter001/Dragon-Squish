@@ -64,3 +64,8 @@ The master portrait reference is loaded through one shared in-flight request. Re
 ## Composite PNG export snapshot
 
 The composite export captures the current layer order, visible layers, original PNG Blob references, and opacity values synchronously when the export button is clicked. Subsequent imports or edits do not alter an export already in progress. Full-resolution decode bitmaps are closed immediately after each layer is drawn. Stage 42 includes a delayed-decode regression that hides the selected red root layer and changes its opacity from 100% to 0% mid-export, then checks the downloaded composite retains the click-time pixels and opacity.
+
+
+## Composite export failure handling
+
+If any visible layer fails to decode during composite PNG export, the operation aborts and reports an error instead of downloading a partial image. Temporary full-resolution ImageBitmaps created for earlier layers are closed in their `finally` blocks. Stage 43 mobile Chromium coverage injects a second-layer decode failure and verifies cleanup and the absence of a partial download.
