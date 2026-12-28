@@ -50,3 +50,41 @@ test("offline fallback is limited to document navigations", async () => {
   assert.equal(await request("navigate"), "offline app shell");
   await assert.rejects(request("no-cors"), /offline/);
 });
+
+
+test("activation deletes only obsolete Dragon Squish caches and preserves other apps", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const deleted = [];
+  let claimed = false;
+  const existing = [
+    "dragon-squish-shell-v10",
+    "dragon-squish-shell-v11",
+    "dragon-squish-shell-v12",
+    "another-app-shell-v4",
+    "shared-offline-documents"
+  ];
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      clients: { claim: async () => { claimed = true; } }
+    },
+    caches: {
+      keys: async () => existing,
+      delete: async key => { deleted.push(key); return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let activation;
+  handlers.activate({ waitUntil: promise => { activation = promise; } });
+  await activation;
+
+  assert.deepEqual(deleted.sort(), [
+    "dragon-squish-shell-v10",
+    "dragon-squish-shell-v11"
+  ]);
+  assert.equal(claimed, true, "the activated worker should claim its clients");
+});
