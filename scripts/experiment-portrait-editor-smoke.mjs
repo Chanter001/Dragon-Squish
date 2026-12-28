@@ -708,6 +708,35 @@ try{
     const bone=(await checkbox.getAttribute("aria-label")).replace(" 可见","");
     if(bone!=="root"&&bone!=="pelvis")await checkbox.check();
   }
+  // Stage 45: stale QA decode must close its bitmap and not overwrite results after removal.
+  await page.getByRole("button",{name:"head",exact:true}).click();
+  const qaBeforeStage45=await page.locator("#layer-qa-result").innerText();
+  await page.evaluate(()=>{
+    window.__stage45OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage45DecodeStarted=false;window.__stage45ReleaseDecode=null;window.__stage45ClosedBitmapCount=0;
+    window.__stage45DecodeGate=new Promise(resolve=>{window.__stage45ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage45OriginalCreateImageBitmap.call(this,source,...args);
+      if(!window.__stage45DecodeStarted&&source instanceof Blob){
+        window.__stage45DecodeStarted=true;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage45ClosedBitmapCount++;close();};
+        await window.__stage45DecodeGate;
+      }
+      return bitmap;
+    };
+  });
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>window.__stage45DecodeStarted===true,{timeout:10000});
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.evaluate(()=>window.__stage45ReleaseDecode());
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
+  assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
+  await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:empty});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层");
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
