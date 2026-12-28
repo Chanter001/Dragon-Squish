@@ -51,7 +51,8 @@ export async function incrementStoredScore({ locks, storage, currentScore, point
 export async function toggleStoredCollection({ locks, storage, currentCollection, id, key = COLLECTION_STORAGE_KEY }) {
   return withStorageLock(locks, () => {
     const stored = readValue(storage, key);
-    const base = stored.ok ? parseCollection(stored.value) : currentCollection;
+    const fallbackCollection = typeof currentCollection === "function" ? currentCollection() : currentCollection;
+    const base = stored.ok ? parseCollection(stored.value) : fallbackCollection;
     const value = toggleCollectionItem(base, id);
     return { value, persisted: stored.ok && writeValue(storage, key, JSON.stringify(value)) };
   });
