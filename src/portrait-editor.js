@@ -492,7 +492,7 @@ async function inspectAllLayers(){
           }
         }
         const verdict=opaque+partial===0?"空图层":transparent===0?"整画布不透明":partial>0?"含半透明像素":"存在透明区";
-        results.push({bone,verdict,bounds,transparent,partial,opaque});
+        results.push({bone:entry.bone,verdict,bounds,transparent,partial,opaque});
       }finally{bitmap.close?.();}
       note(`批量像素检查中：${index+1}/${snapshot.length} 层。`);
       await new Promise(resolve=>setTimeout(resolve,0));
