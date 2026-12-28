@@ -86,7 +86,8 @@ test("activation deletes only obsolete Dragon Squish caches and preserves other 
 
   assert.deepEqual(deleted.sort(), [
     "dragon-squish-shell-v10",
-    "dragon-squish-shell-v11"
+    "dragon-squish-shell-v11",
+    "dragon-squish-shell-v12"
   ]);
   assert.equal(claimed, true, "the activated worker should claim its clients");
 });
