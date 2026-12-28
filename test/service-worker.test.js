@@ -300,7 +300,8 @@ test("install does not skip waiting when app-shell precaching fails", async () =
             throw failure;
           }
         };
-      }
+      },
+      delete: async name => { events.push("delete:" + name); return true; }
     },
     Promise
   };
@@ -309,7 +310,7 @@ test("install does not skip waiting when app-shell precaching fails", async () =
   let installation;
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /app-shell asset unavailable/);
-  assert.deepEqual(events, ["addAll"], "skipWaiting must not run after a failed precache");
+  assert.deepEqual(events, ["addAll", "delete:dragon-squish-shell-v14"], "failed staging cache must be cleaned without skipping waiting");
 });
 
 
