@@ -313,7 +313,7 @@ try{
   for(const bone of bones){
     const entry=zipEntries.get("assets/portrait-layers/"+bone+".png");
     assert.ok(entry,"ZIP should contain "+bone+".png");
-    assert.deepEqual(entry,red,"ZIP must preserve every source byte for "+bone+".png");
+    assert.deepEqual(entry,bone==="chest"?mixed:red,"ZIP must preserve every source byte for "+bone+".png");
   }
   // Validate the ZIP central directory, end record, CRC-32 values, and embedded draft manifest.
   const crc32=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};
