@@ -798,6 +798,7 @@ try{
       return bitmap;
     };
   });
+  await closingPage.getByRole("button",{name:"root",exact:true}).click();
   await closingPage.locator("#load-mask-source").click();
   await closingPage.waitForFunction(()=>window.__stage47DecodeStarted===true,{timeout:10000});
   await closingPage.evaluate(()=>window.dispatchEvent(new Event("beforeunload")));
