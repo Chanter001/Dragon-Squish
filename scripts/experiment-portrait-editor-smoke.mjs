@@ -1194,6 +1194,9 @@ try{
   assert.deepEqual(selectedLayerBytes,red,"single-layer export must preserve every byte of the imported PNG without recompression or preview-side effects");
   // Stage 45: stale QA decode must close its bitmap and not overwrite results after removal.
   await page.getByRole("button",{name:"head",exact:true}).click();
+  // Finish the selection-triggered mask load before intercepting createImageBitmap;
+  // otherwise the test may gate the mask preview decode instead of the QA decode.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 head 的遮罩草稿"),{timeout:10000});
   const qaBeforeStage45=await page.locator("#layer-qa-result").innerText();
   await page.evaluate(()=>{
     window.__stage45OriginalCreateImageBitmap=window.createImageBitmap;
