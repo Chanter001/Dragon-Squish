@@ -31,7 +31,7 @@ test("offline fallback is limited to document navigations", async () => {
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({
         match: async request => request === "./index.html" ? "offline app shell" : null
       })
@@ -73,7 +73,7 @@ test("activation deletes only obsolete Dragon Squish caches and preserves other 
       addEventListener: (type, handler) => { handlers[type] = handler; },
       clients: { claim: async () => { claimed = true; } }
     },
-    caches: {
+    caches: { keys: async () => [],
       keys: async () => existing,
       delete: async key => { deleted.push(key); return true; }
     },
@@ -107,7 +107,7 @@ test("fetch reads and writes only the Dragon Squish cache", async () => {
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
         return {
@@ -142,7 +142,7 @@ test("fetch serves an app-cache hit without contacting the network", async () =>
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
         return {
@@ -178,7 +178,7 @@ test("fetch keeps successful network responses when cache writes fail", async ()
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({
         match: async () => null,
         put: async () => { putCalls++; throw new Error("quota exceeded"); }
@@ -211,7 +211,7 @@ test("fetch handler leaves non-GET and cross-origin requests to the browser", as
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: { open: async () => { cacheOpens++; return {}; } },
+    caches: { keys: async () => [], open: async () => { cacheOpens++; return {}; } },
     fetch: async () => { networkCalls++; return {}; },
     Promise
   };
@@ -246,7 +246,7 @@ test("fetch does not cache unsuccessful responses or document navigations", asyn
       location: { origin: "https://dragon.test" },
       addEventListener: (type, handler) => { handlers[type] = handler; }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({
         match: async () => null,
         put: async (request, response) => { putCalls.push({ url: request.url, response }); }
@@ -290,7 +290,7 @@ test("install does not skip waiting when app-shell precaching fails", async () =
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
         return {
@@ -324,7 +324,7 @@ test("install skips waiting only after the complete app shell is precached", asy
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({
         addAll: async paths => {
           events.push("addAll");
@@ -355,7 +355,7 @@ test("activation claims clients even when an obsolete app cache cannot be delete
       addEventListener: (type, handler) => { handlers[type] = handler; },
       clients: { claim: async () => { claimed = true; } }
     },
-    caches: {
+    caches: { keys: async () => [],
       keys: async () => [
         "dragon-squish-shell-v11",
         "dragon-squish-shell-v12",
@@ -390,7 +390,7 @@ test("activation claims clients when cache enumeration is unavailable", async ()
       addEventListener: (type, handler) => { handlers[type] = handler; },
       clients: { claim: async () => { claimed = true; } }
     },
-    caches: {
+    caches: { keys: async () => [],
       keys: async () => { throw new Error("cache storage unavailable"); }
     },
     Promise
@@ -416,7 +416,7 @@ test("install removes a partial app cache when precaching fails", async () => {
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
         return {
@@ -458,7 +458,7 @@ test("install still rejects when partial-cache cleanup also fails", async () => 
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { throw new Error("skipWaiting must not run"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({
         addAll: async () => { throw new Error("precache failed"); }
       }),
@@ -491,7 +491,7 @@ test("install removes only its new cache after app-shell precaching fails", asyn
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
         events.push("open:v14");
@@ -521,7 +521,7 @@ test("install preserves the precache error if staging-cache rollback also fails"
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { throw new Error("must not skip waiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async () => ({ addAll: async () => { throw precacheFailure; } }),
       delete: async name => {
         assert.equal(name, "dragon-squish-shell-v14");
@@ -549,7 +549,7 @@ test("install rolls back its staging cache when CacheStorage.open fails", async 
       addEventListener: (type, handler) => { handlers[type] = handler; },
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
-    caches: {
+    caches: { keys: async () => [],
       open: async name => {
         events.push("open:" + name);
         throw openFailure;
@@ -570,4 +570,37 @@ test("install rolls back its staging cache when CacheStorage.open fails", async 
     "open:dragon-squish-shell-v14",
     "delete:dragon-squish-shell-v14"
   ], "an unavailable staging cache must not proceed to skip waiting");
+});
+
+
+test("install preserves a pre-existing same-named cache when precaching fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const failure = new Error("refresh precache failed");
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      keys: async () => ["dragon-squish-shell-v14", "unrelated-cache"],
+      open: async name => {
+        events.push("open:" + name);
+        return { addAll: async () => { events.push("addAll"); throw failure; } };
+      },
+      delete: async name => { events.push("delete:" + name); return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /refresh precache failed/);
+  assert.deepEqual(events, [
+    "open:dragon-squish-shell-v14",
+    "addAll"
+  ], "an existing cache may belong to the active worker and must not be deleted");
 });
