@@ -98,4 +98,4 @@ Until then, the single master portrait remains the only displayed character artw
 
 
 - Stage 46 extends stale pixel-QA protection to selection changes. If the user selects another bone while an inspection decode is pending, the old result is discarded rather than replacing the single QA panel with information for a no-longer-selected layer; its temporary bitmap is still closed. Regression coverage gates a chest inspection, selects companion, then verifies the previous QA report remains unchanged and the bitmap is closed.
-- Stage 46 Actions verification: pending.
+- Stage 46 Actions verification: [Run 52227442393](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227442393) — completed / success.
