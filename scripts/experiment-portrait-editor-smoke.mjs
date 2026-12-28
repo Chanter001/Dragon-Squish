@@ -617,7 +617,7 @@ try{
   await page.waitForFunction(()=>window.__stage42FirstDecodeStarted===true,{timeout:10000});
   // Replace the source with red and change opacity while the original blue 35% snapshot is decoding.
   await page.locator("#layer-files").setInputFiles({name:"pelvis.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"));
   await page.evaluate(()=>{
     const opacity=document.querySelector("#layer-opacity");
     opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
