@@ -399,3 +399,78 @@ test("activation claims clients when cache enumeration is unavailable", async ()
   await activation;
   assert.equal(claimed, true);
 });
+
+
+
+test("install removes a partial app cache when precaching fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const failure = new Error("app-shell asset unavailable");
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      open: async name => {
+        assert.equal(name, "dragon-squish-shell-v13");
+        return {
+          addAll: async paths => {
+            events.push("addAll");
+            assert.ok(paths.length > 0);
+            events.push("partial-write");
+            throw failure;
+          }
+        };
+      },
+      delete: async name => {
+        events.push("delete:" + name);
+        return true;
+      }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /app-shell asset unavailable/);
+  assert.deepEqual(events, [
+    "addAll",
+    "partial-write",
+    "delete:dragon-squish-shell-v13"
+  ], "failed precaching must remove its partial cache and must not skip waiting");
+});
+
+
+test("install still rejects when partial-cache cleanup also fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  let deleteCalls = 0;
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { throw new Error("skipWaiting must not run"); }
+    },
+    caches: {
+      open: async () => ({
+        addAll: async () => { throw new Error("precache failed"); }
+      }),
+      delete: async name => {
+        assert.equal(name, "dragon-squish-shell-v13");
+        deleteCalls++;
+        throw new Error("storage cleanup unavailable");
+      }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /precache failed/);
+  assert.equal(deleteCalls, 1, "cleanup should be attempted exactly once");
+});
