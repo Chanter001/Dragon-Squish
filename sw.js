@@ -18,9 +18,16 @@ const APP_SHELL=[
 ];
 self.addEventListener("install",event=>{
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache=>cache.addAll(APP_SHELL))
-      .catch(error=>caches.delete(CACHE_NAME).catch(()=>false).then(()=>{throw error;}))
+    caches.keys()
+      .catch(()=>null)
+      .then(existingKeys=>caches.open(CACHE_NAME)
+        .then(cache=>cache.addAll(APP_SHELL))
+        .catch(error=>{
+          // Never remove a same-named cache that may still serve the active worker.
+          if(!existingKeys||existingKeys.includes(CACHE_NAME))throw error;
+          return caches.delete(CACHE_NAME).catch(()=>false).then(()=>{throw error;});
+        })
+      )
       .then(()=>self.skipWaiting())
   );
 });
