@@ -10,6 +10,15 @@ test("score parsing accepts only non-negative safe integers", () => {
   }
 });
 
+test("score accumulation saturates safely instead of overflowing persisted integers", async () => {
+  const { addScore } = await import("../src/score-math.js");
+  assert.equal(addScore(0, 2), 2);
+  assert.equal(addScore(Number.MAX_SAFE_INTEGER - 2, 2), Number.MAX_SAFE_INTEGER);
+  assert.equal(addScore(Number.MAX_SAFE_INTEGER, 2), Number.MAX_SAFE_INTEGER);
+  assert.throws(() => addScore(-1, 2), /non-negative safe integers/);
+  assert.throws(() => addScore(0, 1.5), /non-negative safe integers/);
+});
+
 test("score reading tolerates unavailable or throwing storage", () => {
   assert.equal(readTotalScore({ getItem: () => "42" }, "score"), 42);
   assert.equal(readTotalScore({ getItem: () => "bad" }, "score"), 0);
