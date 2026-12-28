@@ -420,7 +420,7 @@ async function inspectSelectedLayer(){
   const bitmap=await createImageBitmap(layer.blob);
   try{
     // A removed or replaced layer must not publish stale QA results after async decode.
-    if(layers.get(bone)!==layer||(layerEpochs.get(bone)||0)!==epoch)return;
+    if(selected!==bone||layers.get(bone)!==layer||(layerEpochs.get(bone)||0)!==epoch)return;
     const sample=document.createElement("canvas");sample.width=WIDTH;sample.height=HEIGHT;
     const sampleContext=sample.getContext("2d",{willReadFrequently:true});
     sampleContext.drawImage(bitmap,0,0,WIDTH,HEIGHT);
