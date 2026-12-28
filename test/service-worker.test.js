@@ -663,3 +663,37 @@ test("install can activate after successful precaching when cache enumeration is
   await installation;
   assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v14", "addAll", "skipWaiting"]);
 });
+
+
+test("fetch serves the network when opening the app cache fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const networkResponse = { ok: true, status: 200, clone: () => ({ cached: true }) };
+  let networkCalls = 0;
+  const context = {
+    URL,
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; }
+    },
+    caches: {
+      open: async () => { throw new Error("CacheStorage unavailable"); }
+    },
+    fetch: async request => {
+      networkCalls++;
+      assert.equal(request.url, "https://dragon.test/online.webp");
+      return networkResponse;
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let responsePromise;
+  handlers.fetch({
+    request: { method: "GET", mode: "cors", destination: "image", url: "https://dragon.test/online.webp" },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  assert.equal(await responsePromise, networkResponse);
+  assert.equal(networkCalls, 1, "the request should fall back to the network exactly once");
+});
