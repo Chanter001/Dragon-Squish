@@ -581,6 +581,30 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","payload CRC rejection must preserve root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","payload CRC rejection must preserve root pivot Y");
+  // Stage 50: matching but false local/central CRC metadata must still fail against the actual PNG payload.
+  const falseCrcZip=Buffer.from(zip);
+  let rootCentralOffset=centralOffset,rootLocalOffset=-1;
+  for(let i=0;i<entryCount;i++){
+    const nameLength=falseCrcZip.readUInt16LE(rootCentralOffset+28);
+    const extraLength=falseCrcZip.readUInt16LE(rootCentralOffset+30);
+    const commentLength=falseCrcZip.readUInt16LE(rootCentralOffset+32);
+    const name=falseCrcZip.subarray(rootCentralOffset+46,rootCentralOffset+46+nameLength).toString("utf8");
+    if(name==="assets/portrait-layers/root.png"){
+      rootLocalOffset=falseCrcZip.readUInt32LE(rootCentralOffset+42);
+      break;
+    }
+    rootCentralOffset+=46+nameLength+extraLength+commentLength;
+  }
+  assert.ok(rootLocalOffset>=0,"root PNG local header must exist for the false-CRC fixture");
+  const falseCrc=(falseCrcZip.readUInt32LE(rootCentralOffset+16)^0x00000001)>>>0;
+  falseCrcZip.writeUInt32LE(falseCrc,rootCentralOffset+16);
+  falseCrcZip.writeUInt32LE(falseCrc,rootLocalOffset+14);
+  await page.locator("#import-zip").setInputFiles({name:"matching-false-crc.zip",mimeType:"application/zip",buffer:falseCrcZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：CRC-32 校验失败：assets/portrait-layers/root.png"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","matching false CRC metadata must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","matching false CRC rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","matching false CRC rejection must preserve root pivot Y");
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
