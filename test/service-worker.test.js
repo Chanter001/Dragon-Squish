@@ -536,3 +536,38 @@ test("install preserves the precache error if staging-cache rollback also fails"
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /primary precache failure/);
 });
+
+
+test("install rolls back its staging cache when CacheStorage.open fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const openFailure = new Error("cache storage open failed");
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      open: async name => {
+        events.push("open:" + name);
+        throw openFailure;
+      },
+      delete: async name => {
+        events.push("delete:" + name);
+        return true;
+      }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /cache storage open failed/);
+  assert.deepEqual(events, [
+    "open:dragon-squish-shell-v14",
+    "delete:dragon-squish-shell-v14"
+  ], "an unavailable staging cache must not proceed to skip waiting");
+});
