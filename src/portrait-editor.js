@@ -8,7 +8,7 @@ let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
 const maskDrafts=new Map(),maskHistory=new Map(),maskRedo=new Map();
 const HISTORY_LIMIT=20;
 const MASK_DB_NAME="dragon-portrait-mask-drafts";
-let maskDbPromise=null,masterLoadPromise=null;
+let maskDbPromise=null,masterLoadPromise=null,masterLoadController=null,editorClosing=false;
 function openMaskDraftDb(){
   if(!("indexedDB" in window))return Promise.reject(new Error("当前浏览器不支持本地草稿存储"));
   if(!maskDbPromise)maskDbPromise=new Promise((resolve,reject)=>{
@@ -74,15 +74,22 @@ function invalidateMaskEditorState(bone){
   removeSavedMaskDraft(bone).then(()=>{document.documentElement.dataset.maskInvalidatedBone=bone;}).catch(error=>note("旧蒙版草稿清理失败："+error.message,true));
 }
 async function ensureMasterLoaded(){
+  if(editorClosing)throw new Error("编辑器已关闭");
   if(master)return master;
   if(!masterLoadPromise){
+    const controller=new AbortController();
+    masterLoadController=controller;
     masterLoadPromise=(async()=>{
-      const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png");
+      const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png",{signal:controller.signal});
       if(!response.ok)throw new Error("主立绘参考图请求失败："+response.status);
       const bitmap=await createImageBitmap(await response.blob());
+      if(editorClosing){bitmap.close?.();throw new Error("编辑器已关闭");}
       if(!master)master=bitmap;else bitmap.close?.();
       return master;
-    })().finally(()=>{masterLoadPromise=null;});
+    })().finally(()=>{
+      if(masterLoadController===controller)masterLoadController=null;
+      masterLoadPromise=null;
+    });
   }
   return masterLoadPromise;
 }
@@ -444,5 +451,5 @@ $("inspect-selected-layer").addEventListener("click",()=>inspectSelectedLayer().
 
 $("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
 $("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
-window.addEventListener("beforeunload",()=>{for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();});
+window.addEventListener("beforeunload",()=>{editorClosing=true;masterLoadController?.abort();masterLoadController=null;for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();master=null;});
 render();
