@@ -279,6 +279,7 @@ async function importZipBackup(file){
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u16=o=>{if(o<0||o+2>bytes.length)throw new Error("ZIP 结构越界");return view.getUint16(o,true);};
   const u32=o=>{if(o<0||o+4>bytes.length)throw new Error("ZIP 结构越界");return view.getUint32(o,true);};
+  const rejectZip64Extra=(start,length)=>{let offset=start,end=start+length;while(offset<end){if(offset+4>end)throw new Error("ZIP 扩展字段格式无效");const id=u16(offset),size=u16(offset+2);offset+=4;if(offset+size>end)throw new Error("ZIP 扩展字段长度无效");if(id===0x0001)throw new Error("暂不支持 ZIP64 备份");offset+=size;}};
   let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)!==0x06054b50)continue;const candidateComment=u16(i+20);if(i+22+candidateComment!==bytes.length)continue;const candidateSize=u32(i+12),candidateOffset=u32(i+16),candidateCentralEnd=candidateOffset+candidateSize;const hasZip64Locator=i>=20&&u32(i-20)===0x07064b50;const hasZip64End=hasZip64Locator&&i>=76&&u32(i-76)===0x06064b50&&candidateCentralEnd===i-76;if(candidateCentralEnd===i||hasZip64End){eocd=i;break;}}
   if(eocd<0)throw new Error("找不到有效的 ZIP 目录结束记录");
   if(eocd>=20&&u32(eocd-20)===0x07064b50)throw new Error("暂不支持 ZIP64 备份");
@@ -296,6 +297,7 @@ async function importZipBackup(file){
     const centralEnd=cursor+46+nameLength+extraLength+comment;
     if(centralEnd>eocd||centralEnd<cursor)throw new Error("ZIP 中央目录条目越界");
     const name= new TextDecoder().decode(bytes.subarray(cursor+46,cursor+46+nameLength));
+    rejectZip64Extra(cursor+46+nameLength,extraLength);
     if(disk!==0||(flags&~0x0800)!==0||method!==0||compressed!==uncompressed)throw new Error("ZIP 条目格式不受支持："+name);
     const isManifest=name==="portrait-layers.draft.json";
     if(isManifest?uncompressed>MAX_MANIFEST_BYTES:uncompressed>MAX_PNG_BYTES)throw new Error("ZIP 条目超过安全体积上限："+name);
@@ -306,6 +308,7 @@ async function importZipBackup(file){
     const localNameLength=u16(localOffset+26),localExtraLength=u16(localOffset+28);
     if(localOffset+30+localNameLength+localExtraLength>centralOffset)throw new Error("ZIP 本地文件名或扩展区越界："+name);
     const localName=new TextDecoder().decode(bytes.subarray(localOffset+30,localOffset+30+localNameLength));
+    rejectZip64Extra(localOffset+30+localNameLength,localExtraLength);
     if(localFlags!==flags||localMethod!==method||localCrc!==crc||localCompressed!==compressed||localUncompressed!==uncompressed||localName!==name)throw new Error("ZIP 本地与中央目录不一致："+name);
     const start=localOffset+30+localNameLength+localExtraLength,end=start+compressed;
     if(end>centralOffset||end<start)throw new Error("ZIP 文件数据越界："+name);
