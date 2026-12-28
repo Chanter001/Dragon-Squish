@@ -303,6 +303,13 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("123");await page.locator("#pivot-x").dispatchEvent("change");
   await page.locator("#pivot-y").fill("456");await page.locator("#pivot-y").dispatchEvent("change");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"changing either pivot coordinate must clear manual review");
+  await page.locator("#pivot-reviewed").check();
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),true,"manual pivot review should be selectable per bone");
+  await page.locator("#pivot-x").fill("124");await page.locator("#pivot-x").dispatchEvent("change");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"editing pivot X after review must clear the review flag");
+  await page.locator("#pivot-x").fill("123");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#pivot-reviewed").check();
   // Preserve non-default visibility and opacity in the portable ZIP manifest.
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   await page.locator("#layer-opacity").fill("35");
@@ -375,6 +382,8 @@ try{
   const draft=JSON.parse(draftBytes.toString("utf8"));
   assert.deepEqual(draft.canvas,{width:1254,height:1254},"draft manifest canvas dimensions must be preserved");
   assert.equal(draft.status,"all-images-present-pivots-unverified","draft manifest must not claim pivots are verified");
+  assert.equal(draft.layers[0].pivotReviewed,true,"ZIP draft must persist the selected bone's manual pivot review flag");
+  assert.equal(draft.layers[1].pivotReviewed,false,"unreviewed bones must remain explicitly unreviewed in ZIP draft");
   assert.equal(draft.layers.length,35,"draft manifest must describe all 35 bones");
   assert.equal(draft.layers[0].visible,false,"manifest should persist hidden root visibility");
   assert.equal(draft.layers[0].opacity,1,"manifest should persist root opacity");
@@ -492,6 +501,7 @@ try{
   assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should expose the restored root pivot X immediately");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should expose the restored root pivot Y immediately");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),true,"ZIP restore should recover the manual pivot review flag");
   assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"ZIP restore should preserve hidden root visibility");
   assert.equal(await page.locator("#layer-list .layer-row.selected button").innerText(),"root","layer-list selection should match the restored selected bone");
   assert.match(await page.locator("#notice").innerText(),/ZIP 备份恢复完成/,"ZIP restore should report a successful recovery before subsequent UI actions");
@@ -512,6 +522,8 @@ try{
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
   assert.equal(await page.locator("#opacity-value").innerText(),"100%","legacy opacity default label must match the control");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"legacy ZIP without pivotReviewed must default to unreviewed");
   // Let the earlier ZIP download's intentionally delayed temporary URL revoke finish before auditing layer ownership.
   await delay(1700);
   // Stage 32: successful replacement releases every resource owned by the previous live session.
@@ -537,6 +549,12 @@ try{
     const entries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(mutate(JSON.parse(data.toString("utf8")))),"utf8"):data]);
     return buildStoredZip(entries);
   };
+  const invalidPivotReviewZip=mutateManifest(manifest=>{manifest.layers[0].pivotReviewed="true";return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"invalid-pivot-review.zip",mimeType:"application/zip",buffer:invalidPivotReviewZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Pivot 复核状态必须是布尔值：root"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid pivot review metadata must preserve all current layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"invalid pivot review metadata must preserve current review state");
   const invalidVisibleZip=mutateManifest(manifest=>{manifest.layers[0].visible="false";return manifest;});
   await page.locator("#import-zip").setInputFiles({name:"invalid-visible-state.zip",mimeType:"application/zip",buffer:invalidVisibleZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层可见状态格式无效：root"));
