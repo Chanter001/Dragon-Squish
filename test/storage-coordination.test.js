@@ -95,3 +95,13 @@ test("same-tab operations remain ordered when storage is unavailable", async () 
   await Promise.all([update(), update(), update()]);
   assert.equal(inMemoryScore, 16);
 });
+
+test("same-tab collection changes remain ordered when storage is unavailable", async () => {
+  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  let collection = [];
+  const update = id => toggleStoredCollection({
+    locks: null, storage: broken, currentCollection: () => collection, id
+  }).then(result => { collection = result.value; return result; });
+  await Promise.all([update("standard"), update("full")]);
+  assert.deepEqual(collection.sort(), ["full", "standard"]);
+});
