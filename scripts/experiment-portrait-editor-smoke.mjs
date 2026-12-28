@@ -713,6 +713,17 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported ZIP flags must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage56OriginalCreateImageBitmap;});
 
+  // Stage 58: a ZIP comment containing an EOCD signature must not shadow the real end record.
+  const commentedZip=Buffer.concat([Buffer.from(zip),Buffer.alloc(30)]);
+  commentedZip.writeUInt16LE(30,eocd+20);
+  commentedZip.writeUInt32LE(0x06054b50,eocd+22);
+  await page.locator("#import-zip").setInputFiles({name:"comment-with-eocd-signature.zip",mimeType:"application/zip",buffer:commentedZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成：35 层 PNG 已解码"),{timeout:10000});
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","an EOCD signature inside the ZIP comment must not prevent a valid backup from restoring");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","a ZIP comment containing an EOCD signature must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","a ZIP comment containing an EOCD signature must preserve root pivot Y");
+
   // Stage 57: a valid local header whose declared data range consumes the next local header byte must be rejected as overlapping.
   const overlappingLocalRecordZip=Buffer.from(zip);
   let pelvisCentralOffset=centralOffset,pelvisLocalOffset=-1;
