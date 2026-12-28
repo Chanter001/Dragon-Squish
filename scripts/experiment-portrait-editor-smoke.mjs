@@ -810,6 +810,37 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 sentinel rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage61OriginalCreateImageBitmap;});
 
+  // Stage 62: a structurally placed ZIP64 EOCD record and locator must be detected before PNG decoding.
+  const zip64Record=Buffer.alloc(56);
+  zip64Record.writeUInt32LE(0x06064b50,0);
+  zip64Record.writeBigUInt64LE(44n,4);
+  zip64Record.writeUInt16LE(45,12);
+  zip64Record.writeUInt16LE(45,14);
+  zip64Record.writeUInt32LE(0,16);
+  zip64Record.writeUInt32LE(0,20);
+  zip64Record.writeBigUInt64LE(BigInt(zip.readUInt16LE(eocd+10)),24);
+  zip64Record.writeBigUInt64LE(BigInt(zip.readUInt16LE(eocd+10)),32);
+  zip64Record.writeBigUInt64LE(BigInt(zip.readUInt32LE(eocd+12)),40);
+  zip64Record.writeBigUInt64LE(BigInt(zip.readUInt32LE(eocd+16)),48);
+  const zip64Locator=Buffer.alloc(20);
+  zip64Locator.writeUInt32LE(0x07064b50,0);
+  zip64Locator.writeUInt32LE(0,4);
+  zip64Locator.writeBigUInt64LE(BigInt(eocd),8);
+  zip64Locator.writeUInt32LE(1,16);
+  const zip64LocatorArchive=Buffer.concat([zip.subarray(0,eocd),zip64Record,zip64Locator,zip.subarray(eocd)]);
+  await page.evaluate(()=>{
+    window.__stage62DecodeCount=0;window.__stage62OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage62DecodeCount++;return window.__stage62OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"zip64-locator.zip",mimeType:"application/zip",buffer:zip64LocatorArchive});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage62DecodeCount),0,"ZIP64 locator archives must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","ZIP64 locator rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP64 locator rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 locator rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage62OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
