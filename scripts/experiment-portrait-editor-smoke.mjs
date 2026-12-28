@@ -549,6 +549,10 @@ try{
     const entries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(mutate(JSON.parse(data.toString("utf8")))),"utf8"):data]);
     return buildStoredZip(entries);
   };
+  const falseReviewedStatusZip=mutateManifest(manifest=>{manifest.status="all-images-present-pivots-reviewed";return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"false-reviewed-status.zip",mimeType:"application/zip",buffer:falseReviewedStatusZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：清单声明 Pivot 已全部复核，但存在未复核图层"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","a false all-reviewed ZIP claim must preserve the existing session");
   const invalidPivotReviewZip=mutateManifest(manifest=>{manifest.layers[0].pivotReviewed="true";return manifest;});
   await page.locator("#import-zip").setInputFiles({name:"invalid-pivot-review.zip",mimeType:"application/zip",buffer:invalidPivotReviewZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Pivot 复核状态必须是布尔值：root"));
