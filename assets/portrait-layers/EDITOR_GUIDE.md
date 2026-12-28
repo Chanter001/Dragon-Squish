@@ -69,3 +69,8 @@ The composite export captures the current layer order, visible layers, original 
 ## Composite export failure handling
 
 If any visible layer fails to decode during composite PNG export, the operation aborts and reports an error instead of downloading a partial image. Temporary full-resolution ImageBitmaps created for earlier layers are closed in their `finally` blocks. Stage 43 mobile Chromium coverage injects a second-layer decode failure and verifies cleanup and the absence of a partial download.
+
+
+## Composite export z-order snapshot
+
+The composite PNG uses the layer stacking order captured at click time. Moving layers while decoding is in progress affects the editor after the export, not the image already being assembled. Stage 44 verifies this with overlapping solid-color root and pelvis layers while deliberately reversing their live order during a delayed decode.
