@@ -396,12 +396,16 @@ $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListe
 function move(delta){const i=order.indexOf(selected),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
 $("remove-layer").addEventListener("click",()=>{const bone=selected,l=layers.get(bone);if(!l)return;layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);revoke(l);l.bitmap.close?.();layers.delete(bone);maskDrafts.delete(bone);maskHistory.delete(bone);maskRedo.delete(bone);if(selected===bone){maskDraft=null;$("mask-save").disabled=true;maskLoadVersion++;}removeSavedMaskDraft(bone).then(()=>{if(selected===bone)note("已移除 "+bone+"，其本机遮罩草稿也已清理。");}).catch(error=>note("已移除图层，但清理本机草稿失败："+error.message,true));note("已移除 "+bone);render();});
 async function exportComposite(){
+  // Freeze all mutable editor state before the first asynchronous bitmap decode.
+  const snapshot=order.map(bone=>{
+    const layer=layers.get(bone);
+    return layer?{bone,blob:layer.blob,visible:!!layer.visible,opacity:layer.opacity}:null;
+  }).filter(entry=>entry?.visible);
   const output=document.createElement("canvas");output.width=WIDTH;output.height=HEIGHT;
   const outputContext=output.getContext("2d",{alpha:true});
-  for(const bone of order){
-    const layer=layers.get(bone);if(!layer?.visible)continue;
-    const fullSize=await createImageBitmap(layer.blob);
-    try{outputContext.globalAlpha=layer.opacity;outputContext.drawImage(fullSize,0,0,WIDTH,HEIGHT);}
+  for(const entry of snapshot){
+    const fullSize=await createImageBitmap(entry.blob);
+    try{outputContext.globalAlpha=entry.opacity;outputContext.drawImage(fullSize,0,0,WIDTH,HEIGHT);}
     finally{fullSize.close?.();}
   }
   const blob=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
