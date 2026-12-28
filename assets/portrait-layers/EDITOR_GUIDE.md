@@ -82,3 +82,6 @@ The pixel inspector captures the exact selected layer and its epoch before async
 
 
 Stage 45 regression verification: [GitHub Actions Run 52227161392](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227161392) — completed / success. The delayed QA decode for a removed layer is discarded, and its temporary bitmap is closed.
+
+
+Pixel-QA results are also discarded if the selected bone changes while decoding is pending. The inspector will not overwrite the shared QA panel with a result for a bone the user has already left. The stale decode bitmap is still closed.
