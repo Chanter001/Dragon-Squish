@@ -793,6 +793,23 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","split-disk entry rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage60OriginalCreateImageBitmap;});
 
+  // Stage 61: classic EOCD ZIP64 sentinel counts must be explicitly rejected before decoding.
+  const zip64SentinelZip=Buffer.from(zip);
+  zip64SentinelZip.writeUInt16LE(0xffff,eocd+8);
+  zip64SentinelZip.writeUInt16LE(0xffff,eocd+10);
+  await page.evaluate(()=>{
+    window.__stage61DecodeCount=0;window.__stage61OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage61DecodeCount++;return window.__stage61OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"zip64-sentinel.zip",mimeType:"application/zip",buffer:zip64SentinelZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage61DecodeCount),0,"ZIP64 sentinel archives must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","ZIP64 sentinel rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP64 sentinel rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 sentinel rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage61OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
