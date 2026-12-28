@@ -338,3 +338,64 @@ test("install skips waiting only after the complete app shell is precached", asy
   await installation;
   assert.deepEqual(events, ["addAll", "skipWaiting"]);
 });
+
+
+
+test("activation claims clients even when an obsolete app cache cannot be deleted", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const attempted = [];
+  let claimed = false;
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      clients: { claim: async () => { claimed = true; } }
+    },
+    caches: {
+      keys: async () => [
+        "dragon-squish-shell-v11",
+        "dragon-squish-shell-v12",
+        "another-app-shell-v4"
+      ],
+      delete: async key => {
+        attempted.push(key);
+        if (key === "dragon-squish-shell-v11") throw new Error("storage temporarily unavailable");
+        return true;
+      }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let activation;
+  handlers.activate({ waitUntil: promise => { activation = promise; } });
+  await activation;
+
+  assert.deepEqual(attempted.sort(), ["dragon-squish-shell-v11", "dragon-squish-shell-v12"]);
+  assert.equal(claimed, true, "a failed stale-cache cleanup must not block activation");
+});
+
+
+test("activation claims clients when cache enumeration is unavailable", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  let claimed = false;
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      clients: { claim: async () => { claimed = true; } }
+    },
+    caches: {
+      keys: async () => { throw new Error("cache storage unavailable"); }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let activation;
+  handlers.activate({ waitUntil: promise => { activation = promise; } });
+  await activation;
+  assert.equal(claimed, true);
+});
