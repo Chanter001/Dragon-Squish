@@ -679,6 +679,23 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported compression method must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage54OriginalCreateImageBitmap;});
 
+  // Stage 55: data-descriptor flag must be rejected before decoding or replacing live layers.
+  const dataDescriptorFlagZip=Buffer.from(zip);
+  dataDescriptorFlagZip.writeUInt16LE(8,rootCentralOffset+8);
+  dataDescriptorFlagZip.writeUInt16LE(8,rootLocalOffset+6);
+  await page.evaluate(()=>{
+    window.__stage55DecodeCount=0;window.__stage55OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage55DecodeCount++;return window.__stage55OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"data-descriptor-flag.zip",mimeType:"application/zip",buffer:dataDescriptorFlagZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage55DecodeCount),0,"unsupported ZIP data-descriptor flags must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","unsupported data-descriptor flags must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","unsupported data-descriptor flags must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported data-descriptor flags must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage55OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
