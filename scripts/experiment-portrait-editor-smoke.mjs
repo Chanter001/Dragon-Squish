@@ -871,6 +871,54 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 extra-field rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage63OriginalCreateImageBitmap;});
 
+  // Stage 64: ZIP64 local-file-header extra fields are rejected before PNG decoding.
+  const localZip64Base=Buffer.from(zip);
+  let localZip64Central=centralOffset,localZip64Target=null;
+  for(let i=0;i<entryCount;i++){
+    const nameLength=localZip64Base.readUInt16LE(localZip64Central+28);
+    const extraLength=localZip64Base.readUInt16LE(localZip64Central+30);
+    const commentLength=localZip64Base.readUInt16LE(localZip64Central+32);
+    const name=localZip64Base.subarray(localZip64Central+46,localZip64Central+46+nameLength).toString("utf8");
+    if(name==="portrait-layers.draft.json"){
+      localZip64Target={central:localZip64Central,local:localZip64Base.readUInt32LE(localZip64Central+42),nameLength};
+      break;
+    }
+    localZip64Central+=46+nameLength+extraLength+commentLength;
+  }
+  assert.ok(localZip64Target,"manifest entry must exist for the local ZIP64 extra-field fixture");
+  const localZip64Insert=localZip64Target.local+30+localZip64Target.nameLength;
+  const localZip64Extra=Buffer.alloc(20);
+  localZip64Extra.writeUInt16LE(0x0001,0);
+  localZip64Extra.writeUInt16LE(16,2);
+  localZip64Extra.writeBigUInt64LE(BigInt(localZip64Base.readUInt32LE(localZip64Target.local+22)),4);
+  localZip64Extra.writeBigUInt64LE(BigInt(localZip64Base.readUInt32LE(localZip64Target.local+18)),12);
+  const localZip64Archive=Buffer.concat([localZip64Base.subarray(0,localZip64Insert),localZip64Extra,localZip64Base.subarray(localZip64Insert)]);
+  localZip64Archive.writeUInt16LE(20,localZip64Target.local+28);
+  const localZip64NewCentralOffset=centralOffset+20;
+  let localZip64Cursor=localZip64NewCentralOffset;
+  for(let i=0;i<entryCount;i++){
+    const nameLength=localZip64Archive.readUInt16LE(localZip64Cursor+28);
+    const extraLength=localZip64Archive.readUInt16LE(localZip64Cursor+30);
+    const commentLength=localZip64Archive.readUInt16LE(localZip64Cursor+32);
+    const oldLocalOffset=localZip64Archive.readUInt32LE(localZip64Cursor+42);
+    if(oldLocalOffset>localZip64Target.local)localZip64Archive.writeUInt32LE(oldLocalOffset+20,localZip64Cursor+42);
+    localZip64Cursor+=46+nameLength+extraLength+commentLength;
+  }
+  const localZip64NewEocd=eocd+20;
+  localZip64Archive.writeUInt32LE(localZip64NewCentralOffset,localZip64NewEocd+16);
+  await page.evaluate(()=>{
+    window.__stage64DecodeCount=0;window.__stage64OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage64DecodeCount++;return window.__stage64OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"zip64-local-extra-field.zip",mimeType:"application/zip",buffer:localZip64Archive});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage64DecodeCount),0,"ZIP64 local extra fields must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","ZIP64 local-extra rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP64 local-extra rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 local-extra rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage64OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
