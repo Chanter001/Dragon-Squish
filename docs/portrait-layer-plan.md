@@ -79,3 +79,7 @@ Until then, the single master portrait remains the only displayed character artw
 - Stage 42 freezes the composite PNG export's ordered visible-layer list, original Blob references, and opacity values synchronously at click time before the first bitmap decode. Async decoding no longer rereads mutable editor state, so a concurrent import, visibility change, opacity edit, or z-order change cannot produce a mixed-time composite. Each full-size temporary bitmap is still closed in a `finally` block.
 - Regression coverage pauses the first composite decode, hides the selected red root layer and changes its opacity from 100% to 0%, then verifies the downloaded PNG still contains the click-time red pixels at full opacity.
 - Stage 42 Actions verification: pending.
+
+
+- Stage 43 adds a failure-path regression for composite PNG export. The test lets the first visible layer decode and draw, injects a failure on the next decode, and verifies the already-created temporary ImageBitmap is closed, no partial PNG is downloaded, and the editor reports the export error.
+- Stage 43 Actions verification: pending.
