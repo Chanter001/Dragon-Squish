@@ -662,6 +662,23 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","local/central filename mismatch must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage53OriginalCreateImageBitmap;});
 
+  // Stage 54: unsupported compression methods must be rejected before decoding or replacing live layers.
+  const unsupportedMethodZip=Buffer.from(zip);
+  unsupportedMethodZip.writeUInt16LE(8,rootCentralOffset+10);
+  unsupportedMethodZip.writeUInt16LE(8,rootLocalOffset+8);
+  await page.evaluate(()=>{
+    window.__stage54DecodeCount=0;window.__stage54OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage54DecodeCount++;return window.__stage54OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"unsupported-compression-method.zip",mimeType:"application/zip",buffer:unsupportedMethodZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage54DecodeCount),0,"unsupported ZIP compression methods must be rejected before any PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","unsupported compression method must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","unsupported compression method must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported compression method must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage54OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
