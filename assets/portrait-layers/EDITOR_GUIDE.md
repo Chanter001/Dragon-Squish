@@ -79,3 +79,6 @@ The composite PNG uses the layer stacking order captured at click time. Moving l
 ## Pixel-QA inspection lifecycle
 
 The pixel inspector captures the exact selected layer and its epoch before asynchronous image decoding. If that layer is removed or replaced while decoding is pending, the stale result is discarded; the temporary decode bitmap is still closed. This prevents old inspection results from appearing after the editor's source layer has changed.
+
+
+Stage 45 regression verification: [GitHub Actions Run 52227161392](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227161392) — completed / success. The delayed QA decode for a removed layer is discarded, and its temporary bitmap is closed.
