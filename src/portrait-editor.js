@@ -279,7 +279,7 @@ async function importZipBackup(file){
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const u16=o=>{if(o<0||o+2>bytes.length)throw new Error("ZIP 结构越界");return view.getUint16(o,true);};
   const u32=o=>{if(o<0||o+4>bytes.length)throw new Error("ZIP 结构越界");return view.getUint32(o,true);};
-  let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)!==0x06054b50)continue;const candidateComment=u16(i+20);if(i+22+candidateComment!==bytes.length)continue;if(u16(i+4)!==0||u16(i+6)!==0)continue;const candidateCount=u16(i+10),candidateSize=u32(i+12),candidateOffset=u32(i+16);if(u16(i+8)===candidateCount&&candidateOffset+candidateSize===i){eocd=i;break;}}
+  let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(i)!==0x06054b50)continue;const candidateComment=u16(i+20);if(i+22+candidateComment!==bytes.length)continue;if(u16(i+4)!==0||u16(i+6)!==0)continue;const candidateCount=u16(i+10),candidateSize=u32(i+12),candidateOffset=u32(i+16);if(candidateOffset+candidateSize===i){eocd=i;break;}}
   if(eocd<0)throw new Error("找不到有效的 ZIP 目录结束记录");
   if(u16(eocd+4)!==0||u16(eocd+6)!==0)throw new Error("暂不支持多磁盘 ZIP");
   const diskCount=u16(eocd+8),count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
