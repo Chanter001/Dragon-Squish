@@ -449,6 +449,64 @@ async function inspectSelectedLayer(){
 }
 $("inspect-selected-layer").addEventListener("click",()=>inspectSelectedLayer().catch(error=>note("像素检查失败："+error.message,true)));
 
+async function inspectAllLayers(){
+  const snapshot=order.map(bone=>{
+    const layer=layers.get(bone);
+    return layer?{bone,layer,blob:layer.blob,epoch:layerEpochs.get(bone)||0}:null;
+  }).filter(Boolean);
+  if(!snapshot.length){note("请先导入至少一个骨骼图层。",true);return;}
+  const isCurrent=()=>!editorClosing&&snapshot.every(entry=>
+    layers.get(entry.bone)===entry.layer&&(layerEpochs.get(entry.bone)||0)===entry.epoch
+  );
+  const results=[],scratch=document.createElement("canvas");
+  scratch.width=WIDTH;scratch.height=HEIGHT;
+  const sampleContext=scratch.getContext("2d",{willReadFrequently:true});
+  $("inspect-all-layers").disabled=true;
+  try{
+    for(let index=0;index<snapshot.length;index++){
+      const entry=snapshot[index];
+      const bitmap=await createImageBitmap(entry.blob);
+      try{
+        if(!isCurrent())throw new Error("BATCH_QA_STALE");
+        sampleContext.clearRect(0,0,WIDTH,HEIGHT);
+        sampleContext.drawImage(bitmap,0,0,WIDTH,HEIGHT);
+        const pixels=sampleContext.getImageData(0,0,WIDTH,HEIGHT).data;
+        let transparent=0,partial=0,opaque=0,minX=WIDTH,minY=HEIGHT,maxX=-1,maxY=-1;
+        for(let i=0;i<pixels.length;i+=4){
+          const alpha=pixels[i+3],pixel=i/4,x=pixel%WIDTH,y=Math.floor(pixel/WIDTH);
+          if(alpha===0)transparent++;
+          else{
+            if(alpha===255)opaque++;else partial++;
+            if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+          }
+        }
+        const bounds=maxX<0?"空":`${minX},${minY} — ${maxX},${maxY}`;
+        const verdict=opaque+partial===0?"空图层":transparent===0?"整画布不透明":partial>0?"含半透明像素":"存在透明区";
+        results.push({bone,verdict,bounds,transparent,partial,opaque});
+      }finally{bitmap.close?.();}
+      note(`批量像素检查中：${index+1}/${snapshot.length} 层。`);
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(!isCurrent())throw new Error("BATCH_QA_STALE");
+    }
+    if(!isCurrent())throw new Error("BATCH_QA_STALE");
+    const empty=results.filter(item=>item.verdict==="空图层").length;
+    const solid=results.filter(item=>item.verdict==="整画布不透明").length;
+    const partial=results.filter(item=>item.partial>0).length;
+    $("batch-qa-result").textContent=
+      `已检查 ${results.length} 层：空图层 ${empty}，整画布不透明 ${solid}，含半透明像素 ${partial}。\n`+
+      results.map(item=>`${item.bone}：${item.verdict}；非透明边界 ${item.bounds}；透明 ${item.transparent.toLocaleString()}，半透明 ${item.partial.toLocaleString()}，不透明 ${item.opaque.toLocaleString()}`).join("\n");
+    note(`批量像素检查完成：已检查 ${results.length} 层。此报告仅为技术诊断，不代表美术验收或 Pivot 通过。`);
+  }catch(error){
+    if(error.message==="BATCH_QA_STALE")note("批量检查已取消：图层在检查期间发生变化，未发布不完整报告。",true);
+    else note("批量像素检查失败："+error.message,true);
+  }finally{
+    scratch.width=0;scratch.height=0;
+    $("inspect-all-layers").disabled=false;
+  }
+}
+$("inspect-all-layers").addEventListener("click",()=>inspectAllLayers());
+
+
 $("export-zip").addEventListener("click",async()=>{try{download(zipStore(await buildEntries()),"dragon-portrait-layers-draft.zip");note("ZIP 已生成：保留导入 PNG 原始字节，并附带草稿清单。");}catch(error){note("ZIP 导出失败："+error.message,true);}});
 $("export-manifest").addEventListener("click",()=>{const manifest={canvas:{width:WIDTH,height:HEIGHT},status:"all-images-present-pivots-unverified",layers:order.map((bone,zIndex)=>{const l=layers.get(bone);return{bone,src:`./assets/portrait-layers/${bone}.png`,width:WIDTH,height:HEIGHT,zIndex,pivotX:l.pivotX,pivotY:l.pivotY};})};download(new Blob([JSON.stringify(manifest,null,2)],{type:"application/json"}),"portrait-layers.json");note("已导出 35 层清单。注意：Pivot 仍标记为待验收，不可直接视为正式绑定数据。");});
 window.addEventListener("beforeunload",()=>{editorClosing=true;masterLoadController?.abort();masterLoadController=null;for(const layer of layers.values()){revoke(layer);layer.bitmap.close?.();}master?.close?.();master=null;});

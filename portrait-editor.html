@@ -64,7 +64,9 @@
           <h3 id="settings-title">选中图层设置</h3>
           <button id="export-selected-layer" type="button" disabled>导出当前骨骼 PNG</button>
           <button id="inspect-selected-layer" type="button" disabled>检查当前图层像素</button>
+          <button id="inspect-all-layers" type="button">批量检查已导入图层</button>
           <p id="layer-qa-result" class="hint" aria-live="polite">尚未执行像素检查。检查结果不等于美术验收。</p>
+          <pre id="batch-qa-result" class="hint" aria-live="polite">尚未执行批量像素检查。</pre>
           <p id="selected-name">尚未选择图层</p>
           <label>不透明度 <output id="opacity-value">100%</output><input id="layer-opacity" type="range" min="0" max="100" value="100" disabled></label>
           <div class="pivot-grid">

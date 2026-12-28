@@ -59,6 +59,10 @@ The order below is an authoring checklist, not an instruction to invent pivot co
 | skirt-right | Right skirt panel | Waist edge overlaps pelvis; inner seam overlaps opposite panel |
 | companion | Cloud spirit companion | Independent silhouette and anchor; preserve approved design |
 
+## Editor diagnostics
+
+The editor provides both selected-layer pixel inspection and a batch scan of every currently imported layer. Batch QA reports empty canvases, fully opaque canvases, partial-alpha pixels, transparent/opaque pixel totals, and non-transparent bounds. It decodes one layer at a time and closes each temporary bitmap. If a layer is removed or replaced during the scan, the entire report is discarded rather than publishing a mixed snapshot. These diagnostics do not establish artwork correctness, hidden overlap completeness, or measured pivots.
+
 ## Acceptance gates
 
 1. **File integrity:** all 35 files exist, are valid PNGs, and are 1254 × 1254.
@@ -73,3 +77,10 @@ The order below is an authoring checklist, not an instruction to invent pivot co
 - PNG byte/header and declared-dimension validation exists in `scripts/validate-portrait-assets.js`.
 - The 35 production PNGs and their measured pivots have **not** been created or approved.
 - Do not mark the layered portrait milestone complete until every acceptance gate passes.
+
+
+## Batch pixel QA regression (Stage 48)
+
+- A complete batch report must include every imported layer and classify opaque and partial-alpha fixtures correctly.
+- If any scanned layer is removed or replaced while an asynchronous decode is pending, the scan must cancel without replacing the previous complete report.
+- Temporary ImageBitmaps must be closed on cancellation.

@@ -806,6 +806,38 @@ try{
   await closingPage.waitForFunction(()=>window.__stage47ClosedBitmapCount===1,{timeout:10000});
   await closingPage.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("无法载入遮罩底图：编辑器已关闭"),{timeout:10000});
   await closingPage.close();
+  // Stage 48: batch pixel QA publishes a complete report, but cancels atomically if any scanned layer changes.
+  const expectedBatchCount=Number((await page.locator("#canvas-count").innerText()).split(" /")[0]);
+  await page.locator("#inspect-all-layers").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("批量像素检查完成"),{timeout:20000});
+  const completeBatchReport=await page.locator("#batch-qa-result").innerText();
+  assert.ok(completeBatchReport.includes(`已检查 ${expectedBatchCount} 层`),"batch QA should report every imported layer");
+  assert.ok(completeBatchReport.includes("root：整画布不透明"),"batch QA should classify opaque layers");
+  assert.ok(completeBatchReport.includes("chest：含半透明像素"),"batch QA should detect partial-alpha antialiasing pixels");
+  await page.evaluate(()=>{
+    window.__stage48OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage48DecodeStarted=false;window.__stage48ReleaseDecode=null;window.__stage48ClosedBitmapCount=0;
+    window.__stage48DecodeGate=new Promise(resolve=>{window.__stage48ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage48OriginalCreateImageBitmap.call(this,source,...args);
+      if(!window.__stage48DecodeStarted&&source instanceof Blob){
+        window.__stage48DecodeStarted=true;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage48ClosedBitmapCount++;close();};
+        await window.__stage48DecodeGate;
+      }
+      return bitmap;
+    };
+  });
+  await page.locator("#inspect-all-layers").click();
+  await page.waitForFunction(()=>window.__stage48DecodeStarted===true,{timeout:10000});
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.locator("#remove-layer").click();
+  await page.evaluate(()=>window.__stage48ReleaseDecode());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("批量检查已取消"),{timeout:10000});
+  assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
+  assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
