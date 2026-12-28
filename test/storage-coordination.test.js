@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { incrementStoredScore, toggleStoredCollection } from "../src/storage-coordination.js";
+
+function createStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); },
+    clear() { values.clear(); },
+    values
+  };
+}
+
+function createLocks() {
+  let tail = Promise.resolve();
+  return {
+    request(_name, callback) {
+      const result = tail.then(callback);
+      tail = result.catch(() => {});
+      return result;
+    }
+  };
+}
+
+test("two tabs' score increments both survive the shared lock", async () => {
+  const storage = createStorage({ "dragon-squish-total-v1": "100" });
+  const locks = createLocks();
+  const [a, b] = await Promise.all([
+    incrementStoredScore({ locks, storage, currentScore: 100, points: 2 }),
+    incrementStoredScore({ locks, storage, currentScore: 100, points: 2 })
+  ]);
+  assert.deepEqual([a.value, b.value].sort((x, y) => x - y), [102, 104]);
+  assert.equal(storage.getItem("dragon-squish-total-v1"), "104");
+});
+
+test("different tabs' collection additions both survive the shared lock", async () => {
+  const storage = createStorage();
+  const locks = createLocks();
+  await Promise.all([
+    toggleStoredCollection({ locks, storage, currentCollection: [], id: "standard" }),
+    toggleStoredCollection({ locks, storage, currentCollection: [], id: "full" })
+  ]);
+  assert.deepEqual(JSON.parse(storage.getItem("dragon-squish-collection-v1")).sort(), ["full", "standard"]);
+});
+
+test("same-item double toggle serializes to the original state", async () => {
+  const storage = createStorage({ "dragon-squish-collection-v1": "[]" });
+  const locks = createLocks();
+  await Promise.all([
+    toggleStoredCollection({ locks, storage, currentCollection: [], id: "standard" }),
+    toggleStoredCollection({ locks, storage, currentCollection: [], id: "standard" })
+  ]);
+  assert.deepEqual(JSON.parse(storage.getItem("dragon-squish-collection-v1")), []);
+});
+
+test("missing and rejected Web Locks use fresh-read best-effort fallback", async () => {
+  const storage = createStorage({ "dragon-squish-total-v1": "40" });
+  const first = await incrementStoredScore({ locks: null, storage, currentScore: 900, points: 2 });
+  assert.equal(first.value, 42);
+  const rejected = await incrementStoredScore({
+    locks: { request: async () => { throw new Error("lock denied"); } },
+    storage, currentScore: 900, points: 2
+  });
+  assert.equal(rejected.value, 44);
+  assert.equal(storage.getItem("dragon-squish-total-v1"), "44");
+});
+
+test("storage exceptions keep the game responsive and report unpersisted values", async () => {
+  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  const score = await incrementStoredScore({ locks: null, storage: broken, currentScore: 18, points: 2 });
+  assert.equal(score.value, 20);
+  assert.equal(score.persisted, false);
+  const collection = await toggleStoredCollection({ locks: null, storage: broken, currentCollection: [], id: "full" });
+  assert.deepEqual(collection.value, ["full"]);
+  assert.equal(collection.persisted, false);
+});
+
+test("a running tab cannot resurrect its stale score after storage clear", async () => {
+  const storage = createStorage({ "dragon-squish-total-v1": "800" });
+  storage.clear();
+  const result = await incrementStoredScore({
+    locks: createLocks(), storage, currentScore: 800, points: 2
+  });
+  assert.equal(result.value, 2);
+  assert.equal(storage.getItem("dragon-squish-total-v1"), "2");
+});
