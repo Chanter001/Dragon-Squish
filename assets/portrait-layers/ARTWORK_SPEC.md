@@ -84,3 +84,10 @@ The editor provides both selected-layer pixel inspection and a batch scan of eve
 - A complete batch report must include every imported layer and classify opaque and partial-alpha fixtures correctly.
 - If any scanned layer is removed or replaced while an asynchronous decode is pending, the scan must cancel without replacing the previous complete report.
 - Temporary ImageBitmaps must be closed on cancellation.
+
+
+## Production blocker audit — 2026-12-28
+
+Repository inspection confirms that the approved master portrait exists, but the production export is still absent: there is no `assets/portrait-layers.json` and no 35 per-bone PNG set. The editor, rig, manifest validator, and PNG audit are tooling only; they do not separate the flattened master image or invent concealed joint pixels. Do not create placeholder copies of the master image to satisfy the manifest.
+
+**Next production action:** create genuinely independent artwork layers from the approved master using a layered source document or careful manual/assisted masking, then paint hidden overlap regions and measure each joint pivot. Import and inspect these exports in the portrait editor before generating the production manifest. The master portrait remains the only enabled in-game character image until the composite and motion gates pass.
