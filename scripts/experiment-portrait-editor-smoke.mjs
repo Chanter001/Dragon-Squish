@@ -185,6 +185,24 @@ try{
   await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,requestedSaveBeforeRedo,{timeout:10000});
   maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
   assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
+  // Stage 67: an interrupted pointer stroke must roll back atomically and must not autosave partial edits.
+  await page.locator("#mask-erase").click();
+  const requestedBeforeCancel=Number(await page.locator("html").getAttribute("data-mask-save-requested-version")||0);
+  await page.evaluate(()=>{
+    window.__stage67PointerId=null;
+    document.querySelector("#mask-preview").addEventListener("pointerdown",event=>{window.__stage67PointerId=event.pointerId;},{once:true});
+  });
+  await page.mouse.move(px,py);await page.mouse.down();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.equal(maskAlpha,0,"the interrupted eraser stroke should have changed the draft before cancellation");
+  await page.evaluate(()=>{
+    document.querySelector("#mask-preview").dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,pointerId:window.__stage67PointerId}));
+  });
+  await page.mouse.up();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"pointer cancellation must restore the exact pre-stroke mask pixels");
+  await delay(150);
+  assert.equal(Number(await page.locator("html").getAttribute("data-mask-save-requested-version")||0),requestedBeforeCancel,"a cancelled stroke must not enqueue an autosave");
   // Stage 33: rapid bone changes must leave the latest requested mask selected.
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
