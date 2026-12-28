@@ -1,0 +1,670 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { createRequire } from "node:module";
+
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||"/tmp/dragon-playwright/node_modules/playwright");
+const server=spawn("python3",["-m","http.server","4173","--bind","127.0.0.1"],{cwd:process.cwd(),stdio:"ignore"});
+let browser;
+try{
+  let ready=false;
+  for(let i=0;i<40;i++){try{const r=await fetch("http://127.0.0.1:4173/portrait-editor.html");if(r.ok){ready=true;break;}}catch{}await delay(250);}
+  assert.equal(ready,true,"portrait editor server did not start");
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
+  const page=await context.newPage(),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
+  assert.match(await page.title(),/35 层编辑器/);
+  const pngs=await page.evaluate(()=>{
+    const make=color=>{const c=document.createElement("canvas");c.width=1254;c.height=1254;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,1254,1254);return c.toDataURL("image/png").split(",")[1];};
+    const mixed=document.createElement("canvas");mixed.width=1254;mixed.height=1254;const mixedCtx=mixed.getContext("2d");
+    const pixels=mixedCtx.createImageData(2,1);pixels.data.set([255,0,0,128,0,255,0,255]);mixedCtx.putImageData(pixels,1000,0);
+    const empty=document.createElement("canvas");empty.width=1254;empty.height=1254;
+    return {red:make("#ff0000"),blue:make("#0000ff"),mixed:mixed.toDataURL("image/png").split(",")[1],empty:empty.toDataURL("image/png").split(",")[1],small:(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];})()};
+  });
+  const red=Buffer.from(pngs.red,"base64"),blue=Buffer.from(pngs.blue,"base64"),mixed=Buffer.from(pngs.mixed,"base64"),empty=Buffer.from(pngs.empty,"base64"),small=Buffer.from(pngs.small,"base64");
+  const initialFixtures=[
+    {name:"root.png",mimeType:"image/png",buffer:red},
+    {name:"pelvis.png",mimeType:"image/png",buffer:blue},
+    {name:"chest.png",mimeType:"image/png",buffer:mixed},
+    {name:"head.png",mimeType:"image/png",buffer:empty}
+  ];
+  await page.locator("#layer-files").setInputFiles(initialFixtures);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  // Stage 36: an older, slower decode for the same bone must not overwrite a newer import.
+  await page.evaluate(()=>{
+    window.__stage36OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage36FirstImportStarted=false;
+    window.__stage36ReleaseFirstImport=null;
+    window.__stage36FirstImportGate=new Promise(resolve=>{window.__stage36ReleaseFirstImport=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="ear-right.png"&&!window.__stage36FirstImportStarted){
+        window.__stage36FirstImportStarted=true;
+        await window.__stage36FirstImportGate;
+      }
+      return window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>window.__stage36FirstImportStarted===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  await page.evaluate(()=>window.__stage36ReleaseFirstImport());
+  await page.waitForTimeout(100);
+  const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
+  // Stage 40: a rejected same-bone file must not cancel an already-valid import still decoding.
+  await page.evaluate(()=>{
+    window.__stage40OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage40Started=false;window.__stage40Release=null;
+    window.__stage40Gate=new Promise(resolve=>{window.__stage40Release=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="root.png"&&!window.__stage40Started){window.__stage40Started=true;await window.__stage40Gate;}
+      return window.__stage40OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>window.__stage40Started===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:small});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("尺寸 16×16"),{timeout:10000});
+  await page.evaluate(()=>window.__stage40Release());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("整张画布完全不透明"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 0（0\.00%），半透明 0，不透明 1,572,516/,"opaque fixture should report exact alpha distribution");
+  // Validate a mixed-alpha fixture: one transparent, one half-transparent, one opaque pixel.
+  await page.getByRole("button",{name:"chest",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("半透明像素"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 1,572,514（100\.00%），半透明 1，不透明 1/,"mixed fixture should count transparent, partial and opaque pixels exactly");
+  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：1000,0 — 1001,0/,"mixed fixture should report the exact non-transparent bounding box");
+  // Validate a fully empty fixture and its empty bounding-box result.
+  await page.getByRole("button",{name:"head",exact:true}).click();
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#layer-qa-result")?.textContent.includes("警告：空图层"));
+  assert.match(await page.locator("#layer-qa-result").innerText(),/透明 1,572,516（100\.00%），半透明 0，不透明 0/,"empty fixture should report every pixel as transparent");
+  assert.match(await page.locator("#layer-qa-result").innerText(),/非透明边界：无非透明像素/,"empty fixture should not invent a bounding box");
+  // Restore the original top-layer selection so the z-order test starts from its expected state.
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+
+  let pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[0,0,255,255],"later z-order layer should appear above root");
+  await page.locator("#pivot-x").fill("600");
+  await page.locator("#pivot-x").dispatchEvent("change");
+  assert.equal(await page.locator("#pivot-x").inputValue(),"600");
+  await page.locator("#move-up").click();
+  pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[255,0,0,255],"moving root above pelvis should update composite order");
+  await page.locator('[aria-label="root 可见"]').uncheck();
+  pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
+  assert.deepEqual(pixel,[0,0,255,255],"visibility toggle should update composite");
+  // Use a bone with no imported fixture so the editor initializes from the master portrait.
+  await page.getByRole("button",{name:"neck",exact:true}).click();
+  const masterSample=await page.evaluate(async()=>{
+    const response=await fetch("./assets/银白龙姬与云灵伙伴(2).png");
+    const bitmap=await createImageBitmap(await response.blob());
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0,1254,1254);bitmap.close();
+    const data=context.getImageData(0,0,1254,1254).data;
+    let best=null,bestDistance=Infinity;
+    for(let y=0;y<1254;y++)for(let x=0;x<1254;x++){
+      const offset=(y*1254+x)*4;
+      if(data[offset+3]>200){
+        const distance=(x-627)**2+(y-627)**2;
+        if(distance<bestDistance){bestDistance=distance;best={x,y,alpha:data[offset+3]};}
+      }
+    }
+    return best;
+  });
+  assert.ok(masterSample,"master portrait must contain at least one opaque pixel for mask editing");
+  // Stage 41: concurrent mask/master requests must share one master fetch and one owned bitmap.
+  await page.evaluate(()=>{
+    window.__stage41OriginalFetch=window.fetch.bind(window);
+    window.__stage41MasterFetchCount=0;window.__stage41ReleaseMaster=null;
+    window.__stage41MasterGate=new Promise(resolve=>{window.__stage41ReleaseMaster=resolve;});
+    window.fetch=async function(input,...args){
+      if(String(input).includes("银白龙姬与云灵伙伴(2).png")){
+        window.__stage41MasterFetchCount++;
+        await window.__stage41MasterGate;
+      }
+      return window.__stage41OriginalFetch(input,...args);
+    };
+  });
+  await page.locator("#load-mask-source").click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>window.__stage41MasterFetchCount===1,{timeout:10000});
+  await page.evaluate(()=>window.__stage41ReleaseMaster());
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage41MasterFetchCount),1,"concurrent mask loads must share one master artwork fetch");
+  await page.evaluate(()=>{window.fetch=window.__stage41OriginalFetch;});
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  const previewCanvasBefore=await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png"));
+  await page.locator("button[data-mask-background=light]").click();
+  assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"light","light preview background should be selected");
+  assert.equal(await page.locator("button[data-mask-background=light]").getAttribute("aria-pressed"),"true");
+  await page.locator("button[data-mask-background=dark]").click();
+  assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"dark","dark preview background should be selected");
+  await page.locator("button[data-mask-background=checker]").click();
+  assert.equal(await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png")),previewCanvasBefore,"preview background switching must not alter mask canvas pixels");
+  let maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"master portrait should initialize an opaque mask draft at a verified source pixel");
+  await page.locator("#mask-brush-size").evaluate(el=>{el.value="80";el.dispatchEvent(new Event("input",{bubbles:true}));});
+  const maskBox=await page.locator("#mask-preview").boundingBox();
+  const px=maskBox.x+(masterSample.x/1254)*maskBox.width,py=maskBox.y+(masterSample.y/1254)*maskBox.height;
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.equal(maskAlpha,0,"eraser should clear alpha in the selected bone mask");
+  await page.locator("#mask-undo").click();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"undo should restore pixels removed by the eraser");
+  await page.locator("#mask-redo").click();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.equal(maskAlpha,0,"redo should reapply the eraser stroke");
+  await page.locator("#mask-restore").click();
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"restore brush should recover original master pixels");
+  await page.locator("#mask-undo").click();
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.equal(maskAlpha,0,"undo should reverse the restore stroke");
+  const requestedSaveBeforeRedo=Number(await page.locator("html").getAttribute("data-mask-save-requested-version")||0);
+  await page.locator("#mask-redo").click();
+  await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,requestedSaveBeforeRedo,{timeout:10000});
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"redo should reapply the restore stroke");
+  // Stage 33: rapid bone changes must leave the latest requested mask selected.
+  await page.getByRole("button",{name:"ear-left",exact:true}).click();
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 ear-right 的遮罩草稿"),{timeout:10000});
+  assert.equal(await page.locator("#selected-name").innerText(),"尚未选择图层","unimported bone selection remains independent of imported layer settings");
+  // Return to neck, then switch away while its asynchronous PNG save is in flight.
+  await page.getByRole("button",{name:"neck",exact:true}).click();
+  await page.locator("#mask-save").click();
+  await page.getByRole("button",{name:"spine",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  assert.equal(await page.locator('[aria-label="spine 可见"]').isDisabled(),true,"saving neck after a selection change must not create or overwrite the spine layer");
+  assert.equal(await page.locator('[aria-label="neck 可见"]').isDisabled(),false,"the completed asynchronous save must update its originally captured neck bone");
+  await page.waitForFunction(async(p)=>{
+    const open=indexedDB.open("dragon-portrait-mask-drafts",1);
+    const db=await new Promise((resolve,reject)=>{open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+    const saved=await new Promise((resolve,reject)=>{const request=db.transaction("drafts","readonly").objectStore("drafts").get("neck");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    if(!saved?.blob)return false;
+    const bitmap=await createImageBitmap(saved.blob);
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const context=canvas.getContext("2d");context.drawImage(bitmap,0,0);bitmap.close();
+    return context.getImageData(p.x,p.y,1,1).data[3]>200;
+  },masterSample,{timeout:10000});
+  await page.reload({waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"neck",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("恢复本机自动保存版本"),{timeout:10000});
+  maskAlpha=await page.locator("#mask-preview").evaluate((c,p)=>c.getContext("2d").getImageData(p.x,p.y,1,1).data[3],masterSample);
+  assert.ok(maskAlpha>200,"mask draft should survive page reload via IndexedDB; restored center alpha="+maskAlpha);
+  // Reload clears in-memory imported layers; restore the four fixtures before Stage 34.
+  // The prior neck save was intentionally verified across reload via IndexedDB, not as an imported layer.
+  await page.locator("#layer-files").setInputFiles(initialFixtures);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层",{timeout:10000});
+  // Stage 34: removing a layer invalidates pending autosaves and deletes its persisted draft.
+  await page.getByRole("button",{name:"ear-left",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.locator("#mask-save").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(async()=>{
+    const request=indexedDB.open("dragon-portrait-mask-drafts",1);
+    const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("ear-left");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+    return !saved;
+  },{timeout:10000});
+  assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","removing a bone must remove its imported layer");
+  assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing the selected bone must disable saving its stale draft");
+  // Stage 35: an in-flight manual save must not resurrect a layer or IndexedDB draft after removal.
+  await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层");
+  await page.getByRole("button",{name:"ear-right",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#mask-save").click();
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.waitForFunction(async()=>{
+    const request=indexedDB.open("dragon-portrait-mask-drafts",1);
+    const db=await new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+    const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("ear-right");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+    return !saved;
+  },{timeout:10000});
+  await delay(300);
+  assert.equal(await page.locator("#canvas-count").innerText(),"4 / 35 层","late manual save must not resurrect a removed layer");
+  assert.equal(await page.locator("#mask-save").isDisabled(),true,"removing during save must clear the active draft");
+  // Reinitialize a fresh preview draft before testing pan; removal correctly clears the stale canvas.
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#mask-zoom-in").click();
+  assert.equal(await page.locator("#mask-zoom-value").innerText(),"125%","zoom-in should update view scale");
+  await page.locator("#mask-zoom-reset").click();
+  assert.equal(await page.locator("#mask-zoom-value").innerText(),"100%","reset should restore default view");
+  await page.locator("#mask-pan").click();
+  assert.equal(await page.locator("#mask-pan").getAttribute("aria-pressed"),"true","pan mode should be selectable");
+  const transformBefore=await page.locator("#mask-preview").evaluate(c=>getComputedStyle(c).transform);
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.move(px+36,py+24);await page.mouse.up();
+  const transformAfter=await page.locator("#mask-preview").evaluate(c=>getComputedStyle(c).transform);
+  assert.notEqual(transformAfter,transformBefore,"pan drag should translate the mask canvas");
+  await page.locator("#mask-pan").click();
+  // Page reload intentionally clears in-memory layers; restore the two fixtures before testing rejection.
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#layer-files").setInputFiles([
+    {name:"root.png",mimeType:"image/png",buffer:red},
+    {name:"pelvis.png",mimeType:"image/png",buffer:blue}
+  ]);
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="2 / 35 层");
+  await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:small});
+  await page.waitForFunction(()=>{const text=document.querySelector("#notice")?.textContent||"";return text.includes("尺寸 16×16")||text.includes("无法解码")||text.includes("文件名不匹配");});
+  const rejectionNotice=await page.locator("#notice").innerText();
+  assert.match(rejectionNotice,/尺寸 16×16/,"wrong-sized image should be rejected with its actual dimensions; notice: "+rejectionNotice);
+  assert.equal(await page.locator("#canvas-count").innerText(),"2 / 35 层","wrong-sized image must not be accepted");
+  const bones=["spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
+  const rigBones=["root","pelvis",...bones];
+  await page.locator("#layer-files").setInputFiles(bones.map(name=>({name:name+".png",mimeType:"image/png",buffer:red})));
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层");
+  assert.equal(await page.locator("#export-manifest").isDisabled(),false,"manifest export should unlock only after all 35 layers exist");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#pivot-x").fill("123");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#pivot-y").fill("456");await page.locator("#pivot-y").dispatchEvent("change");
+  // Preserve non-default visibility and opacity in the portable ZIP manifest.
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.locator("#layer-opacity").fill("35");
+  await page.locator("#layer-opacity").dispatchEvent("input");
+  assert.equal(await page.locator("#opacity-value").innerText(),"35%");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator('[aria-label="root 可见"]').uncheck();
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"root visibility fixture should be hidden before backup");
+  const zipPromise=page.waitForEvent("download");
+  await page.locator("#export-zip").click();
+  const zipDownload=await zipPromise,zipPath=await zipDownload.path();
+  const {readFile}=await import("node:fs/promises");
+  const zip=await readFile(zipPath);
+  assert.equal(zip.readUInt32LE(0),0x04034b50,"ZIP must begin with a valid local file header");
+  assert.ok(zip.includes(Buffer.from("assets/portrait-layers/root.png")),"ZIP should preserve the manifest's asset directory layout");
+  // Parse stored ZIP local records and verify every exported layer preserves its source PNG bytes.
+  const zipEntries=new Map();
+  for(let offset=0;offset+30<=zip.length&&zip.readUInt32LE(offset)===0x04034b50;){
+    const method=zip.readUInt16LE(offset+8),compressedSize=zip.readUInt32LE(offset+18),nameLength=zip.readUInt16LE(offset+26),extraLength=zip.readUInt16LE(offset+28);
+    const name=zip.subarray(offset+30,offset+30+nameLength).toString("utf8");
+    const dataStart=offset+30+nameLength+extraLength;
+    assert.equal(method,0,"ZIP fixture should use stored entries for byte-exact comparison");
+    zipEntries.set(name,zip.subarray(dataStart,dataStart+compressedSize));
+    offset=dataStart+compressedSize;
+  }
+  for(const bone of bones){
+    const entry=zipEntries.get("assets/portrait-layers/"+bone+".png");
+    assert.ok(entry,"ZIP should contain "+bone+".png");
+    assert.deepEqual(entry,red,"ZIP must preserve every source byte for "+bone+".png");
+  }
+  // Validate the ZIP central directory, end record, CRC-32 values, and embedded draft manifest.
+  const crc32=bytes=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;};
+
+  const buildStoredZip=entries=>{
+    const locals=[],centrals=[];let offset=0;
+    for(const [name,dataValue] of entries){
+      const nameBytes=Buffer.from(name,"utf8"),data=Buffer.from(dataValue),crc=crc32(data);
+      const local=Buffer.alloc(30+nameBytes.length+data.length);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt16LE(0x0800,6);local.writeUInt32LE(crc,14);local.writeUInt32LE(data.length,18);local.writeUInt32LE(data.length,22);local.writeUInt16LE(nameBytes.length,26);nameBytes.copy(local,30);data.copy(local,30+nameBytes.length);locals.push(local);
+      const central=Buffer.alloc(46+nameBytes.length);central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(0x0800,8);central.writeUInt32LE(crc,16);central.writeUInt32LE(data.length,20);central.writeUInt32LE(data.length,24);central.writeUInt16LE(nameBytes.length,28);central.writeUInt32LE(offset,42);nameBytes.copy(central,46);centrals.push(central);offset+=local.length;
+    }
+    const directorySize=centrals.reduce((sum,item)=>sum+item.length,0),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(directorySize,12);end.writeUInt32LE(offset,16);
+    return Buffer.concat([...locals,...centrals,end]);
+  };
+  let eocd=-1;
+  for(let i=zip.length-22;i>=Math.max(0,zip.length-65557);i--){if(zip.readUInt32LE(i)===0x06054b50){eocd=i;break;}}
+  assert.notEqual(eocd,-1,"ZIP must contain an end-of-central-directory record");
+  const entryCount=zip.readUInt16LE(eocd+10),centralSize=zip.readUInt32LE(eocd+12),centralOffset=zip.readUInt32LE(eocd+16);
+  assert.equal(entryCount,36,"ZIP should contain 35 PNG layers and one draft manifest");
+  assert.equal(centralOffset+centralSize,eocd,"central directory bounds should meet the end record exactly");
+  let centralCursor=centralOffset;const centralNames=new Set();
+  for(let i=0;i<entryCount;i++){
+    assert.equal(zip.readUInt32LE(centralCursor),0x02014b50,"each central-directory entry must have a valid signature");
+    const crc=zip.readUInt32LE(centralCursor+16),compressed=zip.readUInt32LE(centralCursor+20),uncompressed=zip.readUInt32LE(centralCursor+24);
+    const nameLength=zip.readUInt16LE(centralCursor+28),extra=zip.readUInt16LE(centralCursor+30),comment=zip.readUInt16LE(centralCursor+32),localOffset=zip.readUInt32LE(centralCursor+42);
+    const name=zip.subarray(centralCursor+46,centralCursor+46+nameLength).toString("utf8");
+    assert.equal(centralNames.has(name),false,"ZIP entry names must be unique: "+name);centralNames.add(name);
+    assert.equal(zip.readUInt32LE(localOffset),0x04034b50,"central entry must point to a valid local record: "+name);
+    assert.equal(zip.readUInt32LE(localOffset+14),crc,"local and central CRC-32 must match: "+name);
+    assert.equal(zip.readUInt32LE(localOffset+18),compressed,"local and central compressed sizes must match: "+name);
+    assert.equal(compressed,uncompressed,"stored ZIP entry sizes must match: "+name);
+    const localNameLength=zip.readUInt16LE(localOffset+26),localExtraLength=zip.readUInt16LE(localOffset+28);
+    const dataStart=localOffset+30+localNameLength+localExtraLength,data=zip.subarray(dataStart,dataStart+compressed);
+    assert.equal(crc32(data),crc,"ZIP entry CRC-32 must validate: "+name);
+    assert.equal(data.length,uncompressed,"ZIP entry data length must match central directory: "+name);
+    centralCursor+=46+nameLength+extra+comment;
+  }
+  assert.equal(centralCursor,centralOffset+centralSize,"central-directory entries must consume the declared directory size");
+  const draftBytes=zipEntries.get("portrait-layers.draft.json");
+  assert.ok(draftBytes,"ZIP must include the portable draft manifest");
+  const draft=JSON.parse(draftBytes.toString("utf8"));
+  assert.deepEqual(draft.canvas,{width:1254,height:1254},"draft manifest canvas dimensions must be preserved");
+  assert.equal(draft.status,"all-images-present-pivots-unverified","draft manifest must not claim pivots are verified");
+  assert.equal(draft.layers.length,35,"draft manifest must describe all 35 bones");
+  assert.equal(draft.layers[0].visible,false,"manifest should persist hidden root visibility");
+  assert.equal(draft.layers[0].opacity,1,"manifest should persist root opacity");
+  assert.equal(draft.layers[1].visible,true,"manifest should persist visible pelvis state");
+  assert.equal(draft.layers[1].opacity,0.35,"manifest should persist pelvis opacity");
+  assert.equal(rigBones.length,35,"smoke fixture must cover the complete 35-bone rig");
+  for(let i=0;i<rigBones.length;i++){
+    const layer=draft.layers[i];
+    assert.equal(layer.bone,rigBones[i],"manifest bone order must match the editor rig at index "+i);
+    assert.equal(layer.src,"./assets/portrait-layers/"+rigBones[i]+".png","manifest asset path must match its ZIP PNG entry");
+    assert.equal(layer.width,1254);assert.equal(layer.height,1254);
+    assert.equal(layer.zIndex,i,"manifest z-order must be explicit and stable");
+    assert.equal(layer.available,true,"manifest must mark every imported layer available");
+  }
+  // Stage 38: ZIP export must use one click-time snapshot despite edits during async Blob reads.
+  await page.evaluate(()=>{
+    window.__stage38OriginalBlobArrayBuffer=Blob.prototype.arrayBuffer;
+    window.__stage38ExportReadStarted=false;
+    window.__stage38ReleaseExportRead=null;
+    window.__stage38ExportReadGate=new Promise(resolve=>{window.__stage38ReleaseExportRead=resolve;});
+    Blob.prototype.arrayBuffer=async function(...args){
+      if(this.type==="image/png"&&!window.__stage38ExportReadStarted){
+        window.__stage38ExportReadStarted=true;
+        await window.__stage38ExportReadGate;
+      }
+      return window.__stage38OriginalBlobArrayBuffer.apply(this,args);
+    };
+  });
+  const snapshotExportPromise=page.waitForEvent("download");
+  await page.locator("#export-zip").click();
+  await page.waitForFunction(()=>window.__stage38ExportReadStarted===true,{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.evaluate(()=>window.__stage38ReleaseExportRead());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.startsWith("ZIP 导出失败：")||document.querySelector("#notice")?.textContent.includes("ZIP 已生成"),{timeout:15000});
+  const snapshotNotice=await page.locator("#notice").innerText();
+  assert.match(snapshotNotice,/ZIP 已生成/,"snapshot ZIP export should finish successfully; notice: "+snapshotNotice);
+  const snapshotDownload=await snapshotExportPromise;
+  const snapshotZip=await readFile(await snapshotDownload.path());
+  const snapshotEntries=new Map();
+  for(let offset=0;offset+30<=snapshotZip.length&&snapshotZip.readUInt32LE(offset)===0x04034b50;){
+    const size=snapshotZip.readUInt32LE(offset+18),nameLength=snapshotZip.readUInt16LE(offset+26),extraLength=snapshotZip.readUInt16LE(offset+28);
+    const name=snapshotZip.subarray(offset+30,offset+30+nameLength).toString("utf8"),start=offset+30+nameLength+extraLength;
+    snapshotEntries.set(name,snapshotZip.subarray(start,start+size));offset=start+size;
+  }
+  assert.deepEqual(snapshotEntries.get("assets/portrait-layers/root.png"),red,"ZIP export must retain click-time root PNG bytes when a newer PNG is imported during encoding");
+  const snapshotManifest=JSON.parse(snapshotEntries.get("portrait-layers.draft.json").toString("utf8"));
+  assert.equal(snapshotManifest.layers[0].pivotX,123,"ZIP manifest must retain click-time pivot when the user edits it during encoding");
+  assert.equal(snapshotManifest.layers[0].visible,false,"ZIP manifest must retain click-time visibility metadata");
+  await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__stage38OriginalBlobArrayBuffer;});
+  // Stage 39: replacing a PNG must invalidate the old in-memory mask draft, history, and persisted draft.
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
+  assert.equal(await page.locator("#mask-save").isDisabled(),true,"replacing a layer must disable its stale mask draft save action");
+  assert.equal(await page.locator("#mask-undo").isDisabled(),true,"replacing a layer must clear stale mask undo history");
+  assert.equal(await page.locator("#mask-redo").isDisabled(),true,"replacing a layer must clear stale mask redo history");
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.locator("#mask-save").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 root 的透明 PNG"),{timeout:15000});
+  const refreshedRootExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const refreshedRootExport=await refreshedRootExportPromise;
+  const refreshedRootBytes=await readFile(await refreshedRootExport.path());
+  const refreshedRootPixel=await page.evaluate(async base64=>{
+    const binary=atob(base64),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
+    return Array.from(ctx.getImageData(0,0,1,1).data);
+  },refreshedRootBytes.toString("base64"));
+  assert.deepEqual(refreshedRootPixel,[255,0,0,255],"saving a freshly loaded mask after replacement must preserve the new red PNG, not stale blue draft pixels");
+  // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
+  // Stage 37: a newer single-PNG import must cancel a ZIP restore still decoding its staged batch.
+  await page.evaluate(()=>{
+    window.__stage37OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage37ZipDecodeStarted=false;
+    window.__stage37ReleaseZipDecode=null;
+    window.__stage37ZipDecodeGate=new Promise(resolve=>{window.__stage37ReleaseZipDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source instanceof Blob&&source.type==="image/png"&&!window.__stage37ZipDecodeStarted){
+        window.__stage37ZipDecodeStarted=true;
+        await window.__stage37ZipDecodeGate;
+      }
+      return window.__stage37OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  const previousZipNotice=await page.locator("#notice").innerText();
+  await page.locator("#import-zip").setInputFiles({name:"delayed-roundtrip.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>window.__stage37ZipDecodeStarted===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
+  await page.evaluate(()=>window.__stage37ReleaseZipDecode());
+  await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
+  await page.waitForTimeout(100);
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const latestRootExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const latestRootExport=await latestRootExportPromise;
+  assert.deepEqual(await readFile(await latestRootExport.path()),blue,"cancelled ZIP must not overwrite the newer standalone root PNG");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","cancelled ZIP must preserve the newer standalone import and all other layers");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage37OriginalCreateImageBitmap;});
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
+  const beforeSuccessfulRoundtrip=await page.locator("#notice").innerText();
+  await page.locator("#import-zip").setInputFiles({name:"roundtrip.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(previous=>{const notice=document.querySelector("#notice")?.textContent||"";return notice!==previous&&notice.includes("ZIP 备份恢复完成")&&document.querySelector("#canvas-count")?.textContent==="35 / 35 层";},beforeSuccessfulRoundtrip,{timeout:15000});
+  assert.equal(await page.locator("#selected-name").innerText(),"root","successful ZIP restore should select the first canonical bone");
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should expose the restored root pivot X immediately");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should expose the restored root pivot Y immediately");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"ZIP restore should preserve hidden root visibility");
+  assert.equal(await page.locator("#layer-list .layer-row.selected button").innerText(),"root","layer-list selection should match the restored selected bone");
+  assert.match(await page.locator("#notice").innerText(),/ZIP 备份恢复完成/,"ZIP restore should report a successful recovery before subsequent UI actions");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","ZIP restore should preserve pelvis opacity in the settings control");
+  assert.equal(await page.locator("#opacity-value").innerText(),"35%","opacity label should match restored layer metadata");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
+  // Stage 30: legacy manifests omit visibility/opacity and must restore safe defaults.
+  const legacyManifest={...draft,layers:draft.layers.map(({visible,opacity,...layer})=>layer)};
+  const legacyEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(legacyManifest),"utf8"):data]);
+  const legacyZip=buildStoredZip(legacyEntries);
+  await page.locator("#import-zip").setInputFiles({name:"legacy-no-layer-state.zip",mimeType:"application/zip",buffer:legacyZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成")&&document.querySelector('[aria-label="root 可见"]')?.checked===true,{timeout:10000});
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),true,"legacy ZIP without visibility must default to visible");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"100","legacy ZIP without opacity must default to 100 percent");
+  assert.equal(await page.locator("#opacity-value").innerText(),"100%","legacy opacity default label must match the control");
+  // Let the earlier ZIP download's intentionally delayed temporary URL revoke finish before auditing layer ownership.
+  await delay(1700);
+  // Stage 32: successful replacement releases every resource owned by the previous live session.
+  await page.evaluate(()=>{
+    window.__stage32ResourceAudit={revoked:[],closed:[]};
+    window.__stage32OriginalRevoke=URL.revokeObjectURL;
+    URL.revokeObjectURL=function(url){window.__stage32ResourceAudit.revoked.push(url);return window.__stage32OriginalRevoke.call(this,url);};
+    window.__stage32OriginalBitmapClose=ImageBitmap.prototype.close;
+    ImageBitmap.prototype.close=function(){window.__stage32ResourceAudit.closed.push(this);return window.__stage32OriginalBitmapClose.call(this);};
+  });
+  // Restore the current-format archive before testing malformed optional state fields.
+  await page.locator("#import-zip").setInputFiles({name:"current-format-reset.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成")&&document.querySelector('[aria-label="root 可见"]')?.checked===false,{timeout:10000});
+  const replacementAudit=await page.evaluate(()=>{
+    URL.revokeObjectURL=window.__stage32OriginalRevoke;
+    ImageBitmap.prototype.close=window.__stage32OriginalBitmapClose;
+    return {revoked:window.__stage32ResourceAudit.revoked,closed:window.__stage32ResourceAudit.closed.length};
+  });
+  assert.equal(replacementAudit.revoked.length,35,"successful ZIP replacement must revoke all 35 previous layer object URLs");
+  assert.equal(new Set(replacementAudit.revoked).size,35,"successful ZIP replacement must revoke each previous layer URL exactly once");
+  assert.equal(replacementAudit.closed,35,"successful ZIP replacement must close all 35 previous layer bitmaps");
+  const mutateManifest=mutate=>{
+    const entries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(mutate(JSON.parse(data.toString("utf8")))),"utf8"):data]);
+    return buildStoredZip(entries);
+  };
+  const invalidVisibleZip=mutateManifest(manifest=>{manifest.layers[0].visible="false";return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"invalid-visible-state.zip",mimeType:"application/zip",buffer:invalidVisibleZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层可见状态格式无效：root"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid visibility metadata must preserve all current layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"invalid visibility metadata must preserve the existing hidden root state");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","invalid visibility metadata must preserve the existing pelvis opacity");
+  const invalidOpacityZip=mutateManifest(manifest=>{manifest.layers[1].opacity=1.5;return manifest;});
+  await page.locator("#import-zip").setInputFiles({name:"invalid-opacity-state.zip",mimeType:"application/zip",buffer:invalidOpacityZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层透明度必须是 0 到 1 之间的有限数值：pelvis"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid opacity metadata must preserve all current layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"invalid opacity metadata must preserve root visibility");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","invalid opacity metadata must preserve the existing pelvis opacity");
+  // Stage 31: a late PNG decode failure must release earlier staged object URLs and preserve the live session.
+  const brokenPng=Buffer.alloc(33);Buffer.from([137,80,78,71,13,10,26,10]).copy(brokenPng);brokenPng.writeUInt32BE(13,8);brokenPng.write("IHDR",12,"ascii");brokenPng.writeUInt32BE(1254,16);brokenPng.writeUInt32BE(1254,20);brokenPng[24]=8;brokenPng[25]=6;
+  const lateDecodeFailureEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="assets/portrait-layers/pelvis.png"?brokenPng:data]);
+  const lateDecodeFailureZip=buildStoredZip(lateDecodeFailureEntries);
+  await page.evaluate(()=>{
+    window.__stage31ObjectUrls={created:[],revoked:[]};
+    window.__stage31OriginalCreate=URL.createObjectURL;window.__stage31OriginalRevoke=URL.revokeObjectURL;
+    URL.createObjectURL=function(value){const url=window.__stage31OriginalCreate.call(this,value);window.__stage31ObjectUrls.created.push(url);return url;};
+    URL.revokeObjectURL=function(url){window.__stage31ObjectUrls.revoked.push(url);return window.__stage31OriginalRevoke.call(this,url);};
+  });
+  const previousLateDecodeNotice=await page.locator("#notice").innerText();
+  await page.locator("#import-zip").setInputFiles({name:"late-png-decode-failure.zip",mimeType:"application/zip",buffer:lateDecodeFailureZip});
+  await page.waitForFunction(previous=>{const current=document.querySelector("#notice")?.textContent||"";return current.startsWith("ZIP 导入失败：")&&current!==previous;},previousLateDecodeNotice,{timeout:10000});
+  const resourceAudit=await page.evaluate(()=>{
+    URL.createObjectURL=window.__stage31OriginalCreate;URL.revokeObjectURL=window.__stage31OriginalRevoke;
+    return {created:window.__stage31ObjectUrls.created,revoked:window.__stage31ObjectUrls.revoked};
+  });
+  assert.equal(resourceAudit.created.length,1,"first staged layer should allocate exactly one object URL before the second PNG decode fails");
+  assert.deepEqual(resourceAudit.revoked,resourceAudit.created,"all staged object URLs must be revoked after a later PNG decode failure");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","late PNG decode failure must preserve the existing 35-layer session");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"late PNG decode failure must preserve hidden root visibility");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","late PNG decode failure must preserve the existing pelvis opacity");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","late PNG decode failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","late PNG decode failure must preserve root pivot Y");
+  // A corrupted central-directory CRC must be rejected without partially replacing the restored 35-layer session.
+  const corruptedZip=Buffer.from(zip);
+  corruptedZip.writeUInt32LE((corruptedZip.readUInt32LE(centralOffset+16)^0xffffffff)>>>0,centralOffset+16);
+  await page.locator("#import-zip").setInputFiles({name:"corrupted.zip",mimeType:"application/zip",buffer:corruptedZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 本地与中央目录不一致"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","a rejected ZIP must not partially replace the current 35-layer session");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","a rejected ZIP must preserve the current root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","a rejected ZIP must preserve the current root pivot Y");
+  // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
+  const mismatchedCountZip=Buffer.from(zip);
+  mismatchedCountZip.writeUInt16LE(35,eocd+8);
+  await page.locator("#import-zip").setInputFiles({name:"mismatched-count.zip",mimeType:"application/zip",buffer:mismatchedCountZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 磁盘条目数与总条目数不匹配"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","entry-count rejection must preserve all 35 layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","entry-count rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","entry-count rejection must preserve root pivot Y");
+  // Mutate the manifest pivot while preserving valid ZIP structure and CRCs; semantic preflight must reject it atomically.
+  const invalidPivotZip=Buffer.from(zip);
+  const manifestEntry=centralNames.has("portrait-layers.draft.json")?(()=>{let p=centralOffset;for(let i=0;i<entryCount;i++){const nl=invalidPivotZip.readUInt16LE(p+28),ex=invalidPivotZip.readUInt16LE(p+30),co=invalidPivotZip.readUInt16LE(p+32),nm=invalidPivotZip.subarray(p+46,p+46+nl).toString("utf8");if(nm==="portrait-layers.draft.json")return {central:p,local:invalidPivotZip.readUInt32LE(p+42),nameLength:nl,extra:ex};p+=46+nl+ex+co;}return null;})():null;
+  assert.ok(manifestEntry,"manifest central-directory entry must exist");
+  const manifestStart=manifestEntry.local+30+invalidPivotZip.readUInt16LE(manifestEntry.local+26)+invalidPivotZip.readUInt16LE(manifestEntry.local+28);
+  const manifestLength=invalidPivotZip.readUInt32LE(manifestEntry.local+18);
+  const manifestText=invalidPivotZip.subarray(manifestStart,manifestStart+manifestLength).toString("utf8");
+  const invalidManifestText=manifestText.replace('"pivotX": 123','"pivotX": -12');
+  assert.notEqual(invalidManifestText,manifestText,"fixture must locate the non-default root pivot field");
+  const invalidManifestBytes=Buffer.from(invalidManifestText,"utf8");
+  assert.equal(invalidManifestBytes.length,manifestLength,"pivot mutation must preserve manifest byte length");
+  invalidManifestBytes.copy(invalidPivotZip,manifestStart);
+  const manifestCrc=crc32(invalidManifestBytes);
+  invalidPivotZip.writeUInt32LE(manifestCrc,manifestEntry.local+14);
+  invalidPivotZip.writeUInt32LE(manifestCrc,manifestEntry.central+16);
+  await page.locator("#import-zip").setInputFiles({name:"invalid-pivot.zip",mimeType:"application/zip",buffer:invalidPivotZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Pivot 数据超出画布或格式无效：root"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid manifest pivot must not replace the current session");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","invalid manifest pivot must preserve current root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","invalid manifest pivot must preserve current root pivot Y");
+  // Stage 42: composite PNG must freeze visible state, opacity and source Blob at click time.
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator('[aria-label="root 可见"]').check();
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  await page.evaluate(()=>{
+    window.__stage42OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage42FirstDecodeStarted=false;window.__stage42ReleaseDecode=null;
+    window.__stage42DecodeGate=new Promise(resolve=>{window.__stage42ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(!window.__stage42FirstDecodeStarted&&source instanceof Blob){
+        window.__stage42FirstDecodeStarted=true;
+        await window.__stage42DecodeGate;
+      }
+      return window.__stage42OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  const compositePromise=page.waitForEvent("download");
+  await page.locator("#export-composite").click();
+  await page.waitForFunction(()=>window.__stage42FirstDecodeStarted===true,{timeout:10000});
+  // Hide the source layer and lower opacity after the click-time snapshot.
+  await page.locator('[aria-label="root 可见"]').uncheck();
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="0";opacity.dispatchEvent(new Event("input",{bubbles:true}));
+    window.__stage42ReleaseDecode();
+  });
+  const composite=await compositePromise,compositePath=await composite.path();
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage42OriginalCreateImageBitmap;});
+  const compositeBytes=await readFile(compositePath);
+  assert.equal(compositeBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a","composite export should be a PNG");
+  assert.equal(compositeBytes.readUInt32BE(16),1254,"composite export must retain full canvas width");
+  assert.equal(compositeBytes.readUInt32BE(20),1254,"composite export must retain full canvas height");
+  const sampledComposite=await page.evaluate(async base64=>{
+    const image=new Image();image.src="data:image/png;base64,"+base64;await image.decode();
+    const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
+    return Array.from(context.getImageData(0,0,1,1).data);
+  },compositeBytes.toString("base64"));
+  assert.ok(sampledComposite[0]>sampledComposite[2],"composite export must retain the click-time red root layer after it is hidden: "+sampledComposite.join(","));
+  assert.ok(sampledComposite[3]>=250,"composite export must retain click-time 100% opacity, not the later hidden/0% state: "+sampledComposite.join(","));
+  await page.locator('[aria-label="root 可见"]').check();
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  const manifestPromise=page.waitForEvent("download");
+  await page.locator("#export-manifest").click();
+  const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
+  const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
+  assert.equal(manifest.layers.length,35);
+  assert.equal(manifest.status,"all-images-present-pivots-unverified");
+  await page.getByRole("button",{name:"companion",exact:true}).click();
+  const selectedLayerPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const selectedLayerDownload=await selectedLayerPromise;
+  assert.equal(selectedLayerDownload.suggestedFilename(),"companion.png","single-layer export should use the selected bone name");
+  const selectedLayerPath=await selectedLayerDownload.path();
+  const selectedLayerBytes=await readFile(selectedLayerPath);
+  assert.equal(selectedLayerBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a","single-layer export should remain a PNG");
+  assert.equal(selectedLayerBytes.readUInt32BE(16),1254,"single-layer export must retain full canvas width");
+  assert.equal(selectedLayerBytes.readUInt32BE(20),1254,"single-layer export must retain full canvas height");
+  assert.ok(selectedLayerBytes.length>100,"single-layer export should contain image data");
+  assert.deepEqual(selectedLayerBytes,red,"single-layer export must preserve every byte of the imported PNG without recompression or preview-side effects");
+  assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
+  console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
+  await context.close();
+}finally{if(browser)await browser.close();server.kill("SIGTERM");}
