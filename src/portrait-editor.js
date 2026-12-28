@@ -1,7 +1,7 @@
 const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map(),layerImportVersions=new Map(),layerImportRequests=new Map();
-let layerBatchVersion=0;
+let layerBatchVersion=0,layerQaRequestVersion=0;
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
@@ -122,7 +122,7 @@ function renderList(){
     const layer=layers.get(bone);const row=document.createElement("div");row.className="layer-row"+(selected===bone?" selected":"");
     const visible=document.createElement("input");visible.type="checkbox";visible.checked=!!layer?.visible;visible.disabled=!layer;visible.setAttribute("aria-label",bone+" 可见");
     visible.addEventListener("change",()=>{layer.visible=visible.checked;render();});
-    const name=document.createElement("button");name.type="button";name.textContent=bone;name.addEventListener("click",()=>{selected=bone;render();if(master)loadMaskForSelected();});
+    const name=document.createElement("button");name.type="button";name.textContent=bone;name.addEventListener("click",()=>{selected=bone;layerQaRequestVersion++;render();if(master)loadMaskForSelected();});
     const state=document.createElement("span");state.className="layer-state"+(layer?" ready":"");state.textContent=layer?"已导入":"待导入";
     row.append(visible,name,state);list.append(row);
   }
@@ -422,12 +422,12 @@ async function exportComposite(){
 $("export-composite").addEventListener("click",()=>exportComposite().catch(error=>note("合成 PNG 导出失败："+error.message,true)));
 $("export-selected-layer").addEventListener("click",()=>{const layer=layers.get(selected);if(!layer){note("请先选择已导入或已保存的骨骼图层。",true);return;}download(layer.blob,selected+".png");note("已导出 "+selected+".png（保留原始 1254 × 1254 PNG 字节）。");});
 async function inspectSelectedLayer(){
-  const bone=selected,layer=layers.get(bone),epoch=layerEpochs.get(bone)||0;
+  const requestVersion=++layerQaRequestVersion,bone=selected,layer=layers.get(bone),epoch=layerEpochs.get(bone)||0;
   if(!layer){note("请先选择一个已导入的骨骼图层。",true);return;}
   const bitmap=await createImageBitmap(layer.blob);
   try{
     // A removed or replaced layer must not publish stale QA results after async decode.
-    if(selected!==bone||layers.get(bone)!==layer||(layerEpochs.get(bone)||0)!==epoch)return;
+    if(requestVersion!==layerQaRequestVersion||selected!==bone||layers.get(bone)!==layer||(layerEpochs.get(bone)||0)!==epoch)return;
     const sample=document.createElement("canvas");sample.width=WIDTH;sample.height=HEIGHT;
     const sampleContext=sample.getContext("2d",{willReadFrequently:true});
     sampleContext.drawImage(bitmap,0,0,WIDTH,HEIGHT);
