@@ -78,17 +78,20 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 42 freezes the composite PNG export's ordered visible-layer list, original Blob references, and opacity values synchronously at click time before the first bitmap decode. Async decoding no longer rereads mutable editor state, so a concurrent import, visibility change, opacity edit, or z-order change cannot produce a mixed-time composite. Each full-size temporary bitmap is still closed in a `finally` block.
 - Regression coverage pauses the first composite decode, hides the selected red root layer and changes its opacity from 100% to 0%, then verifies the downloaded PNG still contains the click-time red pixels at full opacity.
-- Stage 42 Actions verification: pending.
+- Stage 42 Actions verification: [Run 52222570708](https://github.com/Chanter001/Dragon-Squish/actions/runs/52222570708) — completed / success.
 
 
 - Stage 43 adds a failure-path regression for composite PNG export. The test lets the first visible layer decode and draw, injects a failure on the next decode, and verifies the already-created temporary ImageBitmap is closed, no partial PNG is downloaded, and the editor reports the export error.
-- Stage 43 Actions verification: pending.
+- Stage 43 Actions verification: [Run 52222832158](https://github.com/Chanter001/Dragon-Squish/actions/runs/52222832158) — completed / success.
 
 
 - Stage 44 verifies that composite PNG export freezes z-order as well as the visible-layer list and opacity values. The regression leaves only root (red) and pelvis (blue) visible, places pelvis above root, pauses the first decode, reverses their live order, and verifies the downloaded composite still renders pelvis on top according to the click-time order.
-- Stage 44 Actions verification: pending.
+- Stage 44 Actions verification: [Run 52223121975](https://github.com/Chanter001/Dragon-Squish/actions/runs/52223121975) — completed / success.
 
 
 - Stage 45 protects the layer pixel-QA inspector against stale asynchronous decodes. It captures the selected bone, layer object, and layer epoch before decoding; if that layer is removed or replaced before decode completes, it publishes no stale result and still closes the temporary bitmap.
 - Regression coverage gates a head-layer QA decode, removes the layer, releases the decode, and verifies the prior QA report remains unchanged and the decoded bitmap is closed.
 - Stage 45 Actions verification: pending.
+
+
+- Stage 45 protects pixel-QA inspection from stale asynchronous decodes. The inspector captures the selected bone, layer object, and layer epoch before decoding. If the source layer is removed or replaced before decode completes, the result is discarded and the temporary bitmap is closed. Regression coverage pauses a head-layer inspection, removes that layer, releases decoding, and verifies the previous QA report is unchanged and the bitmap is closed. Verified run: [52227161392](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227161392) — completed / success.
