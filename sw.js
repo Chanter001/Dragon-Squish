@@ -55,6 +55,6 @@ self.addEventListener("fetch",event=>{
         if(event.request.mode==="navigate")return cache.match("./index.html");
         throw error;
       });
-    }))
+    },()=>fetch(event.request)),()=>fetch(event.request))
   );
 });
