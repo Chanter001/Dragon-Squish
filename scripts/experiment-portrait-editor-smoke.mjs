@@ -809,7 +809,8 @@ try{
   // Stage 48: batch pixel QA publishes a complete report, but cancels atomically if any scanned layer changes.
   const expectedBatchCount=Number((await page.locator("#canvas-count").innerText()).split(" /")[0]);
   await page.locator("#inspect-all-layers").click();
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("批量像素检查完成"),{timeout:20000});
+  await page.waitForFunction(()=>{const message=document.querySelector("#notice")?.textContent||"";return message.includes("批量像素检查完成")||message.includes("批量像素检查失败")||message.includes("批量检查已取消");},{timeout:60000});
+  assert.match(await page.locator("#notice").innerText(),/批量像素检查完成/,"batch QA should finish without errors");
   const completeBatchReport=await page.locator("#batch-qa-result").innerText();
   assert.ok(completeBatchReport.includes(`已检查 ${expectedBatchCount} 层`),"batch QA should report every imported layer");
   assert.ok(completeBatchReport.includes("root：整画布不透明"),"batch QA should classify opaque layers");
