@@ -95,3 +95,7 @@ Until then, the single master portrait remains the only displayed character artw
 
 
 - Stage 45 protects pixel-QA inspection from stale asynchronous decodes. The inspector captures the selected bone, layer object, and layer epoch before decoding. If the source layer is removed or replaced before decode completes, the result is discarded and the temporary bitmap is closed. Regression coverage pauses a head-layer inspection, removes that layer, releases decoding, and verifies the previous QA report is unchanged and the bitmap is closed. Verified run: [52227161392](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227161392) — completed / success.
+
+
+- Stage 46 extends stale pixel-QA protection to selection changes. If the user selects another bone while an inspection decode is pending, the old result is discarded rather than replacing the single QA panel with information for a no-longer-selected layer; its temporary bitmap is still closed. Regression coverage gates a chest inspection, selects companion, then verifies the previous QA report remains unchanged and the bitmap is closed.
+- Stage 46 Actions verification: pending.
