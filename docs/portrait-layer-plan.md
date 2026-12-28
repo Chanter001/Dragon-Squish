@@ -87,3 +87,8 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 44 verifies that composite PNG export freezes z-order as well as the visible-layer list and opacity values. The regression leaves only root (red) and pelvis (blue) visible, places pelvis above root, pauses the first decode, reverses their live order, and verifies the downloaded composite still renders pelvis on top according to the click-time order.
 - Stage 44 Actions verification: pending.
+
+
+- Stage 45 protects the layer pixel-QA inspector against stale asynchronous decodes. It captures the selected bone, layer object, and layer epoch before decoding; if that layer is removed or replaced before decode completes, it publishes no stale result and still closes the temporary bitmap.
+- Regression coverage gates a head-layer QA decode, removes the layer, releases the decode, and verifies the prior QA report remains unchanged and the decoded bitmap is closed.
+- Stage 45 Actions verification: pending.
