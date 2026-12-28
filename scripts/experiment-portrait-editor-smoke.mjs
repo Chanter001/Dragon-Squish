@@ -598,18 +598,16 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","invalid manifest pivot must preserve current root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","invalid manifest pivot must preserve current root pivot Y");
-  // Stage 42: composite PNG must use click-time visibility and opacity while decoding.
+  // Stage 42: composite PNG must freeze visible state, opacity and source Blob at click time.
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:empty});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"));
   await page.getByRole("button",{name:"root",exact:true}).click();
-  await page.locator('[aria-label="root 可见"]').uncheck();
-  await page.evaluate(()=>{
-    const opacity=document.querySelector("#layer-opacity");
-    opacity.value="0";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
-  });
+  await page.locator('[aria-label="root 可见"]').check();
   await page.getByRole("button",{name:"pelvis",exact:true}).click();
   await page.locator('[aria-label="pelvis 可见"]').check();
   await page.evaluate(()=>{
     const opacity=document.querySelector("#layer-opacity");
-    opacity.value="35";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
+    opacity.value="35";opacity.dispatchEvent(new Event("input",{bubbles:true}));
   });
   await page.evaluate(()=>{
     window.__stage42OriginalCreateImageBitmap=window.createImageBitmap;
@@ -626,11 +624,13 @@ try{
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   await page.waitForFunction(()=>window.__stage42FirstDecodeStarted===true,{timeout:10000});
-  // Hide the source layer and change its opacity after the click-time snapshot.
+  // Replace the blue source, hide the layer and change opacity after the export snapshot.
+  await page.locator("#layer-files").setInputFiles({name:"pelvis.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"));
   await page.locator('[aria-label="pelvis 可见"]').uncheck();
   await page.evaluate(()=>{
     const opacity=document.querySelector("#layer-opacity");
-    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
+    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));
     window.__stage42ReleaseDecode();
   });
   const composite=await compositePromise,compositePath=await composite.path();
@@ -645,14 +645,10 @@ try{
     const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
     return Array.from(context.getImageData(0,0,1,1).data);
   },compositeBytes.toString("base64"));
-  console.log("STAGE42 composite sample RGBA:",sampledComposite);
-  assert.ok(sampledComposite[2]>sampledComposite[0],"composite export must retain the click-time blue pelvis layer after it is hidden: "+sampledComposite.join(","));
-  assert.ok(sampledComposite[3]>=85&&sampledComposite[3]<=95,"composite export must retain click-time 35% opacity, not the later 100% setting");
-  await page.locator('[aria-label="pelvis 可见"]').check();
-  await page.evaluate(()=>{
-    const opacity=document.querySelector("#layer-opacity");
-    opacity.value="35";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
-  });
+  assert.ok(sampledComposite[2]>sampledComposite[0],"composite export must retain the click-time blue pelvis Blob, not the replacement red PNG: "+sampledComposite.join(","));
+  assert.ok(sampledComposite[3]>=85&&sampledComposite[3]<=95,"composite export must retain click-time 35% opacity, not the later 100% setting: "+sampledComposite.join(","));
+  await page.locator("#layer-files").setInputFiles([{name:"root.png",mimeType:"image/png",buffer:red},{name:"pelvis.png",mimeType:"image/png",buffer:blue}]);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 2 层"));
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
