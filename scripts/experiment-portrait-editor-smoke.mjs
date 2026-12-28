@@ -729,14 +729,14 @@ try{
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>window.__stage45DecodeStarted===true,{timeout:10000});
   await page.locator("#remove-layer").click();
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="3 / 35 层");
+  await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===true);
   await page.evaluate(()=>window.__stage45ReleaseDecode());
   await page.waitForTimeout(100);
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
   await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:empty});
-  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层");
+  await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===false);
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
