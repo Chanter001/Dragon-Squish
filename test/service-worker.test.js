@@ -127,3 +127,103 @@ test("fetch reads and writes only the Dragon Squish cache", async () => {
   assert.equal(ownCache.get(request.url), "fresh cached image", "successful assets should be persisted in the app cache");
   assert.equal(foreignCache.get(request.url), "another app's stale image", "other app caches must remain untouched");
 });
+
+
+test("fetch serves an app-cache hit without contacting the network", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  let networkCalls = 0;
+  const cachedResponse = { source: "app cache" };
+  const context = {
+    URL,
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; }
+    },
+    caches: {
+      open: async name => {
+        assert.equal(name, "dragon-squish-shell-v13");
+        return {
+          match: async request => request.url === "https://dragon.test/cached.webp" ? cachedResponse : null,
+          put: async () => { throw new Error("put should not run on a cache hit"); }
+        };
+      }
+    },
+    fetch: async () => { networkCalls++; throw new Error("network must not be used"); },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let responsePromise;
+  handlers.fetch({
+    request: { method: "GET", mode: "cors", destination: "image", url: "https://dragon.test/cached.webp" },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  assert.equal(await responsePromise, cachedResponse);
+  assert.equal(networkCalls, 0);
+});
+
+
+test("fetch keeps successful network responses when cache writes fail", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const networkResponse = { ok: true, clone: () => ({ copy: true }) };
+  let putCalls = 0;
+  const context = {
+    URL,
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; }
+    },
+    caches: {
+      open: async () => ({
+        match: async () => null,
+        put: async () => { putCalls++; throw new Error("quota exceeded"); }
+      })
+    },
+    fetch: async () => networkResponse,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let responsePromise;
+  handlers.fetch({
+    request: { method: "GET", mode: "cors", destination: "image", url: "https://dragon.test/new.webp" },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  assert.equal(await responsePromise, networkResponse);
+  assert.equal(putCalls, 1);
+});
+
+
+test("fetch handler leaves non-GET and cross-origin requests to the browser", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  let cacheOpens = 0;
+  let networkCalls = 0;
+  const context = {
+    URL,
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; }
+    },
+    caches: { open: async () => { cacheOpens++; return {}; } },
+    fetch: async () => { networkCalls++; return {}; },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  for (const request of [
+    { method: "POST", mode: "cors", destination: "", url: "https://dragon.test/submit" },
+    { method: "GET", mode: "cors", destination: "image", url: "https://cdn.example/image.webp" }
+  ]) {
+    let intercepted = false;
+    handlers.fetch({ request, respondWith: () => { intercepted = true; } });
+    assert.equal(intercepted, false, "the browser should handle this request directly");
+  }
+
+  assert.equal(cacheOpens, 0);
+  assert.equal(networkCalls, 0);
+});
