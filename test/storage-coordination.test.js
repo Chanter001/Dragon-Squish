@@ -23,23 +23,47 @@ function createLocks() {
   };
 }
 
-test("two tabs' score increments both survive the shared lock", async () => {
+test("isolated tab modules lose a stale score update without a shared lock", async () => {
+  const storage = createStorage({ "dragon-squish-total-v1": "100" });
+  let reads = 0;
+  const racingStorage = {
+    getItem(key) {
+      if (key === "dragon-squish-total-v1" && reads++ < 2) return "100";
+      return storage.getItem(key);
+    },
+    setItem: (key, value) => storage.setItem(key, value)
+  };
+  const tabA = await import("../src/storage-coordination.js?tab=score-a");
+  const tabB = await import("../src/storage-coordination.js?tab=score-b");
+  const [a, b] = await Promise.all([
+    tabA.incrementStoredScore({ locks: null, storage: racingStorage, currentScore: 100, points: 2 }),
+    tabB.incrementStoredScore({ locks: null, storage: racingStorage, currentScore: 100, points: 2 })
+  ]);
+  assert.deepEqual([a.value, b.value], [102, 102]);
+  assert.equal(storage.getItem("dragon-squish-total-v1"), "102");
+});
+
+test("isolated tab modules preserve both score increments with a shared lock", async () => {
   const storage = createStorage({ "dragon-squish-total-v1": "100" });
   const locks = createLocks();
+  const tabA = await import("../src/storage-coordination.js?tab=locked-score-a");
+  const tabB = await import("../src/storage-coordination.js?tab=locked-score-b");
   const [a, b] = await Promise.all([
-    incrementStoredScore({ locks, storage, currentScore: 100, points: 2 }),
-    incrementStoredScore({ locks, storage, currentScore: 100, points: 2 })
+    tabA.incrementStoredScore({ locks, storage, currentScore: 100, points: 2 }),
+    tabB.incrementStoredScore({ locks, storage, currentScore: 100, points: 2 })
   ]);
   assert.deepEqual([a.value, b.value].sort((x, y) => x - y), [102, 104]);
   assert.equal(storage.getItem("dragon-squish-total-v1"), "104");
 });
 
-test("different tabs' collection additions both survive the shared lock", async () => {
+test("isolated tab modules preserve different collection additions with a shared lock", async () => {
   const storage = createStorage();
   const locks = createLocks();
+  const tabA = await import("../src/storage-coordination.js?tab=collection-a");
+  const tabB = await import("../src/storage-coordination.js?tab=collection-b");
   await Promise.all([
-    toggleStoredCollection({ locks, storage, currentCollection: [], id: "standard" }),
-    toggleStoredCollection({ locks, storage, currentCollection: [], id: "full" })
+    tabA.toggleStoredCollection({ locks, storage, currentCollection: [], id: "standard" }),
+    tabB.toggleStoredCollection({ locks, storage, currentCollection: [], id: "full" })
   ]);
   assert.deepEqual(JSON.parse(storage.getItem("dragon-squish-collection-v1")).sort(), ["full", "standard"]);
 });
