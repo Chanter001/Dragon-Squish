@@ -333,7 +333,8 @@ async function importZipBackup(file){
     if(!meta||typeof meta!=="object"||Array.isArray(meta)||meta.bone!==bone||meta.src!=="./"+path||meta.width!==WIDTH||meta.height!==HEIGHT||meta.zIndex!==i||meta.available!==true)throw new Error("图层清单顺序、字段或 PNG 路径无效："+bone);
     for(const key of ["pivotX","pivotY"]){const value=meta[key];if(value!==null&&(typeof value!=="number"||!Number.isFinite(value)||value<0||value>= (key==="pivotX"?WIDTH:HEIGHT)))throw new Error("Pivot 数据超出画布或格式无效："+bone);}
     if(meta.visible!==undefined&&typeof meta.visible!=="boolean")throw new Error("图层可见状态格式无效："+bone);
-    if(meta.opacity!==undefined&&(typeof meta.opacity!=="number"||!Number.isFinite(meta.opacity)||meta.opacity<0||meta.opacity>1))throw new Error("图层透明度必须是 0 到 1 之间的有限数值："+bone);if(meta.pivotReviewed!==undefined&&typeof meta.pivotReviewed!=="boolean")throw new Error("Pivot 复核状态必须是布尔值："+bone);\n    if(meta.pivotReviewed!==undefined&&typeof meta.pivotReviewed!=="boolean")throw new Error("Pivot 复核状态必须是布尔值："+bone);
+    if(meta.opacity!==undefined&&(typeof meta.opacity!=="number"||!Number.isFinite(meta.opacity)||meta.opacity<0||meta.opacity>1))throw new Error("图层透明度必须是 0 到 1 之间的有限数值："+bone);if(meta.pivotReviewed!==undefined&&typeof meta.pivotReviewed!=="boolean")throw new Error("Pivot 复核状态必须是布尔值："+bone);
+    
   }
   const staged=new Map(),stagedOrder=[];
   try{
@@ -403,7 +404,8 @@ $("mask-zoom-reset").addEventListener("click",()=>setZoom(1));
 document.querySelectorAll("[data-mask-background]").forEach(button=>button.addEventListener("click",()=>setMaskBackground(button.dataset.maskBackground)));
 setMaskBackground("checker");
 $("show-master").addEventListener("change",async()=>{if(!master){try{await ensureMasterLoaded();}catch(error){note("无法载入主立绘参考图："+error.message,true);}}render();});
-const reviewLabel=document.createElement("label");reviewLabel.className="pivot-review-label";reviewLabel.innerHTML='<input id="pivot-reviewed" type="checkbox" disabled> Pivot 已人工复核（仅记录人工检查）';$("pivot-y").closest(".pivot-grid").after(reviewLabel);$("pivot-reviewed").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotReviewed=event.target.checked===true;render();});\n$("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
+const reviewLabel=document.createElement("label");reviewLabel.className="pivot-review-label";reviewLabel.innerHTML='<input id="pivot-reviewed" type="checkbox" disabled> Pivot 已人工复核（仅记录人工检查）';$("pivot-y").closest(".pivot-grid").after(reviewLabel);$("pivot-reviewed").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotReviewed=event.target.checked===true;render();});
+$("layer-opacity").addEventListener("input",event=>{const l=layers.get(selected);if(!l)return;l.opacity=Number(event.target.value)/100;$("opacity-value").textContent=event.target.value+"%";render();});
 $("pivot-x").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotX=Math.max(0,Math.min(1253,Number(event.target.value)||0));l.pivotReviewed=false;event.target.value=l.pivotX;render();});
 $("pivot-y").addEventListener("change",event=>{const l=layers.get(selected);if(!l)return;l.pivotY=Math.max(0,Math.min(1253,Number(event.target.value)||0));l.pivotReviewed=false;event.target.value=l.pivotY;render();});
 $("move-up").addEventListener("click",()=>move(-1));$("move-down").addEventListener("click",()=>move(1));
@@ -511,8 +513,10 @@ async function inspectAllLayers(){
     const solid=results.filter(item=>item.verdict==="整画布不透明").length;
     const partial=results.filter(item=>item.partial>0).length;
     $("batch-qa-result").textContent=
-      `已检查 ${results.length} 层：空图层 ${empty}，整画布不透明 ${solid}，含半透明像素 ${partial}。\n`+
-      results.map(item=>`${item.bone}：${item.verdict}；非透明边界 ${item.bounds}；透明 ${item.transparent.toLocaleString()}，半透明 ${item.partial.toLocaleString()}，不透明 ${item.opaque.toLocaleString()}`).join("\n");
+      `已检查 ${results.length} 层：空图层 ${empty}，整画布不透明 ${solid}，含半透明像素 ${partial}。
+`+
+      results.map(item=>`${item.bone}：${item.verdict}；非透明边界 ${item.bounds}；透明 ${item.transparent.toLocaleString()}，半透明 ${item.partial.toLocaleString()}，不透明 ${item.opaque.toLocaleString()}`).join("
+");
     note(`批量像素检查完成：已检查 ${results.length} 层。此报告仅为技术诊断，不代表美术验收或 Pivot 通过。`);
   }catch(error){
     if(error.message==="BATCH_QA_STALE")note("批量检查已取消：图层在检查期间发生变化，未发布不完整报告。",true);
