@@ -274,3 +274,67 @@ test("fetch does not cache unsuccessful responses or document navigations", asyn
   assert.equal(documentResponse.status, 200);
   assert.deepEqual(putCalls, [], "failed responses and documents must not enter the runtime asset cache");
 });
+
+
+
+test("install does not skip waiting when app-shell precaching fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const failure = new Error("app-shell asset unavailable");
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      open: async name => {
+        assert.equal(name, "dragon-squish-shell-v13");
+        return {
+          addAll: async paths => {
+            events.push("addAll");
+            assert.ok(paths.includes("./index.html"));
+            throw failure;
+          }
+        };
+      }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /app-shell asset unavailable/);
+  assert.deepEqual(events, ["addAll"], "skipWaiting must not run after a failed precache");
+});
+
+
+test("install skips waiting only after the complete app shell is precached", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      open: async () => ({
+        addAll: async paths => {
+          events.push("addAll");
+          assert.ok(paths.length > 0);
+        }
+      })
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await installation;
+  assert.deepEqual(events, ["addAll", "skipWaiting"]);
+});
