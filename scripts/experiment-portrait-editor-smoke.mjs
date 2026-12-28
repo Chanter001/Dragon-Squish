@@ -1212,6 +1212,18 @@ try{
   const reviewedManifest=JSON.parse(await readFile(await reviewedManifestDownload.path(),"utf8"));
   assert.equal(reviewedManifest.status,"all-images-present-pivots-reviewed","manifest may claim reviewed only after every one of the 35 bones is manually reviewed");
   assert.ok(reviewedManifest.layers.every(layer=>layer.pivotReviewed===true),"reviewed manifest must persist true for every bone");
+  const reviewedZipPromise=page.waitForEvent("download");
+  await page.locator("#export-zip").click();
+  const reviewedZipDownload=await reviewedZipPromise;
+  const reviewedZipBytes=await readFile(await reviewedZipDownload.path());
+  const reviewedManifestEntryOffset=reviewedZipBytes.indexOf(Buffer.from("portrait-layers.draft.json"));
+  assert.ok(reviewedManifestEntryOffset>0,"reviewed ZIP must contain its draft manifest entry");
+  const reviewedNameLength=reviewedZipBytes.readUInt16LE(reviewedManifestEntryOffset-4);
+  const reviewedDataStart=reviewedManifestEntryOffset+reviewedNameLength;
+  const reviewedDataLength=reviewedZipBytes.readUInt32LE(reviewedManifestEntryOffset-12);
+  const reviewedZipManifest=JSON.parse(reviewedZipBytes.subarray(reviewedDataStart,reviewedDataStart+reviewedDataLength).toString("utf8"));
+  assert.equal(reviewedZipManifest.status,"all-images-present-pivots-reviewed","ZIP must use the reviewed status only when all 35 flags are true");
+  assert.ok(reviewedZipManifest.layers.every(layer=>layer.pivotReviewed===true),"reviewed ZIP must persist all 35 manual review flags");
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-y").fill("457");await page.locator("#pivot-y").dispatchEvent("change");
   assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"a pivot edit must revoke a previously complete review");
