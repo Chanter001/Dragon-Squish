@@ -605,6 +605,31 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","matching false CRC rejection must preserve root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","matching false CRC rejection must preserve root pivot Y");
+  // Stage 51: a valid ZIP that fails during a later PNG decode must close staged bitmaps and preserve the previous session atomically.
+  await page.evaluate(()=>{
+    window.__stage51OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage51DecodeCount=0;window.__stage51ClosedBitmapCount=0;
+    window.createImageBitmap=async function(source,...args){
+      if(source instanceof Blob){
+        window.__stage51DecodeCount++;
+        if(window.__stage51DecodeCount===3)throw new Error("Stage51 injected PNG decode failure");
+        const bitmap=await window.__stage51OriginalCreateImageBitmap.call(this,source,...args);
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage51ClosedBitmapCount++;close();};
+        return bitmap;
+      }
+      return window.__stage51OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#import-zip").setInputFiles({name:"decode-failure.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Stage51 injected PNG decode failure"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage51DecodeCount),3,"the injected decode failure must occur after two staged PNGs decode");
+  assert.equal(await page.evaluate(()=>window.__stage51ClosedBitmapCount),2,"all successfully staged bitmaps must close when a later PNG decode fails");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","a late PNG decode failure must preserve all 35 previously imported layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","a late PNG decode failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","a late PNG decode failure must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage51OriginalCreateImageBitmap;});
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
