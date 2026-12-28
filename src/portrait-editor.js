@@ -294,7 +294,7 @@ async function importZipBackup(file){
     const centralEnd=cursor+46+nameLength+extraLength+comment;
     if(centralEnd>eocd||centralEnd<cursor)throw new Error("ZIP 中央目录条目越界");
     const name= new TextDecoder().decode(bytes.subarray(cursor+46,cursor+46+nameLength));
-    if(disk!==0||flags&9||method!==0||compressed!==uncompressed)throw new Error("ZIP 条目格式不受支持："+name);
+    if(disk!==0||(flags&~0x0800)!==0||method!==0||compressed!==uncompressed)throw new Error("ZIP 条目格式不受支持："+name);
     const isManifest=name==="portrait-layers.draft.json";
     if(isManifest?uncompressed>MAX_MANIFEST_BYTES:uncompressed>MAX_PNG_BYTES)throw new Error("ZIP 条目超过安全体积上限："+name);
     if(localOffset>=centralOffset||localOffset+30>centralOffset)throw new Error("ZIP 本地文件头越界："+name);
