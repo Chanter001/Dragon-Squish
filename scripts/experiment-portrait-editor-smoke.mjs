@@ -761,6 +761,22 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","overlapping ZIP local records must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage57OriginalCreateImageBitmap;});
 
+  // Stage 59: a nonzero EOCD disk number must reach the explicit multi-disk rejection before decoding.
+  const multiDiskZip=Buffer.from(zip);
+  multiDiskZip.writeUInt16LE(1,eocd+4);
+  await page.evaluate(()=>{
+    window.__stage59DecodeCount=0;window.__stage59OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage59DecodeCount++;return window.__stage59OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"multi-disk.zip",mimeType:"application/zip",buffer:multiDiskZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持多磁盘 ZIP"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage59DecodeCount),0,"multi-disk ZIP archives must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","multi-disk ZIP rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","multi-disk ZIP rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","multi-disk ZIP rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage59OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
