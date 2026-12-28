@@ -630,6 +630,19 @@ try{
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","a late PNG decode failure must preserve root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","a late PNG decode failure must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage51OriginalCreateImageBitmap;});
+  // Stage 52: duplicate ZIP paths must be rejected before decoding or replacing any live layer.
+  const duplicateRootEntries=[...zipEntries.entries(),["assets/portrait-layers/root.png",zipEntries.get("assets/portrait-layers/root.png")]];
+  const duplicateRootZip=buildStoredZip(duplicateRootEntries);
+  await page.evaluate(()=>{window.__stage52DecodeCount=0;window.__stage52OriginalCreateImageBitmap=window.createImageBitmap;window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage52DecodeCount++;return window.__stage52OriginalCreateImageBitmap.call(this,source,...args);};});
+  await page.locator("#import-zip").setInputFiles({name:"duplicate-root-entry.zip",mimeType:"application/zip",buffer:duplicateRootZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 存在重复文件名：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage52DecodeCount),0,"duplicate ZIP paths must be rejected before any PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","duplicate ZIP paths must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","duplicate ZIP paths must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","duplicate ZIP paths must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage52OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
