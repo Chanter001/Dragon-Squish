@@ -753,6 +753,32 @@ try{
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
+  // Stage 46: changing selection during QA decode must not publish a result for the previous bone.
+  await page.getByRole("button",{name:"chest",exact:true}).click();
+  const qaBeforeStage46=await page.locator("#layer-qa-result").innerText();
+  await page.evaluate(()=>{
+    window.__stage46OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage46DecodeStarted=false;window.__stage46ReleaseDecode=null;window.__stage46ClosedBitmapCount=0;
+    window.__stage46DecodeGate=new Promise(resolve=>{window.__stage46ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage46OriginalCreateImageBitmap.call(this,source,...args);
+      if(!window.__stage46DecodeStarted&&source instanceof Blob){
+        window.__stage46DecodeStarted=true;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage46ClosedBitmapCount++;close();};
+        await window.__stage46DecodeGate;
+      }
+      return bitmap;
+    };
+  });
+  await page.locator("#inspect-selected-layer").click();
+  await page.waitForFunction(()=>window.__stage46DecodeStarted===true,{timeout:10000});
+  await page.getByRole("button",{name:"companion",exact:true}).click();
+  await page.evaluate(()=>window.__stage46ReleaseDecode());
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
+  assert.equal(await page.evaluate(()=>window.__stage46ClosedBitmapCount),1,"the bitmap decoded for a no-longer-selected bone must still be closed");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage46OriginalCreateImageBitmap;});
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
