@@ -83,3 +83,7 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 43 adds a failure-path regression for composite PNG export. The test lets the first visible layer decode and draw, injects a failure on the next decode, and verifies the already-created temporary ImageBitmap is closed, no partial PNG is downloaded, and the editor reports the export error.
 - Stage 43 Actions verification: pending.
+
+
+- Stage 44 verifies that composite PNG export freezes z-order as well as the visible-layer list and opacity values. The regression leaves only root (red) and pelvis (blue) visible, places pelvis above root, pauses the first decode, reverses their live order, and verifies the downloaded composite still renders pelvis on top according to the click-time order.
+- Stage 44 Actions verification: pending.
