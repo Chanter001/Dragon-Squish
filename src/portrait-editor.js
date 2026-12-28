@@ -284,6 +284,7 @@ async function importZipBackup(file){
   if(u16(eocd+4)!==0||u16(eocd+6)!==0)throw new Error("暂不支持多磁盘 ZIP");
   const diskCount=u16(eocd+8),count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
   if(eocd+22+commentLength!==bytes.length)throw new Error("ZIP 结束记录长度无效");
+  if(diskCount===0xffff||count===0xffff||centralSize===0xffffffff||centralOffset===0xffffffff)throw new Error("暂不支持 ZIP64 备份");
   if(diskCount!==count)throw new Error("ZIP 磁盘条目数与总条目数不匹配");
   if(count<36||count>72||centralOffset+centralSize!==eocd||centralOffset>eocd)throw new Error("备份条目数量超出安全范围或缺少完整 35 层与清单");
   const entries=new Map(),localRanges=[];let cursor=centralOffset;
