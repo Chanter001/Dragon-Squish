@@ -841,6 +841,36 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 locator rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage62OriginalCreateImageBitmap;});
 
+  // Stage 63: ZIP64 central-directory extra fields are rejected before image decoding.
+  const zip64ExtraBase=Buffer.from(zip);
+  const zip64ExtraEocd=zip64ExtraBase.readUInt32LE(zip64ExtraBase.length-22+16);
+  const zip64ExtraEntry=zip64ExtraBase.readUInt32LE(zip64ExtraBase.length-22+16);
+  const zip64ExtraNameLength=zip64ExtraBase.readUInt16LE(zip64ExtraEntry+28);
+  const zip64ExtraInsert=zip64ExtraEntry+46+zip64ExtraNameLength;
+  const zip64ExtraPayload=Buffer.alloc(20);
+  zip64ExtraPayload.writeUInt16LE(0x0001,0);
+  zip64ExtraPayload.writeUInt16LE(16,2);
+  zip64ExtraPayload.writeBigUInt64LE(BigInt(zip64ExtraBase.readUInt32LE(zip64ExtraEntry+24)),4);
+  zip64ExtraPayload.writeBigUInt64LE(BigInt(zip64ExtraBase.readUInt32LE(zip64ExtraEntry+20)),12);
+  const zip64ExtraArchive=Buffer.concat([zip64ExtraBase.subarray(0,zip64ExtraInsert),zip64ExtraPayload,zip64ExtraBase.subarray(zip64ExtraInsert)]);
+  zip64ExtraArchive.writeUInt16LE(20,zip64ExtraEntry+30);
+  zip64ExtraArchive.writeUInt32LE(0xffffffff,zip64ExtraEntry+20);
+  zip64ExtraArchive.writeUInt32LE(0xffffffff,zip64ExtraEntry+24);
+  const zip64ExtraNewEocd=zip64ExtraBase.length-22+20;
+  zip64ExtraArchive.writeUInt32LE(zip64ExtraBase.readUInt32LE(zip64ExtraBase.length-22+12)+20,zip64ExtraNewEocd+12);
+  await page.evaluate(()=>{
+    window.__stage63DecodeCount=0;window.__stage63OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage63DecodeCount++;return window.__stage63OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"zip64-extra-field.zip",mimeType:"application/zip",buffer:zip64ExtraArchive});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage63DecodeCount),0,"ZIP64 central extra fields must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","ZIP64 extra-field rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP64 extra-field rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 extra-field rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage63OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
