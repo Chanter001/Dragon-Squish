@@ -1,7 +1,7 @@
 const WIDTH=1254,HEIGHT=1254;
 const BONES=["root","pelvis","spine","chest","neck","head","ear-left","ear-right","horn-left","horn-right","hair-back","hair-side-left","hair-side-right","hair-bang-left","hair-bang-right","arm-left","forearm-left","hand-left","arm-right","forearm-right","hand-right","leg-left","shin-left","foot-left","leg-right","shin-right","foot-right","tail-base","tail-mid","tail-tip","wing-left","wing-right","skirt-left","skirt-right","companion"];
 const layers=new Map(),layerEpochs=new Map(),maskLayerSaveVersions=new Map(),layerImportVersions=new Map(),layerImportRequests=new Map();
-let layerBatchVersion=0,layerQaRequestVersion=0,activeLayerQaRequest=null;
+let layerBatchVersion=0,layerQaRequestVersion=0,activeLayerQaRequest=null,lastRenderedQaSelection=undefined;
 let order=[...BONES],selected=null,master=null;
 let maskDraft=null,maskMode="erase",maskPainting=false,maskPanMode=false,maskPanning=false,maskPanStart=null,maskStrokeBefore=null,maskStrokeBone=null,maskStrokeDraft=null;
 let maskZoom=1,maskPanX=0,maskPanY=0,maskLoadVersion=0;
@@ -128,6 +128,8 @@ function renderList(){
   }
 }
 function renderSettings(){
+  // Centralize invalidation for every selection transition, including imports and restores.
+  if(lastRenderedQaSelection!==selected){lastRenderedQaSelection=selected;layerQaRequestVersion++;activeLayerQaRequest=null;}
   const layer=layers.get(selected);$("selected-name").textContent=layer?selected:"尚未选择图层";
   for(const id of ["layer-opacity","pivot-x","pivot-y","move-up","move-down","remove-layer","inspect-selected-layer"])$(id).disabled=!layer;
   $("export-selected-layer").disabled=!layer;
