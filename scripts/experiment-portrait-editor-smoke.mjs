@@ -513,7 +513,7 @@ try{
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP restore should recover root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP restore should recover root pivot Y");
   // Stage 30: legacy manifests omit visibility/opacity and must restore safe defaults.
-  const legacyManifest={...draft,layers:draft.layers.map(({visible,opacity,...layer})=>layer)};
+  const legacyManifest={...draft,layers:draft.layers.map(({visible,opacity,pivotReviewed,...layer})=>layer)};
   const legacyEntries=[...zipEntries.entries()].map(([name,data])=>[name,name==="portrait-layers.draft.json"?Buffer.from(JSON.stringify(legacyManifest),"utf8"):data]);
   const legacyZip=buildStoredZip(legacyEntries);
   await page.locator("#import-zip").setInputFiles({name:"legacy-no-layer-state.zip",mimeType:"application/zip",buffer:legacyZip});
