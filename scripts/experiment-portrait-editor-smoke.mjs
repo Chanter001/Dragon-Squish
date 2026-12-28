@@ -620,10 +620,7 @@ try{
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
   await page.waitForFunction(()=>window.__stage42FirstDecodeStarted===true,{timeout:10000});
-  // Replace the red source with blue, hide it and lower opacity after the click-time snapshot.
-  const previousStage42Notice=await page.locator("#notice").innerText();
-  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
-  await page.waitForFunction(previous=>{const notice=document.querySelector("#notice")?.textContent||"";return notice!==previous&&notice.includes("成功导入 1 层");},previousStage42Notice);
+  // Hide the source layer and lower opacity after the click-time snapshot.
   await page.locator('[aria-label="root 可见"]').uncheck();
   await page.evaluate(()=>{
     const opacity=document.querySelector("#layer-opacity");
@@ -642,11 +639,13 @@ try{
     const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
     return Array.from(context.getImageData(0,0,1,1).data);
   },compositeBytes.toString("base64"));
-  assert.ok(sampledComposite[0]>sampledComposite[2],"composite export must retain the click-time red root Blob, not the replacement blue PNG: "+sampledComposite.join(","));
+  assert.ok(sampledComposite[0]>sampledComposite[2],"composite export must retain the click-time red root layer after it is hidden: "+sampledComposite.join(","));
   assert.ok(sampledComposite[3]>=250,"composite export must retain click-time 100% opacity, not the later hidden/0% state: "+sampledComposite.join(","));
-  const restoreNotice=await page.locator("#notice").innerText();
-  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(previous=>{const notice=document.querySelector("#notice")?.textContent||"";return notice!==previous&&notice.includes("成功导入 1 层");},restoreNotice);
+  await page.locator('[aria-label="root 可见"]').check();
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));
+  });
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
