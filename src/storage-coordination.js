@@ -3,20 +3,27 @@ import { parseCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from ".
 
 export const SCORE_STORAGE_KEY = "dragon-squish-total-v1";
 export const STORAGE_LOCK_NAME = "dragon-squish-storage-v1";
+let localQueue = Promise.resolve();
+
+function serializeLocally(operation) {
+  const result = localQueue.then(operation);
+  localQueue = result.catch(() => {});
+  return result;
+}
 
 async function withStorageLock(locks, operation) {
-  if (!locks || typeof locks.request !== "function") return operation({ locked: false });
+  if (!locks || typeof locks.request !== "function") return serializeLocally(() => operation({ locked: false }));
   let entered = false;
   try {
     return await locks.request(STORAGE_LOCK_NAME, async () => {
       entered = true;
-      return operation({ locked: true });
+      return serializeLocally(() => operation({ locked: true }));
     });
   } catch (error) {
     // A rejected request before callback entry means locking was unavailable.
     // Do not retry a transaction that already entered and may have committed.
     if (entered) throw error;
-    return operation({ locked: false });
+    return serializeLocally(() => operation({ locked: false }));
   }
 }
 
@@ -34,7 +41,8 @@ export async function incrementStoredScore({ locks, storage, currentScore, point
   if (!Number.isSafeInteger(points) || points < 0) throw new TypeError("Points must be a non-negative safe integer.");
   return withStorageLock(locks, () => {
     const stored = readValue(storage, key);
-    const base = stored.ok ? parseTotalScore(stored.value) : currentScore;
+    const fallbackScore = typeof currentScore === "function" ? currentScore() : currentScore;
+    const base = stored.ok ? parseTotalScore(stored.value) : fallbackScore;
     const score = Math.min(Number.MAX_SAFE_INTEGER, base + points);
     return { value: score, persisted: stored.ok && writeValue(storage, key, String(score)) };
   });
