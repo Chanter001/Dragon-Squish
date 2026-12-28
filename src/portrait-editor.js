@@ -471,16 +471,26 @@ async function inspectAllLayers(){
         sampleContext.clearRect(0,0,WIDTH,HEIGHT);
         sampleContext.drawImage(bitmap,0,0,WIDTH,HEIGHT);
         const pixels=sampleContext.getImageData(0,0,WIDTH,HEIGHT).data;
-        let transparent=0,partial=0,opaque=0,minX=WIDTH,minY=HEIGHT,maxX=-1,maxY=-1;
-        for(let i=0;i<pixels.length;i+=4){
-          const alpha=pixels[i+3],pixel=i/4,x=pixel%WIDTH,y=Math.floor(pixel/WIDTH);
+        let transparent=0,partial=0,opaque=0;
+        for(let i=3;i<pixels.length;i+=4){
+          const alpha=pixels[i];
           if(alpha===0)transparent++;
+          else if(alpha===255)opaque++;
+          else partial++;
+        }
+        let bounds="空";
+        if(opaque+partial>0){
+          if(transparent===0)bounds=`0,0 — ${WIDTH-1},${HEIGHT-1}`;
           else{
-            if(alpha===255)opaque++;else partial++;
-            if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+            let minX=WIDTH,minY=HEIGHT,maxX=-1,maxY=-1;
+            for(let i=3;i<pixels.length;i+=4){
+              if(pixels[i]===0)continue;
+              const pixel=(i-3)>>2,x=pixel%WIDTH,y=(pixel/WIDTH)|0;
+              if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+            }
+            bounds=`${minX},${minY} — ${maxX},${maxY}`;
           }
         }
-        const bounds=maxX<0?"空":`${minX},${minY} — ${maxX},${maxY}`;
         const verdict=opaque+partial===0?"空图层":transparent===0?"整画布不透明":partial>0?"含半透明像素":"存在透明区";
         results.push({bone,verdict,bounds,transparent,partial,opaque});
       }finally{bitmap.close?.();}
