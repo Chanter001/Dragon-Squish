@@ -34,3 +34,10 @@ Both illustrations depict the same approved silver-haired dragon heroine from `a
 ## Current implementation boundary
 
 The reward IDs and thresholds already exist in `src/rewards.js`, but the two production illustration files have not yet passed visual approval and must remain unlinked until replaced.
+
+
+## Asset audit — 2026-12-28
+
+The existing files at `assets/rewards/standard.webp`, `assets/rewards/special.webp`, and `assets/rewards/encourage.webp` were visually inspected against the approved master portrait. They depict an older pink-haired / purple-costume character concept and do not match the current silver-white-haired dragon heroine in the approved master image. They are legacy references only and are **not approved production reward art**. Keep all three files disconnected from the live reward UI; `src/rewards.js` must continue to use `asset: null` until replacement artwork is visually approved and committed.
+
+The 1,000- and 1,500-point production illustrations remain outstanding. The 500-point reward remains text-only.
