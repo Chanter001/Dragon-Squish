@@ -604,3 +604,62 @@ test("install preserves a pre-existing same-named cache when precaching fails", 
     "addAll"
   ], "an existing cache may belong to the active worker and must not be deleted");
 });
+
+
+test("install does not delete a cache when cache enumeration fails", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const failure = new Error("precache failed after key enumeration failure");
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      keys: async () => { events.push("keys"); throw new Error("cache enumeration unavailable"); },
+      open: async name => {
+        events.push("open:" + name);
+        return { addAll: async () => { events.push("addAll"); throw failure; } };
+      },
+      delete: async name => { events.push("delete:" + name); return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await assert.rejects(installation, /precache failed after key enumeration failure/);
+  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v14", "addAll"],
+    "when existing-cache state is unknown, rollback must fail closed and avoid deletion");
+});
+
+test("install can activate after successful precaching when cache enumeration is unavailable", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const events = [];
+  const context = {
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; },
+      skipWaiting: async () => { events.push("skipWaiting"); }
+    },
+    caches: {
+      keys: async () => { events.push("keys"); throw new Error("cache enumeration unavailable"); },
+      open: async name => {
+        events.push("open:" + name);
+        return { addAll: async paths => { events.push("addAll"); assert.ok(paths.length > 0); } };
+      },
+      delete: async name => { events.push("delete:" + name); return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  let installation;
+  handlers.install({ waitUntil: promise => { installation = promise; } });
+  await installation;
+  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v14", "addAll", "skipWaiting"]);
+});
