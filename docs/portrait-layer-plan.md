@@ -99,3 +99,7 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 46 extends stale pixel-QA protection to selection changes. If the user selects another bone while an inspection decode is pending, the old result is discarded rather than replacing the single QA panel with information for a no-longer-selected layer; its temporary bitmap is still closed. Regression coverage gates a chest inspection, selects companion, then verifies the previous QA report remains unchanged and the bitmap is closed.
 - Stage 46 Actions verification: [Run 52227442393](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227442393) — completed / success.
+
+
+- Stage 47 closes the in-flight master-reference loading race during editor teardown. The page marks itself as closing and aborts the pending fetch; if image decoding has already started, the decoded bitmap is immediately closed instead of being installed after the unload handler has run. Regression coverage gates the master portrait decode, dispatches `beforeunload`, releases decoding, and verifies the late bitmap is closed and no editor state is revived.
+- Stage 47 Actions verification: pending.
