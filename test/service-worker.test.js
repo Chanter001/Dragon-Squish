@@ -227,3 +227,50 @@ test("fetch handler leaves non-GET and cross-origin requests to the browser", as
   assert.equal(cacheOpens, 0);
   assert.equal(networkCalls, 0);
 });
+
+
+test("fetch does not cache unsuccessful responses or document navigations", async () => {
+  const source = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = {};
+  const putCalls = [];
+  const networkResponses = [
+    { ok: false, status: 503, clone: () => ({ cached: "error" }) },
+    { ok: true, status: 200, clone: () => ({ cached: "document" }) }
+  ];
+  let networkIndex = 0;
+  const context = {
+    URL,
+    self: {
+      location: { origin: "https://dragon.test" },
+      addEventListener: (type, handler) => { handlers[type] = handler; }
+    },
+    caches: {
+      open: async () => ({
+        match: async () => null,
+        put: async (request, response) => { putCalls.push({ url: request.url, response }); }
+      })
+    },
+    fetch: async () => networkResponses[networkIndex++],
+    Promise
+  };
+  vm.runInNewContext(source, context);
+
+  const dispatch = async request => {
+    let responsePromise;
+    handlers.fetch({ request, respondWith: promise => { responsePromise = promise; } });
+    return responsePromise;
+  };
+
+  const failedAsset = await dispatch({
+    method: "GET", mode: "cors", destination: "image",
+    url: "https://dragon.test/broken.webp"
+  });
+  assert.equal(failedAsset.status, 503);
+
+  const documentResponse = await dispatch({
+    method: "GET", mode: "navigate", destination: "document",
+    url: "https://dragon.test/next-page"
+  });
+  assert.equal(documentResponse.status, 200);
+  assert.deepEqual(putCalls, [], "failed responses and documents must not enter the runtime asset cache");
+});
