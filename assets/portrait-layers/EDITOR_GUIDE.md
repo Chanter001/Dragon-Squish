@@ -93,3 +93,6 @@ Stage 46 verification: [GitHub Actions Run 52227442393](https://github.com/Chant
 ## Master reference teardown safety
 
 Closing the editor aborts an in-flight master-reference fetch. If image decoding has already started and completes after teardown, the resulting bitmap is closed instead of being retained by the closing page. The shared loading promise is also cleared so it cannot leave a stale in-flight state behind.
+
+
+Stage 47 verification: [GitHub Actions Run 52228127775](https://github.com/Chanter001/Dragon-Squish/actions/runs/52228127775) — completed / success. The in-flight master-reference bitmap is closed if decoding finishes after editor teardown.
