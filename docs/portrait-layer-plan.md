@@ -74,3 +74,8 @@ Until then, the single master portrait remains the only displayed character artw
 
 - Stage 41 deduplicates concurrent loads of the master portrait reference bitmap through a shared in-flight promise. Rapid repeated mask-source requests and the master-preview toggle now reuse one fetch/decode and one owned ImageBitmap rather than racing to assign separate bitmaps and leaking the losing allocation. Existing stale-selection checks still prevent an older mask request from committing UI state.
 - Regression coverage gates the master portrait fetch, issues two mask-source requests, verifies exactly one underlying fetch, releases it, and confirms the selected mask editor becomes available. Verified run: [52163508764](https://github.com/Chanter001/Dragon-Squish/actions/runs/52163508764) — completed / success.
+
+
+- Stage 42 freezes the composite PNG export's ordered visible-layer list, original Blob references, and opacity values synchronously at click time before the first bitmap decode. Async decoding no longer rereads mutable editor state, so a concurrent import, visibility change, opacity edit, or z-order change cannot produce a mixed-time composite. Each full-size temporary bitmap is still closed in a `finally` block.
+- Regression coverage pauses the first composite decode, replaces the blue pelvis source with a red PNG and changes its opacity from 35% to 100%, then verifies the downloaded PNG still contains the original blue pixels at the original 35% opacity.
+- Stage 42 Actions verification: pending.
