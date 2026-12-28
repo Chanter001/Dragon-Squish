@@ -599,8 +599,13 @@ try{
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","invalid manifest pivot must preserve current root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","invalid manifest pivot must preserve current root pivot Y");
   // Stage 42: composite PNG must use click-time visibility and opacity while decoding.
-  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator('[aria-label="root 可见"]').uncheck();
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="0";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
   await page.locator('[aria-label="pelvis 可见"]').check();
   await page.evaluate(()=>{
     const opacity=document.querySelector("#layer-opacity");
