@@ -285,7 +285,7 @@ async function importZipBackup(file){
   const diskCount=u16(eocd+8),count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16),commentLength=u16(eocd+20);
   if(eocd+22+commentLength!==bytes.length)throw new Error("ZIP 结束记录长度无效");
   if(diskCount!==count)throw new Error("ZIP 磁盘条目数与总条目数不匹配");
-  if(count!==36||centralOffset+centralSize!==eocd||centralOffset>eocd)throw new Error("备份必须包含完整 35 层与清单");
+  if(count<36||count>72||centralOffset+centralSize!==eocd||centralOffset>eocd)throw new Error("备份条目数量超出安全范围或缺少完整 35 层与清单");
   const entries=new Map(),localRanges=[];let cursor=centralOffset;
   for(let i=0;i<count;i++){
     if(u32(cursor)!==0x02014b50)throw new Error("ZIP 中央目录签名无效");
