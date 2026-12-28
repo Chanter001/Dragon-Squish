@@ -1240,6 +1240,7 @@ try{
   await page.locator("#inspect-selected-layer").click();
   await page.waitForFunction(()=>window.__stage46DecodeStarted===true,{timeout:10000});
   await page.getByRole("button",{name:"companion",exact:true}).click();
+  assert.equal(await page.locator("#selected-name").innerText(),"companion","the Stage 46 selection change must be applied before releasing the delayed chest decode");
   await page.evaluate(()=>window.__stage46ReleaseDecode());
   await page.waitForTimeout(100);
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
