@@ -85,7 +85,7 @@ ui.collectionAction.addEventListener("click",async()=>{
   const id=ui.collectionAction.dataset.rewardId;
   const reward=REWARDS.find(item=>item.id===id);
   if(!reward||totalScore<reward.threshold)return;
-  const result=await toggleStoredCollection({locks:storageLocks,storage,currentCollection:collection,id});
+  const result=await toggleStoredCollection({locks:storageLocks,storage,currentCollection:()=>collection,id});
   collection=result.value;
   if(!result.persisted)showToast("收藏暂未能保存，请检查浏览器存储权限");
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
