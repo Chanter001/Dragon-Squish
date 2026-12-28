@@ -639,7 +639,8 @@ try{
     const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
     return Array.from(context.getImageData(0,0,1,1).data);
   },compositeBytes.toString("base64"));
-  assert.ok(sampledComposite[2]>sampledComposite[0],"composite export must retain the click-time blue pelvis layer after it is hidden");
+  console.log("STAGE42 composite sample RGBA:",sampledComposite);
+  assert.ok(sampledComposite[2]>sampledComposite[0],"composite export must retain the click-time blue pelvis layer after it is hidden: "+sampledComposite.join(","));
   assert.ok(sampledComposite[3]>=85&&sampledComposite[3]<=95,"composite export must retain click-time 35% opacity, not the later 100% setting");
   await page.locator('[aria-label="pelvis 可见"]').check();
   await page.evaluate(()=>{
