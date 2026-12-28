@@ -646,7 +646,8 @@ try{
   // Stage 53: a local-header filename that disagrees with the central directory must be rejected before PNG decoding.
   const mismatchedLocalNameZip=Buffer.from(zip);
   const rootLocalNameOffset=rootLocalOffset+30;
-  assert.equal(mismatchedLocalNameZip.subarray(rootLocalNameOffset,rootLocalNameOffset+8).toString("utf8"),"root.png","fixture must locate the root local-header filename");
+  const rootLocalNameLength=mismatchedLocalNameZip.readUInt16LE(rootLocalOffset+26);
+  assert.equal(mismatchedLocalNameZip.subarray(rootLocalNameOffset,rootLocalNameOffset+rootLocalNameLength).toString("utf8"),"assets/portrait-layers/root.png","fixture must locate the complete root local-header filename");
   mismatchedLocalNameZip[rootLocalNameOffset]="x".charCodeAt(0);
   await page.evaluate(()=>{
     window.__stage53DecodeCount=0;window.__stage53OriginalCreateImageBitmap=window.createImageBitmap;
