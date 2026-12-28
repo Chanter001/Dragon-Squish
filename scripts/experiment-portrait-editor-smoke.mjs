@@ -919,6 +919,47 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP64 local-extra rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage64OriginalCreateImageBitmap;});
 
+  // Stage 65: malformed central-directory extra-field lengths are rejected before PNG decoding.
+  const malformedCentralExtraBase=Buffer.from(zip);
+  let malformedCentralExtraCursor=centralOffset,malformedCentralExtraTarget=null;
+  for(let i=0;i<entryCount;i++){
+    const nameLength=malformedCentralExtraBase.readUInt16LE(malformedCentralExtraCursor+28);
+    const extraLength=malformedCentralExtraBase.readUInt16LE(malformedCentralExtraCursor+30);
+    const commentLength=malformedCentralExtraBase.readUInt16LE(malformedCentralExtraCursor+32);
+    const name=malformedCentralExtraBase.subarray(malformedCentralExtraCursor+46,malformedCentralExtraCursor+46+nameLength).toString("utf8");
+    if(name==="portrait-layers.draft.json"){
+      malformedCentralExtraTarget={central:malformedCentralExtraCursor,nameLength,extraLength};
+      break;
+    }
+    malformedCentralExtraCursor+=46+nameLength+extraLength+commentLength;
+  }
+  assert.ok(malformedCentralExtraTarget,"manifest central-directory entry must exist for malformed extra-field fixture");
+  assert.equal(malformedCentralExtraTarget.extraLength,0,"base manifest central-directory entry should have no extra fields");
+  const malformedCentralExtraInsert=malformedCentralExtraTarget.central+46+malformedCentralExtraTarget.nameLength;
+  const malformedCentralExtraField=Buffer.alloc(4);
+  malformedCentralExtraField.writeUInt16LE(0xcafe,0);
+  malformedCentralExtraField.writeUInt16LE(16,2);
+  const malformedCentralExtraArchive=Buffer.concat([
+    malformedCentralExtraBase.subarray(0,malformedCentralExtraInsert),
+    malformedCentralExtraField,
+    malformedCentralExtraBase.subarray(malformedCentralExtraInsert)
+  ]);
+  malformedCentralExtraArchive.writeUInt16LE(4,malformedCentralExtraTarget.central+30);
+  const malformedCentralExtraEocd=eocd+4;
+  malformedCentralExtraArchive.writeUInt32LE(centralSize+4,malformedCentralExtraEocd+12);
+  await page.evaluate(()=>{
+    window.__stage65DecodeCount=0;window.__stage65OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage65DecodeCount++;return window.__stage65OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"malformed-central-extra-length.zip",mimeType:"application/zip",buffer:malformedCentralExtraArchive});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 扩展字段长度无效"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage65DecodeCount),0,"malformed central extra-field lengths must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","malformed central extra-field rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","malformed central extra-field rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","malformed central extra-field rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage65OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
