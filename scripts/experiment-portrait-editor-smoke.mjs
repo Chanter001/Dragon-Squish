@@ -666,6 +666,48 @@ try{
   assert.equal(await page.evaluate(()=>window.__stage43ClosedBitmapCount),1,"the successfully decoded first temporary bitmap must be closed after a later decode fails");
   assert.equal(await unexpectedCompositeDownload,false,"a failed composite decode must not download a partial PNG");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage43OriginalCreateImageBitmap;});
+  // Stage 44: composite export must retain the click-time z-order while decoding is paused.
+  for(let i=0;i<35;i++){
+    const checkbox=page.locator("#layer-list input").nth(i);
+    const bone=(await checkbox.getAttribute("aria-label")).replace(" 可见","");
+    if(bone==="root"||bone==="pelvis")await checkbox.check();else await checkbox.uncheck();
+  }
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.evaluate(()=>{const opacity=document.querySelector("#layer-opacity");opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));});
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.evaluate(()=>{const opacity=document.querySelector("#layer-opacity");opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));});
+  while(await page.locator("#move-down").isEnabled())await page.locator("#move-down").click();
+  await page.evaluate(()=>{
+    window.__stage44OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage44FirstDecodeStarted=false;window.__stage44ReleaseDecode=null;
+    window.__stage44DecodeGate=new Promise(resolve=>{window.__stage44ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(!window.__stage44FirstDecodeStarted&&source instanceof Blob){
+        window.__stage44FirstDecodeStarted=true;
+        await window.__stage44DecodeGate;
+      }
+      return window.__stage44OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  const orderCompositePromise=page.waitForEvent("download");
+  await page.locator("#export-composite").click();
+  await page.waitForFunction(()=>window.__stage44FirstDecodeStarted===true,{timeout:10000});
+  while(await page.locator("#move-up").isEnabled())await page.locator("#move-up").click();
+  await page.evaluate(()=>window.__stage44ReleaseDecode());
+  const orderComposite=await orderCompositePromise,orderCompositeBytes=await readFile(await orderComposite.path());
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage44OriginalCreateImageBitmap;});
+  const orderSample=await page.evaluate(async base64=>{
+    const image=new Image();image.src="data:image/png;base64,"+base64;await image.decode();
+    const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
+    return Array.from(context.getImageData(0,0,1,1).data);
+  },orderCompositeBytes.toString("base64"));
+  assert.ok(orderSample[2]>orderSample[0],"composite export must keep pelvis above root in the click-time order even after the live order is reversed: "+orderSample.join(","));
+  for(let i=0;i<35;i++){
+    const checkbox=page.locator("#layer-list input").nth(i);
+    const bone=(await checkbox.getAttribute("aria-label")).replace(" 可见","");
+    if(bone!=="root"&&bone!=="pelvis")await checkbox.check();
+  }
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
