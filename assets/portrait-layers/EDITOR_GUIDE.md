@@ -74,3 +74,8 @@ If any visible layer fails to decode during composite PNG export, the operation 
 ## Composite export z-order snapshot
 
 The composite PNG uses the layer stacking order captured at click time. Moving layers while decoding is in progress affects the editor after the export, not the image already being assembled. Stage 44 verifies this with overlapping solid-color root and pelvis layers while deliberately reversing their live order during a delayed decode.
+
+
+## Pixel-QA inspection lifecycle
+
+The pixel inspector captures the exact selected layer and its epoch before asynchronous image decoding. If that layer is removed or replaced while decoding is pending, the stale result is discarded; the temporary decode bitmap is still closed. This prevents old inspection results from appearing after the editor's source layer has changed.
