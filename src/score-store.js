@@ -1,5 +1,5 @@
 export function parseTotalScore(value) {
-  if (value === null || value === undefined || value === "") return 0;
+  if ((typeof value !== "string" && typeof value !== "number") || value === "") return 0;
   const score = Number(value);
   return Number.isSafeInteger(score) && score >= 0 ? score : 0;
 }
