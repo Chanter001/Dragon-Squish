@@ -713,6 +713,40 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","unsupported ZIP flags must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage56OriginalCreateImageBitmap;});
 
+  // Stage 57: a valid local header whose declared data range consumes the next local header byte must be rejected as overlapping.
+  const overlappingLocalRecordZip=Buffer.from(zip);
+  let pelvisCentralOffset=centralOffset,pelvisLocalOffset=-1;
+  for(let i=0;i<entryCount;i++){
+    const nameLength=overlappingLocalRecordZip.readUInt16LE(pelvisCentralOffset+28),extraLength=overlappingLocalRecordZip.readUInt16LE(pelvisCentralOffset+30),commentLength=overlappingLocalRecordZip.readUInt16LE(pelvisCentralOffset+32);
+    const name=overlappingLocalRecordZip.subarray(pelvisCentralOffset+46,pelvisCentralOffset+46+nameLength).toString("utf8");
+    if(name==="assets/portrait-layers/pelvis.png"){pelvisLocalOffset=overlappingLocalRecordZip.readUInt32LE(pelvisCentralOffset+42);break;}
+    pelvisCentralOffset+=46+nameLength+extraLength+commentLength;
+  }
+  assert.ok(pelvisLocalOffset>=0,"fixture must locate the next pelvis local record");
+  const rootDataStart=rootLocalOffset+30+overlappingLocalRecordZip.readUInt16LE(rootLocalOffset+26)+overlappingLocalRecordZip.readUInt16LE(rootLocalOffset+28);
+  const rootOriginalSize=overlappingLocalRecordZip.readUInt32LE(rootLocalOffset+18);
+  assert.equal(rootDataStart+rootOriginalSize,pelvisLocalOffset,"root and pelvis local records should be adjacent in the exported ZIP");
+  const enlargedRootData=overlappingLocalRecordZip.subarray(rootDataStart,rootDataStart+rootOriginalSize+1);
+  const enlargedRootCrc=crc32(enlargedRootData),enlargedRootSize=rootOriginalSize+1;
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootCrc,rootLocalOffset+14);
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootSize,rootLocalOffset+18);
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootSize,rootLocalOffset+22);
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootCrc,rootCentralOffset+16);
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootSize,rootCentralOffset+20);
+  overlappingLocalRecordZip.writeUInt32LE(enlargedRootSize,rootCentralOffset+24);
+  await page.evaluate(()=>{
+    window.__stage57DecodeCount=0;window.__stage57OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage57DecodeCount++;return window.__stage57OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"overlapping-local-records.zip",mimeType:"application/zip",buffer:overlappingLocalRecordZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 本地文件记录互相重叠：assets/portrait-layers/pelvis.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage57DecodeCount),0,"overlapping ZIP local records must be rejected before any PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","overlapping ZIP local records must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","overlapping ZIP local records must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","overlapping ZIP local records must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage57OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
