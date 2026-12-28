@@ -750,7 +750,8 @@ try{
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage57DecodeCount++;return window.__stage57OriginalCreateImageBitmap.call(this,source,...args);};
   });
   await page.locator("#import-zip").setInputFiles({name:"overlapping-local-records.zip",mimeType:"application/zip",buffer:overlappingLocalRecordZip});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 本地文件记录互相重叠：assets/portrait-layers/pelvis.png"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.startsWith("ZIP 导入失败："),{timeout:10000});
+  assert.equal(await page.locator("#notice").innerText(),"ZIP 导入失败：ZIP 本地文件记录互相重叠：assets/portrait-layers/pelvis.png","overlapping local record rejection should report the exact conflicting entry");
   assert.equal(await page.evaluate(()=>window.__stage57DecodeCount),0,"overlapping ZIP local records must be rejected before any PNG decoding");
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","overlapping ZIP local records must preserve all 35 existing layers");
   await page.getByRole("button",{name:"root",exact:true}).click();
