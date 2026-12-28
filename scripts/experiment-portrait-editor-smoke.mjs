@@ -598,13 +598,45 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","invalid manifest pivot must preserve current root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","invalid manifest pivot must preserve current root pivot Y");
+  // Stage 42: composite PNG must use click-time order, Blob, visibility and opacity.
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  await page.evaluate(()=>{
+    window.__stage42OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage42FirstDecodeStarted=false;window.__stage42ReleaseDecode=null;
+    window.__stage42DecodeGate=new Promise(resolve=>{window.__stage42ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(!window.__stage42FirstDecodeStarted&&source instanceof Blob){
+        window.__stage42FirstDecodeStarted=true;
+        await window.__stage42DecodeGate;
+      }
+      return window.__stage42OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
   const compositePromise=page.waitForEvent("download");
   await page.locator("#export-composite").click();
+  await page.waitForFunction(()=>window.__stage42FirstDecodeStarted===true,{timeout:10000});
+  // Replace the source with red and change opacity while the original blue 35% snapshot is decoding.
+  await page.locator("#layer-files").setInputFiles({name:"pelvis.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
+  await page.evaluate(()=>{
+    const opacity=document.querySelector("#layer-opacity");
+    opacity.value="100";opacity.dispatchEvent(new Event("input",{bubbles:true}));opacity.dispatchEvent(new Event("change",{bubbles:true}));
+    window.__stage42ReleaseDecode();
+  });
   const composite=await compositePromise,compositePath=await composite.path();
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage42OriginalCreateImageBitmap;});
   const compositeBytes=await readFile(compositePath);
   assert.equal(compositeBytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a","composite export should be a PNG");
   assert.equal(compositeBytes.readUInt32BE(16),1254,"composite export must retain full canvas width");
   assert.equal(compositeBytes.readUInt32BE(20),1254,"composite export must retain full canvas height");
+  const sampledComposite=await page.evaluate(async base64=>{
+    const image=new Image();image.src="data:image/png;base64,"+base64;await image.decode();
+    const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,-100,-100);
+    return Array.from(context.getImageData(0,0,1,1).data);
+  },compositeBytes.toString("base64"));
+  assert.ok(sampledComposite[2]>sampledComposite[0],"composite export must retain the click-time blue pelvis Blob, not the replacement red PNG");
+  assert.ok(sampledComposite[3]>=85&&sampledComposite[3]<=95,"composite export must retain click-time 35% opacity, not the later 100% setting");
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
