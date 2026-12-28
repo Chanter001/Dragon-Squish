@@ -59,3 +59,8 @@ A PNG import is not allowed to supersede an in-progress valid import until its f
 ## Master reference resource lifecycle
 
 The master portrait reference is loaded through one shared in-flight request. Repeated mask-source clicks or enabling the master preview while loading reuse the same bitmap rather than starting duplicate decodes. Switching the selected bone still cancels stale UI updates without discarding the shared master reference. The bitmap is released when the editor page is closed.
+
+
+## Composite PNG export snapshot
+
+The composite export captures the current layer order, visible layers, original PNG Blob references, and opacity values synchronously when the export button is clicked. Subsequent imports or edits do not alter an export already in progress. Full-resolution decode bitmaps are closed immediately after each layer is drawn. Stage 42 includes a delayed-decode regression that replaces a source PNG and changes opacity mid-export, then checks the downloaded composite retains the original click-time pixels and opacity.
