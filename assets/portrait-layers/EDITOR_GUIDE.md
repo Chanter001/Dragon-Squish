@@ -88,3 +88,8 @@ Pixel-QA results are also discarded if the selected bone changes while decoding 
 
 
 Stage 46 verification: [GitHub Actions Run 52227442393](https://github.com/Chanter001/Dragon-Squish/actions/runs/52227442393) — completed / success. The QA panel ignores stale results after selection changes and releases the temporary bitmap.
+
+
+## Master reference teardown safety
+
+Closing the editor aborts an in-flight master-reference fetch. If image decoding has already started and completes after teardown, the resulting bitmap is closed instead of being retained by the closing page. The shared loading promise is also cleared so it cannot leave a stale in-flight state behind.
