@@ -568,6 +568,19 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","a rejected ZIP must preserve the current root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","a rejected ZIP must preserve the current root pivot Y");
+  // Stage 49: tampering with PNG payload bytes while leaving both ZIP CRC fields intact must fail CRC-32 preflight atomically.
+  const tamperedPayloadZip=Buffer.from(zip);
+  const rootLocalNameLength=tamperedPayloadZip.readUInt16LE(26);
+  const rootLocalExtraLength=tamperedPayloadZip.readUInt16LE(28);
+  const rootPayloadStart=30+rootLocalNameLength+rootLocalExtraLength;
+  assert.equal(tamperedPayloadZip.subarray(30,30+rootLocalNameLength).toString("utf8"),"assets/portrait-layers/root.png","first ZIP entry fixture must be the root PNG");
+  tamperedPayloadZip[rootPayloadStart+64]^=0x01;
+  await page.locator("#import-zip").setInputFiles({name:"tampered-payload.zip",mimeType:"application/zip",buffer:tamperedPayloadZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：CRC-32 校验失败：assets/portrait-layers/root.png"));
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","payload CRC rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","payload CRC rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","payload CRC rejection must preserve root pivot Y");
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
