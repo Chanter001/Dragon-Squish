@@ -558,7 +558,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Pivot 复核状态必须是布尔值：root"));
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","invalid pivot review metadata must preserve all current layers");
   await page.getByRole("button",{name:"root",exact:true}).click();
-  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"invalid pivot review metadata must preserve current review state");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),true,"invalid pivot review metadata must preserve the existing reviewed state");
   const invalidVisibleZip=mutateManifest(manifest=>{manifest.layers[0].visible="false";return manifest;});
   await page.locator("#import-zip").setInputFiles({name:"invalid-visible-state.zip",mimeType:"application/zip",buffer:invalidVisibleZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：图层可见状态格式无效：root"));
