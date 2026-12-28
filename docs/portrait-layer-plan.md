@@ -102,4 +102,4 @@ Until then, the single master portrait remains the only displayed character artw
 
 
 - Stage 47 closes the in-flight master-reference loading race during editor teardown. The page marks itself as closing and aborts the pending fetch; if image decoding has already started, the decoded bitmap is immediately closed instead of being installed after the unload handler has run. Regression coverage gates the master portrait decode, dispatches `beforeunload`, releases decoding, and verifies the late bitmap is closed and no editor state is revived.
-- Stage 47 Actions verification: pending.
+- Stage 47 Actions verification: [Run 52228127775](https://github.com/Chanter001/Dragon-Squish/actions/runs/52228127775) — completed / success.
