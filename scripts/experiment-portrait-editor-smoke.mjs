@@ -779,6 +779,32 @@ try{
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
   assert.equal(await page.evaluate(()=>window.__stage46ClosedBitmapCount),1,"the bitmap decoded for a no-longer-selected bone must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage46OriginalCreateImageBitmap;});
+  // Stage 47: a master-reference decode finishing after page teardown must close, not leak.
+  const closingPage=await context.newPage();
+  closingPage.on("pageerror",e=>errors.push(e.message));
+  await closingPage.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
+  await closingPage.evaluate(()=>{
+    window.__stage47OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage47DecodeStarted=false;window.__stage47ReleaseDecode=null;window.__stage47ClosedBitmapCount=0;
+    window.__stage47DecodeGate=new Promise(resolve=>{window.__stage47ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage47OriginalCreateImageBitmap.call(this,source,...args);
+      if(!window.__stage47DecodeStarted&&source instanceof Blob){
+        window.__stage47DecodeStarted=true;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage47ClosedBitmapCount++;close();};
+        await window.__stage47DecodeGate;
+      }
+      return bitmap;
+    };
+  });
+  await closingPage.locator("#load-mask-source").click();
+  await closingPage.waitForFunction(()=>window.__stage47DecodeStarted===true,{timeout:10000});
+  await closingPage.evaluate(()=>window.dispatchEvent(new Event("beforeunload")));
+  await closingPage.evaluate(()=>window.__stage47ReleaseDecode());
+  await closingPage.waitForFunction(()=>window.__stage47ClosedBitmapCount===1,{timeout:10000});
+  await closingPage.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("无法载入遮罩底图：编辑器已关闭"),{timeout:10000});
+  await closingPage.close();
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
