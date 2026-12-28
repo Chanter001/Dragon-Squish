@@ -777,6 +777,22 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","multi-disk ZIP rejection must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage59OriginalCreateImageBitmap;});
 
+  // Stage 60: a central-directory entry assigned to another disk must be rejected before decoding.
+  const splitEntryDiskZip=Buffer.from(zip);
+  splitEntryDiskZip.writeUInt16LE(1,centralOffset+34);
+  await page.evaluate(()=>{
+    window.__stage60DecodeCount=0;window.__stage60OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage60DecodeCount++;return window.__stage60OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"split-entry-disk.zip",mimeType:"application/zip",buffer:splitEntryDiskZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage60DecodeCount),0,"a central-directory entry assigned to another disk must be rejected before PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","split-disk entry rejection must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","split-disk entry rejection must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","split-disk entry rejection must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage60OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
