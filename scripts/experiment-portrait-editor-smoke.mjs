@@ -1198,6 +1198,24 @@ try{
   const manifest=JSON.parse(await readFile(manifestPath,"utf8"));
   assert.equal(manifest.layers.length,35);
   assert.equal(manifest.status,"all-images-present-pivots-unverified");
+  for(const bone of rigBones){
+    await page.getByRole("button",{name:bone,exact:true}).click();
+    await page.locator("#pivot-reviewed").check();
+  }
+  const reviewedManifestPromise=page.waitForEvent("download");
+  await page.locator("#export-manifest").click();
+  const reviewedManifestDownload=await reviewedManifestPromise;
+  const reviewedManifest=JSON.parse(await readFile(await reviewedManifestDownload.path(),"utf8"));
+  assert.equal(reviewedManifest.status,"all-images-present-pivots-reviewed","manifest may claim reviewed only after every one of the 35 bones is manually reviewed");
+  assert.ok(reviewedManifest.layers.every(layer=>layer.pivotReviewed===true),"reviewed manifest must persist true for every bone");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  await page.locator("#pivot-y").fill("457");await page.locator("#pivot-y").dispatchEvent("change");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),false,"a pivot edit must revoke a previously complete review");
+  const revokedManifestPromise=page.waitForEvent("download");
+  await page.locator("#export-manifest").click();
+  const revokedManifestDownload=await revokedManifestPromise;
+  const revokedManifest=JSON.parse(await readFile(await revokedManifestDownload.path(),"utf8"));
+  assert.equal(revokedManifest.status,"all-images-present-pivots-unverified","editing one pivot must revoke the all-reviewed manifest status");
   await page.getByRole("button",{name:"companion",exact:true}).click();
   const selectedLayerPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
