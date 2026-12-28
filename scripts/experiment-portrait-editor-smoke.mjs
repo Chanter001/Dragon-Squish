@@ -736,7 +736,8 @@ try{
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
   await page.locator("#layer-files").setInputFiles({name:"head.png",mimeType:"image/png",buffer:empty});
-  await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  assert.equal(await page.locator('[aria-label="head 可见"]').isDisabled(),false,"reimported head layer should be enabled after the success notice");
   const manifestPromise=page.waitForEvent("download");
   await page.locator("#export-manifest").click();
   const manifestDownload=await manifestPromise,manifestPath=await manifestDownload.path();
