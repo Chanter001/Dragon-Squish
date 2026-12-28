@@ -643,6 +643,24 @@ try{
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","duplicate ZIP paths must preserve root pivot Y");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage52OriginalCreateImageBitmap;});
 
+  // Stage 53: a local-header filename that disagrees with the central directory must be rejected before PNG decoding.
+  const mismatchedLocalNameZip=Buffer.from(zip);
+  const rootLocalNameOffset=rootLocalOffset+30;
+  assert.equal(mismatchedLocalNameZip.subarray(rootLocalNameOffset,rootLocalNameOffset+8).toString("utf8"),"root.png","fixture must locate the root local-header filename");
+  mismatchedLocalNameZip[rootLocalNameOffset]="x".charCodeAt(0);
+  await page.evaluate(()=>{
+    window.__stage53DecodeCount=0;window.__stage53OriginalCreateImageBitmap=window.createImageBitmap;
+    window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage53DecodeCount++;return window.__stage53OriginalCreateImageBitmap.call(this,source,...args);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"mismatched-local-name.zip",mimeType:"application/zip",buffer:mismatchedLocalNameZip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 本地与中央目录不一致：assets/portrait-layers/root.png"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage53DecodeCount),0,"local/central filename mismatch must be rejected before any PNG decoding");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","local/central filename mismatch must preserve all 35 existing layers");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","local/central filename mismatch must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","local/central filename mismatch must preserve root pivot Y");
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage53OriginalCreateImageBitmap;});
+
   // EOCD per-disk entry count must agree with the total entry count; rejection is atomic.
   const mismatchedCountZip=Buffer.from(zip);
   mismatchedCountZip.writeUInt16LE(35,eocd+8);
