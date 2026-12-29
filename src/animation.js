@@ -366,6 +366,10 @@ export class CharacterAnimationController {
       this.animateTo("idle", duration);
       if (!this.reducedMotion) this.resumeIdleAfter(duration);
     };
+    if (state === "idle") {
+      returnToIdle(this.reducedMotion ? 0 : 180);
+      return;
+    }
     this.animateTo(state, state === "tap" ? 110 : 220);
     if (state === "tap") {
       this.root.classList.add("bounce", "squish", "face-tap");
@@ -385,8 +389,6 @@ export class CharacterAnimationController {
         this.root?.classList.remove("win", "face-win");
         returnToIdle(this.reducedMotion ? 0 : 220);
       }, 760);
-    } else if (state === "idle") {
-      returnToIdle(this.reducedMotion ? 0 : 180);
     }
   }
 
