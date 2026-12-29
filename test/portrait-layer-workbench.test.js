@@ -196,3 +196,14 @@ test("workbench exports only a draft manifest candidate, never the runtime manif
   assert.match(html, /尚未通过美术验收，不可接入运行时/);
   assert.match(html, /完成隐藏区域补绘和人工视觉验收后/);
 });
+
+
+test("root is a non-drawing anchor and never requires a visible selection", () => {
+  assert.match(html, /if\(name===\"root\"\)return out/);
+  assert.match(html, /name!==\"root\"&&!state\[name\]\.polygons\.length/);
+  assert.match(html, /const names=\[\"root\",\.\.\.bones/);
+  assert.match(html, /bone!==\"root\"&&!hasSelection/);
+  assert.match(html, /bone===\"root\"&&pixels\.visible>0/);
+  assert.match(html, /current!==\"root\"&&!s\.polygons\.length/);
+  assert.match(html, /全透明 root\.png（非绘制锚点）/);
+});

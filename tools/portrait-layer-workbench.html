@@ -96,7 +96,7 @@ $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};$("solo").onclick=()=>{solo=!solo;$("solo").textContent=solo?"显示全部骨骼":"仅看当前骨骼";redraw()};
 $("previewLayer").onclick=()=>{previewLayer=!previewLayer;previewComposite=false;previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
 function buildComposite(){
- const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+ const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length)throw Error("尚缺少 "+missing.length+" 个骨骼选区："+missing.join(", "));
  const layers=bones.map(([bone])=>({bone,zIndex:state[bone].zIndex})).sort((a,b)=>a.zIndex-b.zIndex);
  if(new Set(layers.map(layer=>layer.zIndex)).size!==layers.length)throw Error("Z 顺序必须全部唯一，无法可靠拼合");
@@ -152,8 +152,9 @@ function buildLayerQualityReport(){
   const hasSelection=s.polygons.length>0||paintStrokes>0;
   const pixels=hasSelection?auditLayerPixels(bone):{visible:0,opaque:0,partial:0,ratio:0,bounds:null,boundsAreaRatio:0,touches:{left:false,top:false,right:false,bottom:false}};
   const warnings=[];
-  if(!hasSelection)warnings.push("missing-selection");
-  if(hasSelection&&pixels.visible===0)warnings.push("no-visible-pixels-after-mask");
+  if(bone!=="root"&&!hasSelection)warnings.push("missing-selection");
+  if(bone!=="root"&&hasSelection&&pixels.visible===0)warnings.push("no-visible-pixels-after-mask");
+  if(bone==="root"&&pixels.visible>0)warnings.push("root-must-remain-transparent");
   if(pixels.visible>0&&pixels.visible<32)warnings.push("sparse-visible-pixels");
   const touched=Object.entries(pixels.touches).filter(([,yes])=>yes).map(([edge])=>edge);
   if(touched.length)warnings.push("touches-canvas-edge:"+touched.join(","));
@@ -446,12 +447,14 @@ function layerMaskCanvas(name){
  return mask;
 }
 function layerCanvas(name){
- const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(layerMaskCanvas(name),0,0);return out;
+ const out=document.createElement("canvas");out.width=W;out.height=H;
+ if(name==="root")return out; // root is a non-drawing transform anchor: export a fully transparent PNG.
+ const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(layerMaskCanvas(name),0,0);return out;
 }
 $("exportAll").onclick=async()=>{
  try{
   saveFields();
-  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length||(state[name].brushStrokes||[]).some(st=>st.mode==="paint"));
+  const names=["root",...bones.map(([name])=>name).filter(name=>name!=="root"&&(state[name].polygons.length||(state[name].brushStrokes||[]).some(st=>st.mode==="paint")))];
   if(!names.length){$("status").textContent="没有可导出的图层";return}
   $("exportAll").disabled=true;
   $("status").textContent="正在打包 "+names.length+" 个图层，请稍候……";
@@ -459,7 +462,7 @@ $("exportAll").onclick=async()=>{
   for(const name of names){const blob=await canvasBlob(layerCanvas(name));entries.push({name:"portrait-layers/"+name+".png",data:new Uint8Array(await blob.arrayBuffer())})}
   const project={width:W,height:H,source:"approved-master",bones:state};
   entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
-  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+  const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
   const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
   const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
@@ -473,12 +476,12 @@ $("exportAll").onclick=async()=>{
  finally{$("exportAll").disabled=false}
 };
 
-$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
+$("export").onclick=()=>{saveFields();const s=state[current];if(current!=="root"&&!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent=current==="root"?"已导出全透明 root.png（非绘制锚点）":"已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",current,draft:draft.map(p=>[p[0],p[1]]),bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json");$("status").textContent="工作进度已导出：包含35层状态、当前骨骼与未闭合选区草稿。"};
 $("manifest").onclick=()=>{
  saveFields();
- const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+ const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length){$("status").textContent="尚不能生成候选清单：以下骨骼没有选区："+missing.join(", ");return}
  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
  const z=layers.map(x=>x.zIndex);
