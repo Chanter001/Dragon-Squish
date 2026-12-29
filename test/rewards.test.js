@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REWARDS, getUnlockedRewards, getNextReward, getProgress, getProgressDetails } from "../src/rewards.js";
+import { REWARDS, getUnlockedRewards, getNextReward, getProgress, getProgressDetails, resolveRewardAsset } from "../src/rewards.js";
+import { readFile } from "node:fs/promises";
 
 test("reward thresholds and descriptions are explicit and ordered", () => {
   assert.deepEqual(REWARDS.map(({ id, threshold }) => [id, threshold]), [
@@ -55,18 +56,35 @@ test("progress never falls outside the visible range", () => {
   assert.equal(getProgress(99999), 100);
 });
 
-test("unlocked illustration rewards clearly distinguish qualification from finished artwork", () => {
-  for (const id of ["standard", "full"]) {
+test("1000/1500 rewards ship finished illustration assets that decode to WebP", async () => {
+  const expected = { standard: "standard-1000", full: "full-1500" };
+  for (const [id, name] of Object.entries(expected)) {
     const reward = REWARDS.find(item => item.id === id);
-    assert.match(reward.detail, /正式插画仍在制作中/);
-    assert.match(reward.detail, /完成后会在这里开放查看与收藏/);
-    assert.equal(reward.asset, null);
+    assert.match(reward.detail, /正式插画已解锁/);
+    assert.equal(reward.asset, `./assets/rewards/${name}.webp.b64`);
+    for (const suffix of [".webp.b64", "-source.webp.b64"]) {
+      const encoded = await readFile(new URL(`../assets/rewards/${name}${suffix}`, import.meta.url), "utf8");
+      const bytes = Buffer.from(encoded.replace(/\s+/g, ""), "base64");
+      assert.equal(bytes.subarray(0, 4).toString("ascii"), "RIFF", `${name}${suffix} must be a WebP container`);
+      assert.equal(bytes.subarray(8, 12).toString("ascii"), "WEBP", `${name}${suffix} must be WebP`);
+      assert.ok(bytes.length > 50000, `${name}${suffix} must be a real illustration, not a placeholder`);
+    }
   }
 });
 
-test("every reward has complete copy and keeps placeholder artwork disabled until final art is ready", () => {
+test("resolveRewardAsset decodes .webp.b64 transport and passes plain paths through", async () => {
+  const reward = REWARDS.find(item => item.id === "standard");
+  const encoded = await readFile(new URL("../assets/rewards/standard-1000.webp.b64", import.meta.url), "utf8");
+  const src = await resolveRewardAsset(reward, async () => ({ ok: true, text: async () => encoded }));
+  assert.ok(src.startsWith("data:image/webp;base64,"));
+  assert.equal(await resolveRewardAsset({ asset: "./x.png" }), "./x.png");
+  assert.equal(await resolveRewardAsset({ asset: null }), null);
+  assert.equal(await resolveRewardAsset(reward, async () => ({ ok: false })), null);
+});
+
+test("every reward has complete copy; only the 500 encouragement stays asset-free", () => {
   for (const reward of REWARDS) {
     assert.ok(reward.detail.length >= 20, `missing detail copy for ${reward.id}`);
-    assert.equal(reward.asset, null, `placeholder artwork must stay disabled for ${reward.id}`);
   }
+  assert.equal(REWARDS[0].asset, null);
 });
