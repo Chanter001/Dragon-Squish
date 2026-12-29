@@ -550,9 +550,17 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  // Isolate root so the replacement's committed pixels cannot be supplied by
+  // a higher layer; retain the original visibility for the later ZIP restore.
+  const stage39Visibility=await page.locator('[aria-label$=" 可见"]').evaluateAll(nodes=>nodes.map(node=>({label:node.getAttribute("aria-label"),checked:node.checked})));
+  for(const item of stage39Visibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.label==="root 可见")await toggle.check();else await toggle.uncheck();
+  }
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
   await page.evaluate(()=>{delete document.documentElement.dataset.maskInvalidatedBone;document.querySelector("#notice").textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"replacing a layer must disable its stale mask draft save action");
   assert.equal(await page.locator("#mask-undo").isDisabled(),true,"replacing a layer must clear stale mask undo history");
