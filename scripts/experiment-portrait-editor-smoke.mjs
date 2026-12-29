@@ -597,7 +597,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
   await page.evaluate(()=>window.__stage37ReleaseZipDecode());
   await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   const latestRootExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
