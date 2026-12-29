@@ -84,3 +84,10 @@ The existing legacy reward images are not approved production art. Keep reward a
 ## Current boundary
 
 The rig, loader, editor, and validation infrastructure are engineering tools, not proof that production artwork exists. The 35 transparent PNGs, measured pivots, production manifest, and two approved reward illustrations remain outstanding. Until the production asset audit passes, retain the approved master portrait fallback.
+
+## Approved decisions (2026-12-29, GPT)
+
+- Left/right are defined by **screen direction**: `*-left` is screen-left, `*-right` is screen-right.
+- Master is the 1254×1254 silver-white version only; the earlier pink-haired / 1024×1536 specification is deprecated and must not be used.
+- Accessory ownership: hanging sleeves → `forearm-left/right`; rose hair ornament → `hair-side-right`; waist chain → `pelvis`; leg ring → `leg-right`.
+- Production status, repaint list and acceptance flow: `docs/portrait-layer-production-status.md`.
