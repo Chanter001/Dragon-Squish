@@ -476,7 +476,7 @@ $("exportAll").onclick=async()=>{
  finally{$("exportAll").disabled=false}
 };
 
-$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
+$("export").onclick=()=>{saveFields();const s=state[current];if(current!=="root"&&!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent=current==="root"?"已导出全透明 root.png（非绘制锚点）":"已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",current,draft:draft.map(p=>[p[0],p[1]]),bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json");$("status").textContent="工作进度已导出：包含35层状态、当前骨骼与未闭合选区草稿。"};
 $("manifest").onclick=()=>{
