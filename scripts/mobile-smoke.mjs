@@ -206,8 +206,17 @@ try {
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1000");
   assert.match(await page.locator('[data-reward="standard"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="standard"]').click();
-  assert.match(await page.locator("#reward-dialog-artwork strong").innerText(), /高清正式插画制作中/);
-  assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0);
+  await page.waitForFunction(() => {
+    const image = document.querySelector("#reward-dialog-artwork img");
+    return image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0;
+  }, { timeout: 10000 });
+  const standardArtwork = await page.locator("#reward-dialog-artwork img").evaluate(img => ({
+    alt: img.alt, width: img.naturalWidth, height: img.naturalHeight, src: img.currentSrc
+  }));
+  assert.match(standardArtwork.alt, /普通版龙娘奖励插画/);
+  assert.ok(standardArtwork.width > 300 && standardArtwork.height > 400,
+    "1,000-point reward artwork must render at usable resolution");
+  assert.match(standardArtwork.src, /^data:image\\/webp;base64,/);
   await page.locator("#reward-dialog-close").click();
 
   // Exercise the 1,500-point special unlock with the same production-art guard.
@@ -219,8 +228,17 @@ try {
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "1500");
   assert.match(await page.locator('[data-reward="full"] .reward-state').innerText(), /已解锁/);
   await page.locator('[data-reward="full"]').click();
-  assert.match(await page.locator("#reward-dialog-artwork strong").innerText(), /高清正式插画制作中/);
-  assert.equal(await page.locator("#reward-dialog-artwork img").count(), 0);
+  await page.waitForFunction(() => {
+    const image = document.querySelector("#reward-dialog-artwork img");
+    return image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0;
+  }, { timeout: 10000 });
+  const standardArtwork = await page.locator("#reward-dialog-artwork img").evaluate(img => ({
+    alt: img.alt, width: img.naturalWidth, height: img.naturalHeight, src: img.currentSrc
+  }));
+  assert.match(standardArtwork.alt, /普通版龙娘奖励插画/);
+  assert.ok(standardArtwork.width > 300 && standardArtwork.height > 400,
+    "1,000-point reward artwork must render at usable resolution");
+  assert.match(standardArtwork.src, /^data:image\\/webp;base64,/);
   assert.deepEqual(pageErrors, [], "browser reported uncaught page errors");
 
   // Verify the real 30-second deadline path without waiting half a minute:
