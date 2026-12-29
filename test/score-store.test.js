@@ -32,3 +32,11 @@ test("total score persistence rejects invalid values and tolerates blocked stora
   assert.equal(saveTotalScore({ getItem: () => null, setItem() {} }, -1, "score").ok, false);
   assert.equal(saveTotalScore({ getItem() { throw Error("blocked"); }, setItem() {} }, 20, "score").ok, false);
 });
+
+test("failed score writes report the attempted session score without claiming persistence", () => {
+  const storage = {
+    getItem: () => "498",
+    setItem() { throw new Error("quota exceeded"); }
+  };
+  assert.deepEqual(saveTotalScore(storage, 500, "score"), { ok: false, score: 500 });
+});
