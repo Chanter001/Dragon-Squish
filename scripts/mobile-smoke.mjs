@@ -52,6 +52,12 @@ try {
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  const layerResponses = [];
+  page.on("response", response => {
+    if (response.url().includes("/assets/portrait-layers/")) {
+      layerResponses.push({ url: response.url(), status: response.status() });
+    }
+  });
 
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
   // Seed only the first test state. Do not use addInitScript here: it runs on
@@ -59,6 +65,28 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "498"));
   await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
+
+  // v1 layered portrait: all 35 bone PNGs must actually load and mount,
+  // replacing the master portrait only after the full rig registers.
+  await page.waitForFunction(() =>
+    document.querySelector(".character-rig")?.classList.contains("has-layered-portrait"),
+    null, { timeout: 15000 });
+  const layered = await page.evaluate(() => {
+    const layers = [...document.querySelectorAll(".portrait-bone-layer")];
+    return {
+      count: layers.length,
+      bones: layers.map(el => el.dataset.bone),
+      allDecoded: layers.every(el => el.complete && el.naturalWidth === 1254 && el.naturalHeight === 1254),
+      masterHidden: document.querySelector(".dragon-portrait")?.hidden === true
+    };
+  });
+  assert.equal(layered.count, 35, `expected 35 bone layers, got ${layered.count}`);
+  assert.equal(new Set(layered.bones).size, 35, "bone layers must be unique");
+  assert.equal(layered.allDecoded, true, "all 35 layer PNGs must decode at 1254x1254");
+  assert.equal(layered.masterHidden, true, "master portrait must hide after layers mount");
+  assert.equal(layerResponses.length, 35, `expected 35 layer requests, got ${layerResponses.length}`);
+  assert.ok(layerResponses.every(r => r.status === 200),
+    `all layer requests must succeed: ${JSON.stringify(layerResponses.filter(r => r.status !== 200))}`);
 
   // Check common narrow phones and landscape orientation for horizontal overflow
   // and keep the primary touch controls comfortably reachable.

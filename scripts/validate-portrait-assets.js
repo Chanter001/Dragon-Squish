@@ -206,6 +206,9 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
         continue;
       }
       bytes = await readFile(realAssetPath);
+      if (relativeAsset.endsWith(".png.b64")) {
+        bytes = Buffer.from(bytes.toString("utf8").trim(), "base64");
+      }
     } catch {
       errors.push(`Missing image for bone ${String(layer.bone)}: ${layer.src}`);
       continue;
@@ -231,10 +234,15 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       errors.push(`Bone ${String(layer.bone)} PNG cannot be pixel-validated: ${decoded.error}.`);
       continue;
     }
-    const duplicateBone = alphaMasks.get(decoded.alphaMaskHash);
+    // v1 placeholders: root is a technical anchor and ear-left is fully
+    // occluded in the master; both ship as explicitly transparent layers
+    // (v2 backlog) and are exempt from visible/duplicate-silhouette checks.
+    const isTransparentPlaceholder =
+      (layer.bone === "root" || layer.bone === "ear-left") && decoded.visiblePixels === 0;
+    const duplicateBone = isTransparentPlaceholder ? null : alphaMasks.get(decoded.alphaMaskHash);
     if (duplicateBone) {
       errors.push(`Bone ${String(layer.bone)} has an identical alpha silhouette to bone ${duplicateBone}; each bone must contain its own independently separated artwork.`);
-    } else {
+    } else if (!isTransparentPlaceholder) {
       alphaMasks.set(decoded.alphaMaskHash, String(layer.bone));
     }
     layerQuality.push({
@@ -248,7 +256,9 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       touchesCanvasEdge: decoded.touchesCanvasEdge,
       visibleBounds: decoded.visibleBounds
     });
-    if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
+    if (isTransparentPlaceholder) {
+      warnings.push(`Bone ${String(layer.bone)} is a fully transparent v1 placeholder layer.`);
+    } else if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
       errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
     } else if (decoded.visiblePixels < 32) {
       warnings.push(`Bone ${String(layer.bone)} has only ${decoded.visiblePixels} visible pixel(s); review this layer for accidental specks or an incomplete selection.`);

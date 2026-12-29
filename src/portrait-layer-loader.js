@@ -31,16 +31,29 @@ export async function loadPortraitLayers({
   if (!master) return { mounted: false, reason: "master-portrait-missing" };
 
   const ordered = [...manifest.layers].sort((a, b) => a.zIndex - b.zIndex);
+  // v1 layers may ship as .png.b64 text (binary push limitation); decode to
+  // a real PNG blob URL so the browser loads genuine PNG bytes.
+  const resolveSrc = async (layer) => {
+    if (!layer.src.endsWith(".png.b64")) return layer.src;
+    const response = await fetchImpl(layer.src, { cache: "no-cache" });
+    if (!response.ok) throw new Error("layer fetch failed: " + layer.src);
+    const binary = atob((await response.text()).trim());
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+  };
   const decoded = await Promise.all(ordered.map(layer => new Promise(resolve => {
+    (async () => {
     try {
       const image = new ImageCtor();
       image.onload = () => resolve({ layer, image });
       image.onerror = () => resolve(null);
-      image.src = layer.src;
+      image.src = await resolveSrc(layer);
       if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
     } catch {
       resolve(null);
     }
+    })();
   })));
   if (decoded.some(item => !item)) {
     return { mounted: false, reason: "layer-load-failed" };

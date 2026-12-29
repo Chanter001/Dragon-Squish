@@ -28,13 +28,13 @@ export function validatePortraitLayerManifest(manifest) {
     if (seen.has(bone)) errors.push(`Duplicate layer for bone: ${bone}`);
     seen.add(bone);
     const safeLayerPath = typeof src === "string" &&
-      /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png$/i.test(src);
+      /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png(\.b64)?$/i.test(src);
     if (!safeLayerPath) {
       errors.push(`Bone ${String(bone)} must reference a local PNG inside assets/portrait-layers/.`);
     } else {
       if (sources.has(src)) errors.push(`Duplicate image source: ${src}`);
       sources.add(src);
-      if (typeof bone === "string" && src !== `./assets/portrait-layers/${bone}.png`) {
+      if (typeof bone === "string" && src !== `./assets/portrait-layers/${bone}.png` && src !== `./assets/portrait-layers/${bone}.png.b64`) {
         errors.push(`Bone ${bone} must use its own dedicated ${bone}.png layer file.`);
       }
     }
