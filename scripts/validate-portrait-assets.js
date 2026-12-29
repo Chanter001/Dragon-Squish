@@ -35,6 +35,7 @@ export function inspectPng(bytes) {
   while (offset + 12 <= bytes.length) {
     const length = bytes.readUInt32BE(offset);
     const type = bytes.toString("ascii", offset + 4, offset + 8);
+    if (length > 0x7fffffff) return null;
     const chunkEnd = offset + 12 + length;
     if (chunkEnd > bytes.length || !/^[A-Za-z]{4}$/.test(type) || type[2] !== type[2].toUpperCase()) return null;
 
@@ -58,7 +59,7 @@ export function inspectPng(bytes) {
         4: [8, 16],
         6: [8, 16]
       };
-      if (width === 0 || height === 0 || !legalDepths[colorType]?.includes(bitDepth) ||
+      if (width === 0 || height === 0 || width > 0x7fffffff || height > 0x7fffffff || !legalDepths[colorType]?.includes(bitDepth) ||
           compression !== 0 || filter !== 0 || ![0, 1].includes(interlace)) return null;
       sawHeader = true;
     } else if (type === "IHDR") {
@@ -119,6 +120,9 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
 
   const structural = validatePortraitLayerManifest(manifest);
   const errors = [...structural.errors];
+  if (manifest?.status === "incomplete-draft") {
+    errors.push("Portrait manifest is an incomplete draft, not an acceptance manifest.");
+  }
   const layers = Array.isArray(manifest?.layers) ? manifest.layers : [];
   for (const layer of layers) {
     if (!layer || typeof layer.src !== "string") continue;

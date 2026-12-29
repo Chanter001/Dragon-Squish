@@ -42,6 +42,12 @@ export function validatePortraitLayerManifest(manifest) {
     else if (zOrders.has(zIndex)) errors.push(`Duplicate zIndex: ${zIndex}`);
     else zOrders.add(zIndex);
 
+    if (layer.pivotReviewed !== undefined && typeof layer.pivotReviewed !== "boolean") {
+      errors.push(`Bone ${String(bone)} pivotReviewed must be a boolean when present.`);
+    }
+    if (layer.available !== undefined && typeof layer.available !== "boolean") {
+      errors.push(`Bone ${String(bone)} available must be a boolean when present.`);
+    }
     if (!Number.isInteger(pivotX) || !Number.isInteger(pivotY)) {
       errors.push(`Bone ${String(bone)} must declare integer pivotX and pivotY coordinates.`);
     } else if (Number.isInteger(width) && Number.isInteger(height) &&
@@ -52,6 +58,27 @@ export function validatePortraitLayerManifest(manifest) {
 
   for (const name of expected) {
     if (!seen.has(name)) errors.push(`Missing layer for bone: ${name}`);
+  }
+
+  // Status is an editor claim, not art-quality approval. Reject unknown
+  // statuses and claims the layer flags do not support; legacy manifests
+  // without a status remain structurally readable.
+  const knownStatuses = new Set([
+    "incomplete-draft",
+    "all-images-present-pivots-unverified",
+    "all-images-present-pivots-reviewed"
+  ]);
+  if (manifest.status !== undefined && !knownStatuses.has(manifest.status)) {
+    errors.push(`Unknown portrait manifest status: ${String(manifest.status)}`);
+  }
+  if (typeof manifest.status === "string" && manifest.status.startsWith("all-images-present")) {
+    if (manifest.layers.some((layer) => layer?.available !== true)) {
+      errors.push("Manifest claims all images are present but a layer is not explicitly marked available.");
+    }
+  }
+  if (manifest.status === "all-images-present-pivots-reviewed" &&
+      manifest.layers.some((layer) => layer?.pivotReviewed !== true)) {
+    errors.push("Manifest claims all pivots are reviewed but a layer is not pivotReviewed.");
   }
 
   return { valid: errors.length === 0, errors, canvas };
