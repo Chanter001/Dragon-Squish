@@ -275,12 +275,20 @@ test("incrementStoredScore saturates at MAX_SAFE_INTEGER on the runtime path", a
 });
 
 test("incrementStoredScore rejects invalid points without touching storage", async () => {
-  const storage = createStorage({ "dragon-squish-total-v1": "42" });
+  const backing = createStorage({ "dragon-squish-total-v1": "42" });
+  let getCalls = 0;
+  let setCalls = 0;
+  const storage = {
+    getItem(key) { getCalls += 1; return backing.getItem(key); },
+    setItem(key, value) { setCalls += 1; backing.setItem(key, value); }
+  };
   for (const points of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "2", null, undefined]) {
     await assert.rejects(
       incrementStoredScore({ locks: null, storage, currentScore: 42, points }),
       /non-negative safe integer/
     );
+    assert.equal(getCalls, 0, `getItem called for invalid points ${String(points)}`);
+    assert.equal(setCalls, 0, `setItem called for invalid points ${String(points)}`);
   }
-  assert.equal(storage.getItem("dragon-squish-total-v1"), "42");
+  assert.equal(backing.getItem("dragon-squish-total-v1"), "42");
 });
