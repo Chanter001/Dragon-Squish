@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v14";
+const CACHE_NAME="dragon-squish-shell-v15";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -17,6 +17,8 @@ const APP_SHELL=[
   "./src/portrait-layers.js",
   "./src/rig.js",
   "./assets/portrait-layers.json",
+  "./assets/rewards/standard-1000.webp.b64",
+  "./assets/rewards/full-1500.webp.b64",
   "./assets/银白龙姬与云灵伙伴(2).png"
 ];
 self.addEventListener("install",event=>{
