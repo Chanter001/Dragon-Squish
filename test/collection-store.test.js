@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCollection, readCollection, toggleCollectionItem, saveCollection } from "../src/collection-store.js";
+import { parseCollection, readCollection, tryReadCollection, toggleCollectionItem, saveCollection } from "../src/collection-store.js";
 
 test("collection parser accepts only known unique reward IDs",()=>{
  assert.deepEqual(parseCollection('["standard","full","standard","admin",3,null]'),["standard","full"]);
@@ -23,4 +23,10 @@ test("saving an empty collection clears the stored selection",()=>{
  saveCollection(storage,["full"]);
  saveCollection(storage,[]);
  assert.deepEqual(readCollection(storage),[]);
+});
+
+test("collection read-back detects silent drops and unreadable storage is distinguishable",()=>{
+ assert.equal(saveCollection({getItem:()=>'["standard"]',setItem(){}},["standard","full"]),false);
+ assert.deepEqual(tryReadCollection({getItem(){throw Error("blocked")}}),{ok:false,collection:[]});
+ assert.deepEqual(tryReadCollection({getItem:()=>null}),{ok:true,collection:[]});
 });

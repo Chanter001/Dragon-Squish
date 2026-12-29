@@ -19,7 +19,7 @@ test("best round score parses only safe non-negative integers", () => {
   assert.equal(parseBestRoundScore("not-a-score"), 0);
 });
 
-test("best round score persists improvements but never overwrites a record with a lower score", () => {
+test("best round score persists improvements over the record read at entry", () => {
   const storage = memoryStorage("18");
   assert.equal(readBestRoundScore(storage), 18);
   assert.equal(saveBestRoundScore(storage, 16), true);
@@ -32,6 +32,23 @@ test("best round score persists improvements but never overwrites a record with 
 test("best round score handles unavailable storage and invalid writes", () => {
   const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   assert.equal(readBestRoundScore(blocked), 0);
+  let writes = 0;
+  const readBlocked = { getItem() { throw new Error("blocked"); }, setItem() { writes++; } };
+  assert.equal(saveBestRoundScore(readBlocked, 10), false);
+  assert.equal(writes, 0, "a failed read must not be followed by a write");
   assert.equal(saveBestRoundScore(blocked, 10), false);
   assert.equal(saveBestRoundScore(memoryStorage(), -1), false);
+});
+
+
+test("best round score reports failed writes without claiming persistence", () => {
+  const storage = {
+    getItem: () => "18",
+    setItem() { throw new Error("quota exceeded"); }
+  };
+  assert.equal(saveBestRoundScore(storage, 22), false);
+});
+
+test("silently dropped best-round writes are detected by read-back", () => {
+  assert.equal(saveBestRoundScore({getItem:()=>"18",setItem(){}},22),false);
 });
