@@ -1,0 +1,963 @@
+{
+ "task": "94625-A candidate review only",
+ "run_id": "73525",
+ "generated_at": "2026-12-29T13:00:10.265219+00:00",
+ "source_commit": "53451ad383bff9910ef6dc03af93a716c3e822cd",
+ "historical_baseline": "bbc56468f6d0ba905b2ef54cd49b1a18023b29db",
+ "generator": {
+  "path": "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/candidate-review-94625/make_candidates.py",
+  "sha256": "ce8b92007bc4e9143a524eedee1c6a537ba7768367744562321bea6351256d10"
+ },
+ "command": "/usr/bin/python3 make_candidates.py --run-id 73525 --source-commit 53451ad383bff9910ef6dc03af93a716c3e822cd --historical-baseline bbc56468f6d0ba905b2ef54cd49b1a18023b29db",
+ "environment": {
+  "python_version": "3.12.3",
+  "python_full_version": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "os": "Linux",
+  "os_release": "7.0.0-58-generic",
+  "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python_executable": "/usr/bin/python3",
+  "pillow_version": "10.2.0",
+  "numpy_version": "1.26.4",
+  "scipy_version": "1.11.4",
+  "font": {
+   "path": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+   "available": true,
+   "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+   "fallback": null
+  }
+ },
+ "parameters": {
+  "layers": "/tmp/73525-clean/assets/portrait-layers/batch7-draft",
+  "tail_dir": "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft",
+  "source_commit": "53451ad383bff9910ef6dc03af93a716c3e822cd",
+  "historical_baseline": "bbc56468f6d0ba905b2ef54cd49b1a18023b29db",
+  "run_id": "73525",
+  "out_dir": null
+ },
+ "input_sha256": {
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/batch7-meta.json": "f4440126bd7104a6db8502dba344359aee005f0abdf26aae0618d747cfacfe48",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/texture_repair.py": "27a70ad80bee1fb06d10b0c8f9729619100d867e1bf713325855ac39c308a2a5",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/root.png.b64": "eb210bc49597fa22e26ac8906aeb602cec3d8adbc969e8bb685924fc1cf0ffbf",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/wing-left.png.b64": "3f4143016f2451d0f52fd029810d48c4888c519c30c6cf195313c2ee991795b6",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/wing-right.png.b64": "2e5a0bc3e0ec22ef8070b1cccde4625d75d600e48027c6ee4852b6a5a08e1b55",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hair-back.png.b64": "72bc81eacea4a405cf9f307d2e1506c3b54341476e789da365ff35258e6564e6",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/leg-left.png.b64": "ccdf6e79cf40a271fed9a74a3368a11eff804059d504682d926f6a228149c17d",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/shin-left.png.b64": "b6a15fd84cda815cc2997ac00a2181ff79ea169e1179ed83b157977e0c478496",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/foot-left.png.b64": "495465bb5194d351f0303587e6a0420f663ad7133ae2925aaa9bad438f25ed67",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/leg-right.png.b64": "ece417ba35e2fe451c4d67dd8d186b8b3579031e35330dcf2db7dc97fbb8c01d",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/shin-right.png.b64": "63a97283abbfbb798a5c1777362a3cc111dd436093614aa42e643f04b74ead33",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/foot-right.png.b64": "0a0babbceda75f52c56250240d21372bbe62a769bc0d25808ba721a2d4983fff",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/skirt-left.png.b64": "40506c461f77ce68b8a660961d23f12a500e505517cc29ffb35cea13d14b25a0",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/skirt-right.png.b64": "056085ecd654959a035cf3cea36af83dd832f909c2e076f94b1f2896032f5d6f",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/pelvis.png.b64": "babb3380b82582e4666a4fa9e7b9d926632e49e490e3db5f8e7b255b3faf0816",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/spine.png.b64": "b6a7609ac9f30f7e687e811d9263b10fe8d0cbe599e48e100a9610f4d0d47cb7",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/chest.png.b64": "d3bd1d8a2a6065c4c31df2fe862b4688ed78d5ba9abdbe4dcd90738bfcc0d7c5",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/arm-left.png.b64": "75bdc6dbcca1b79f54d45674e0bb3a28e55932be1ee8f2c72db6f4d7cd53e9cd",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/forearm-left.png.b64": "88bf957487b752435caa539d60dd84223cac0046132e1e8f162481420c42fbff",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hand-left.png.b64": "5e3cdfa65a721212af5374b048bb32524ee3b74a192b837fdaf69284731251c1",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/arm-right.png.b64": "0a6f15c0a30d774c51988667e048f70932d6b9ac06ab8c93f5bf634f5cabe6c4",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/forearm-right.png.b64": "e6bf3f65a6d2f9fd919b12311e11b799adbfb3cda4fd8948b09c5b970153d229",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hand-right.png.b64": "f4916b6fc59a27de596f7506f89abf91c775b744f5bf9eca1e5df3531618892a",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/neck.png.b64": "6e0bd9915afaa7f0beab5318bc69c58430b404ef0e5649e964da59bce175092b",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/ear-left.png.b64": "eb210bc49597fa22e26ac8906aeb602cec3d8adbc969e8bb685924fc1cf0ffbf",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/ear-right.png.b64": "b7d0b8df8a16b6077ad4cfdaa5a5e41c87c2a6d47cb81397b407db1b04689340",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/horn-left.png.b64": "7327e6525511cfde67218341d90a0ca61bd1b2b799662be967d75575d4ac37fc",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/horn-right.png.b64": "4d67a8a869abffd7babfd002fb9ad16e5b9cab17bb76720509fe52807e9826a0",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/head.png.b64": "c920da626884aa788242bf8656dce14cacc011e8abb6e6f0ddaf1ff82167159a",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hair-side-left.png.b64": "908a0dd8c6b7f00e279325b8afc80e55dd9671e306958cab80b11f95f0201bd5",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hair-side-right.png.b64": "1da0982a24c847bdb2349ec5061f97a7d36ae85f8acf4adc03cc42b77fb6ecef",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hair-bang-left.png.b64": "a70ff132018f913cc327451a94b0bccab4a42e1aa642d2644e5f55b3324f5344",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/hair-bang-right.png.b64": "8321385ddad5c9abbc865f8594b4f70156c5626bd7f69ba188cb30368af6eb97",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/companion.png.b64": "ccdfbebcb86a71655e0449fc7ed7a5f6e6b8913282ff662da891e153f6c3e90b",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "/tmp/73525-clean/assets/portrait-layers/tail-closure-draft/occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-base.png": "unknown",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-base.png.b64": "0d0c0275e7b6a9933c1506d38075b6db0588d0482d46e2fa0a976fbd220fb668",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-mid.png": "unknown",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-mid.png.b64": "1932545adc947f179ecde2a946ffbd5b685a1c80a8107ed91bcd37477969892a",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-tip.png": "unknown",
+  "/tmp/73525-clean/assets/portrait-layers/batch7-draft/tail-tip.png.b64": "2039629dda3d22c15425afda9bba8a71ec0b2b6043e144f37631f78923177226"
+ },
+ "canonical_sha256_before": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "formal_layers_modified": false,
+ "pivots_modified": false,
+ "poses_diagnostic_assumptions": {
+  "neutral": {},
+  "alternating": {
+   "tail-base": 15,
+   "tail-mid": -20,
+   "tail-tip": 25,
+   "forearm-right": 30,
+   "skirt-right": -10,
+   "skirt-left": 10
+  },
+  "large": {
+   "tail-base": 20,
+   "tail-mid": 30,
+   "tail-tip": 35,
+   "forearm-right": -25,
+   "skirt-right": 12,
+   "skirt-left": -12
+  },
+  "Pose09": {
+   "tail-base": 18,
+   "tail-mid": 28,
+   "tail-tip": 32,
+   "forearm-right": 35,
+   "skirt-right": -8,
+   "skirt-left": 8
+  },
+  "Pose10": {
+   "head": 8,
+   "arm-left": -40,
+   "forearm-left": -35,
+   "arm-right": 30,
+   "forearm-right": 45,
+   "wing-left": -20,
+   "wing-right": 20,
+   "tail-base": 12,
+   "tail-mid": 20,
+   "tail-tip": 18,
+   "skirt-left": -8,
+   "skirt-right": 8,
+   "leg-left": -10,
+   "shin-left": 14,
+   "spine": 5,
+   "chest": 4
+  }
+ },
+ "components": {
+  "occlusion-backfill-static": [
+   {
+    "id": "S1",
+    "px": 2325,
+    "bbox": [
+     192,
+     925,
+     324,
+     1105
+    ],
+    "mean_rgb": [
+     154.0,
+     148.6,
+     182.3
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      338
+     ],
+     [
+      "skirt-left",
+      57
+     ]
+    ],
+    "candidate_interpretation": "布料垂坠(已证非尾巴);候选:袖子/荷叶边(forearm-right) 或 裙身垂片(skirt-right),未选"
+   },
+   {
+    "id": "S2",
+    "px": 2199,
+    "bbox": [
+     304,
+     996,
+     381,
+     1051
+    ],
+    "mean_rgb": [
+     177.0,
+     175.2,
+     221.1
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      91
+     ],
+     [
+      "skirt-left",
+      69
+     ]
+    ],
+    "candidate_interpretation": "裙摆下缘块;候选:skirt-left 裙摆 或 尾尖上方布料/阴影,未选"
+   },
+   {
+    "id": "S3",
+    "px": 351,
+    "bbox": [
+     326,
+     985,
+     374,
+     995
+    ],
+    "mean_rgb": [
+     159.7,
+     157.7,
+     209.6
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      119
+     ],
+     [
+      "skirt-left",
+      5
+     ]
+    ],
+    "candidate_interpretation": "裙拖上缘条;候选:skirt-right 裙拖 或 tail-mid 下缘邻接布料,未选"
+   },
+   {
+    "id": "S4",
+    "px": 222,
+    "bbox": [
+     326,
+     928,
+     361,
+     939
+    ],
+    "mean_rgb": [
+     174.2,
+     170.5,
+     220.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      54
+     ],
+     [
+      "skirt-left",
+      42
+     ]
+    ],
+    "candidate_interpretation": "蕾丝条;候选:skirt-left 蕾丝 或 尾尖背缘邻接,未选"
+   },
+   {
+    "id": "S5",
+    "px": 191,
+    "bbox": [
+     309,
+     1079,
+     336,
+     1101
+    ],
+    "mean_rgb": [
+     126.0,
+     124.4,
+     162.8
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      22
+     ]
+    ],
+    "candidate_interpretation": "蕾丝/裙摆碎片;候选:skirt-left 或 尾尖邻接,未选"
+   }
+  ],
+  "occlusion-backfill-tailbase": [
+   {
+    "id": "T1",
+    "px": 16617,
+    "bbox": [
+     795,
+     557,
+     903,
+     845
+    ],
+    "mean_rgb": [
+     210.2,
+     207.4,
+     234.1
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "skirt-right",
+      293
+     ],
+     [
+      "tail-base",
+      264
+     ],
+     [
+      "wing-right",
+      94
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T2",
+    "px": 1895,
+    "bbox": [
+     993,
+     820,
+     1050,
+     987
+    ],
+    "mean_rgb": [
+     131.2,
+     127.1,
+     158.6
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      202
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T3",
+    "px": 561,
+    "bbox": [
+     935,
+     1039,
+     981,
+     1057
+    ],
+    "mean_rgb": [
+     173.6,
+     169.5,
+     208.7
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "skirt-right",
+      51
+     ],
+     [
+      "tail-mid",
+      29
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T4",
+    "px": 264,
+    "bbox": [
+     854,
+     949,
+     882,
+     972
+    ],
+    "mean_rgb": [
+     131.9,
+     127.8,
+     174.1
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      54
+     ],
+     [
+      "skirt-right",
+      11
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T5",
+    "px": 252,
+    "bbox": [
+     1030,
+     784,
+     1044,
+     818
+    ],
+    "mean_rgb": [
+     122.7,
+     118.5,
+     143.8
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-base",
+      17
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T6",
+    "px": 3,
+    "bbox": [
+     917,
+     579,
+     920,
+     580
+    ],
+    "mean_rgb": [
+     144.7,
+     138.7,
+     158.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "wing-right",
+      3
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T7",
+    "px": 3,
+    "bbox": [
+     885,
+     941,
+     887,
+     944
+    ],
+    "mean_rgb": [
+     145.7,
+     148.0,
+     190.3
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      6
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T8",
+    "px": 2,
+    "bbox": [
+     1028,
+     752,
+     1029,
+     754
+    ],
+    "mean_rgb": [
+     118.5,
+     118.5,
+     142.5
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-base",
+      5
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T9",
+    "px": 1,
+    "bbox": [
+     1027,
+     750,
+     1028,
+     751
+    ],
+    "mean_rgb": [
+     159.0,
+     143.0,
+     191.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-base",
+      4
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T10",
+    "px": 1,
+    "bbox": [
+     1030,
+     811,
+     1031,
+     812
+    ],
+    "mean_rgb": [
+     139.0,
+     139.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      1
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T11",
+    "px": 1,
+    "bbox": [
+     1030,
+     813,
+     1031,
+     814
+    ],
+    "mean_rgb": [
+     139.0,
+     139.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      3
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T12",
+    "px": 1,
+    "bbox": [
+     1028,
+     924,
+     1029,
+     925
+    ],
+    "mean_rgb": [
+     115.0,
+     115.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   }
+  ]
+ },
+ "sheets": [
+  {
+   "file": "01-backfill-components-static.jpg",
+   "b64": "01-backfill-components-static.jpg.b64",
+   "sha256_decoded_jpeg_bytes": "da2587d2450db572f020e35e7060d835b2e70447e50399bcc8bb5365f2433762",
+   "decoded_jpeg_bytes": 339256,
+   "hash_scope_decoded": "decoded JPEG bytes",
+   "sha256_b64_text_bytes": "67ea94368b779118a5b4e73b7df6a340cae7fff8e72efd033ca21f066bcda030",
+   "b64_text_bytes": 452344,
+   "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+   "bytes": 339256,
+   "sha256": "da2587d2450db572f020e35e7060d835b2e70447e50399bcc8bb5365f2433762"
+  },
+  {
+   "file": "01-backfill-components-tailbase.jpg",
+   "b64": "01-backfill-components-tailbase.jpg.b64",
+   "sha256_decoded_jpeg_bytes": "112bfdc26fbb7c7d40ae2296fdec8846efe4ac1a9490438fb1c40976938c5150",
+   "decoded_jpeg_bytes": 722736,
+   "hash_scope_decoded": "decoded JPEG bytes",
+   "sha256_b64_text_bytes": "92910bbad60f37876fa1f357f848f882cdcad95b5c7d85b406dcfe5427b63280",
+   "b64_text_bytes": 963648,
+   "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+   "bytes": 722736,
+   "sha256": "112bfdc26fbb7c7d40ae2296fdec8846efe4ac1a9490438fb1c40976938c5150"
+  },
+  {
+   "file": "02-transform-hypotheses.jpg",
+   "b64": "02-transform-hypotheses.jpg.b64",
+   "sha256_decoded_jpeg_bytes": "72d43428c159096e0ceb73203ef9dce78d4ba928b022fa3ccf92d6d7d1b3e08c",
+   "decoded_jpeg_bytes": 1040075,
+   "hash_scope_decoded": "decoded JPEG bytes",
+   "sha256_b64_text_bytes": "0ef8c8632e5cb05b9edc94ba6ea9e752eecd24421111b380206548992f4cf09e",
+   "b64_text_bytes": 1386768,
+   "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+   "bytes": 1040075,
+   "sha256": "72d43428c159096e0ceb73203ef9dce78d4ba928b022fa3ccf92d6d7d1b3e08c"
+  },
+  {
+   "file": "03-joint1-candidates.jpg",
+   "b64": "03-joint1-candidates.jpg.b64",
+   "sha256_decoded_jpeg_bytes": "3d5b8376aedbada91d26747d096db0f78677311d1d5e87adf55a53bb3c449faa",
+   "decoded_jpeg_bytes": 618263,
+   "hash_scope_decoded": "decoded JPEG bytes",
+   "sha256_b64_text_bytes": "a971ad3087e11bfcaa1e8d1d7642e6496f7359e76aac00f9d38b9967a81dca3c",
+   "b64_text_bytes": 824352,
+   "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+   "bytes": 618263,
+   "sha256": "3d5b8376aedbada91d26747d096db0f78677311d1d5e87adf55a53bb3c449faa"
+  },
+  {
+   "file": "03-joint2-candidates.jpg",
+   "b64": "03-joint2-candidates.jpg.b64",
+   "sha256_decoded_jpeg_bytes": "e722cbdbe847c4962d93697d9f5237709386a264bf1e2d75ce003a6ee96b1cc6",
+   "decoded_jpeg_bytes": 768738,
+   "hash_scope_decoded": "decoded JPEG bytes",
+   "sha256_b64_text_bytes": "72e64c3200eeaea9438d5f4347b533ef7cfcdd895d2c2ca808fd34640d21a541",
+   "b64_text_bytes": 1024984,
+   "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+   "bytes": 768738,
+   "sha256": "e722cbdbe847c4962d93697d9f5237709386a264bf1e2d75ce003a6ee96b1cc6"
+  }
+ ],
+ "transform_hypotheses": {
+  "descriptions": {
+   "H1 布料静态(现状)": "全部static池不动;碎点跟tail-base",
+   "H2 跟sleeve/forearm": "S1跟forearm-right;其余static;碎点tail-base",
+   "H3 跟skirt": "S1/S3跟skirt-right;S2/S4/S5/S6跟skirt-left;碎点tail-base",
+   "H4 尾尖跟tail-tip": "S2/S4/S5/S6跟tail-tip;S1/S3 static;碎点tail-base",
+   "H5 混合拆独立对象": "每域独立对象:S1=forearm,S3=skirt-R,左裙摆=skirt-L,碎点独立static"
+  },
+  "vacated_px_note": "原static池位置被腾空的像素数(越大=与原位偏离越大,非好坏判据)",
+  "metrics": {
+   "H1 布料静态(现状)": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 24889
+    },
+    "alternating": {
+     "vacated_original_px": 0,
+     "pool_px": 25362
+    },
+    "large": {
+     "vacated_original_px": 0,
+     "pool_px": 25368
+    },
+    "Pose09": {
+     "vacated_original_px": 0,
+     "pool_px": 25362
+    },
+    "Pose10": {
+     "vacated_original_px": 0,
+     "pool_px": 25364
+    }
+   },
+   "H2 跟sleeve/forearm": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 24889
+    },
+    "alternating": {
+     "vacated_original_px": 2325,
+     "pool_px": 23831
+    },
+    "large": {
+     "vacated_original_px": 2325,
+     "pool_px": 25541
+    },
+    "Pose09": {
+     "vacated_original_px": 2325,
+     "pool_px": 23608
+    },
+    "Pose10": {
+     "vacated_original_px": 2325,
+     "pool_px": 23126
+    }
+   },
+   "H3 跟skirt": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 24889
+    },
+    "alternating": {
+     "vacated_original_px": 4699,
+     "pool_px": 25702
+    },
+    "large": {
+     "vacated_original_px": 5273,
+     "pool_px": 25720
+    },
+    "Pose09": {
+     "vacated_original_px": 5229,
+     "pool_px": 25377
+    },
+    "Pose10": {
+     "vacated_original_px": 5228,
+     "pool_px": 25715
+    }
+   },
+   "H4 尾尖跟tail-tip": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 24889
+    },
+    "alternating": {
+     "vacated_original_px": 2612,
+     "pool_px": 25382
+    },
+    "large": {
+     "vacated_original_px": 2612,
+     "pool_px": 25487
+    },
+    "Pose09": {
+     "vacated_original_px": 2612,
+     "pool_px": 25483
+    },
+    "Pose10": {
+     "vacated_original_px": 2612,
+     "pool_px": 25483
+    }
+   },
+   "H5 混合拆独立对象": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 24889
+    },
+    "alternating": {
+     "vacated_original_px": 5128,
+     "pool_px": 23529
+    },
+    "large": {
+     "vacated_original_px": 5273,
+     "pool_px": 25236
+    },
+    "Pose09": {
+     "vacated_original_px": 5239,
+     "pool_px": 23306
+    },
+    "Pose10": {
+     "vacated_original_px": 5228,
+     "pool_px": 22827
+    }
+   }
+  }
+ },
+ "joint_candidates": {
+  "joint1": [
+   {
+    "name": "现状 current",
+    "note": "35px feather;斜向色调阶梯seam",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 227.7,
+     "210": 221.2,
+     "220": 220.4,
+     "230": 216.5,
+     "240": 212.9,
+     "250": 209.7,
+     "260": 217.6,
+     "270": 204.7,
+     "280": 200.5,
+     "290": 198.2,
+     "300": 194.7,
+     "310": 193.7,
+     "320": 193.4,
+     "330": 192.4
+    },
+    "max_adjacent_10px_step": 12.9
+   },
+   {
+    "name": "J1-A 色调匹配+70px羽化",
+    "note": "inferred:mid重叠带按s分箱向base源色调匹配;风险:偏离master色调梯度",
+    "neutral_overlap_px": {
+     "joint1": 5483,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 226.5,
+     "210": 221.5,
+     "220": 224.4,
+     "230": 222.3,
+     "240": 221.6,
+     "250": 219.3,
+     "260": 224.5,
+     "270": 211.6,
+     "280": 215.7,
+     "290": 213.8,
+     "300": 211.8,
+     "310": 206.1,
+     "320": 199.0,
+     "330": 193.1
+    },
+    "max_adjacent_10px_step": 12.9
+   },
+   {
+    "name": "J1-B 克隆延续+50px羽化",
+    "note": "inferred:mid带克隆s-110源鳞片;风险:鳞片行可能错位/重复",
+    "neutral_overlap_px": {
+     "joint1": 5738,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 227.5,
+     "210": 221.3,
+     "220": 220.0,
+     "230": 217.4,
+     "240": 219.3,
+     "250": 218.7,
+     "260": 218.5,
+     "270": 216.3,
+     "280": 216.6,
+     "290": 215.1,
+     "300": 212.7,
+     "310": 208.7,
+     "320": 200.6,
+     "330": 194.5
+    },
+    "max_adjacent_10px_step": 8.1
+   }
+  ],
+  "joint2": [
+   {
+    "name": "现状 current",
+    "note": "隐藏段偏暗/镜像重复/alternating kink",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      173.8,
+      169.2,
+      211.7
+     ],
+     "mean_lum": 184.9,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      183.9,
+      178.6,
+      215.8
+     ],
+     "mean_lum": 192.7,
+     "px": 11693
+    }
+   },
+   {
+    "name": "J2-A 亮度色调匹配",
+    "note": "inferred:推断段增益向可见尾尖均色(上限1.14);风险:洗白/偏离master",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      181.8,
+      176.7,
+      215.0
+     ],
+     "mean_lum": 191.2,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      183.9,
+      178.6,
+      215.8
+     ],
+     "mean_lum": 192.7,
+     "px": 11693
+    }
+   },
+   {
+    "name": "J2-B 去镜像重克隆",
+    "note": "inferred:换fold[300,470]+u镜像+相位37,45%混合;风险:新接缝/鳞向",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      172.5,
+      168.2,
+      212.3
+     ],
+     "mean_lum": 184.3,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      183.9,
+      178.6,
+      215.8
+     ],
+     "mean_lum": 192.7,
+     "px": 11693
+    }
+   },
+   {
+    "name": "J2-C kink羽化软化",
+    "note": "inferred几何:joint2两侧70px长舌羽化;风险:光晕/重影鳞片",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 11576
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      173.8,
+      169.2,
+      211.7
+     ],
+     "mean_lum": 184.9,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      183.9,
+      178.6,
+      215.8
+     ],
+     "mean_lum": 192.7,
+     "px": 11693
+    }
+   }
+  ]
+ },
+ "canonical_sha256_after": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "canonical_unchanged": true,
+ "output_sha256": {
+  "01-backfill-components-static.jpg": {
+   "sha256_decoded_jpeg_bytes": "da2587d2450db572f020e35e7060d835b2e70447e50399bcc8bb5365f2433762",
+   "decoded_jpeg_bytes": 339256,
+   "b64_file": "01-backfill-components-static.jpg.b64",
+   "sha256_b64_text_bytes": "67ea94368b779118a5b4e73b7df6a340cae7fff8e72efd033ca21f066bcda030",
+   "b64_text_bytes": 452344
+  },
+  "01-backfill-components-tailbase.jpg": {
+   "sha256_decoded_jpeg_bytes": "112bfdc26fbb7c7d40ae2296fdec8846efe4ac1a9490438fb1c40976938c5150",
+   "decoded_jpeg_bytes": 722736,
+   "b64_file": "01-backfill-components-tailbase.jpg.b64",
+   "sha256_b64_text_bytes": "92910bbad60f37876fa1f357f848f882cdcad95b5c7d85b406dcfe5427b63280",
+   "b64_text_bytes": 963648
+  },
+  "02-transform-hypotheses.jpg": {
+   "sha256_decoded_jpeg_bytes": "72d43428c159096e0ceb73203ef9dce78d4ba928b022fa3ccf92d6d7d1b3e08c",
+   "decoded_jpeg_bytes": 1040075,
+   "b64_file": "02-transform-hypotheses.jpg.b64",
+   "sha256_b64_text_bytes": "0ef8c8632e5cb05b9edc94ba6ea9e752eecd24421111b380206548992f4cf09e",
+   "b64_text_bytes": 1386768
+  },
+  "03-joint1-candidates.jpg": {
+   "sha256_decoded_jpeg_bytes": "3d5b8376aedbada91d26747d096db0f78677311d1d5e87adf55a53bb3c449faa",
+   "decoded_jpeg_bytes": 618263,
+   "b64_file": "03-joint1-candidates.jpg.b64",
+   "sha256_b64_text_bytes": "a971ad3087e11bfcaa1e8d1d7642e6496f7359e76aac00f9d38b9967a81dca3c",
+   "b64_text_bytes": 824352
+  },
+  "03-joint2-candidates.jpg": {
+   "sha256_decoded_jpeg_bytes": "e722cbdbe847c4962d93697d9f5237709386a264bf1e2d75ce003a6ee96b1cc6",
+   "decoded_jpeg_bytes": 768738,
+   "b64_file": "03-joint2-candidates.jpg.b64",
+   "sha256_b64_text_bytes": "72e64c3200eeaea9438d5f4347b533ef7cfcdd895d2c2ca808fd34640d21a541",
+   "b64_text_bytes": 1024984
+  }
+ }
+}

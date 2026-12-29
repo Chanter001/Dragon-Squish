@@ -11,7 +11,7 @@ inferred (source-derived clone / tone match), not source-authentic.
 Run: python3 make_candidates.py [--layers ../batch7-draft] [--tail-dir ..]
 Requires Pillow + numpy + scipy (same as ownership_split.py).
 """
-import argparse, base64, datetime, hashlib, json, math, shlex, sys
+import argparse, base64, datetime, hashlib, io, json, math, platform, shlex, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -84,15 +84,54 @@ def sha256_file(path):
 CANONICAL = ["tail-base.png.b64","tail-mid.png.b64","tail-tip.png.b64",
  "occlusion-backfill-tailbase.png.b64","occlusion-backfill-static.png.b64","tail-meta.json"]
 def canonical_hashes(tail_dir):
-    return {n: (sha256_file(tail_dir/n) if (tail_dir/n).exists() else "unknown") for n in CANONICAL}
+    # Fail closed (73524): all six canonical files must exist and be
+    # readable before generation and again after; never let two
+    # "unknown" values compare equal as canonical_unchanged=True.
+    out = {}
+    for n in CANONICAL:
+        fp = tail_dir / n
+        if not fp.is_file():
+            raise SystemExit(f"FAIL: required canonical file missing: {fp}")
+        try:
+            out[n] = sha256_file(fp)
+        except OSError as e:
+            raise SystemExit(f"FAIL: required canonical file unreadable: {fp}: {e}")
+    return out
+def environment_info():
+    import PIL, numpy, scipy
+    font_path = Path(FONT)
+    font_ok = font_path.is_file()
+    return {"python_version": platform.python_version(),
+            "python_full_version": sys.version,
+            "os": platform.system() or "unknown",
+            "os_release": platform.release() or "unknown",
+            "platform": platform.platform() or "unknown",
+            "machine": platform.machine() or "unknown",
+            "python_executable": sys.executable,
+            "pillow_version": PIL.__version__,
+            "numpy_version": numpy.__version__,
+            "scipy_version": scipy.__version__,
+            "font": {"path": FONT, "available": font_ok,
+                     "sha256": sha256_file(font_path) if font_ok else None,
+                     "fallback": None if font_ok else "PIL ImageFont.load_default()"}}
+
 def save_b64(img, name, quality=88):
     p = OUT_DIR / name
     img.convert("RGB").save(p, quality=quality)
     data = p.read_bytes()
-    (OUT_DIR / (name + ".b64")).write_text(base64.b64encode(data).decode())
-    print(name, img.size, len(data), hashlib.sha256(data).hexdigest()[:12])
-    return {"file": name, "b64": name + ".b64", "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest()}
+    b64_bytes = base64.b64encode(data)
+    (OUT_DIR / (name + ".b64")).write_bytes(b64_bytes)
+    print(name, img.size, len(data), hashlib.sha256(data).hexdigest()[:12],
+          name + ".b64", len(b64_bytes), hashlib.sha256(b64_bytes).hexdigest()[:12])
+    return {"file": name, "b64": name + ".b64",
+            "sha256_decoded_jpeg_bytes": hashlib.sha256(data).hexdigest(),
+            "decoded_jpeg_bytes": len(data),
+            "hash_scope_decoded": "decoded JPEG bytes",
+            "sha256_b64_text_bytes": hashlib.sha256(b64_bytes).hexdigest(),
+            "b64_text_bytes": len(b64_bytes),
+            "hash_scope_b64": "Base64 text file bytes (.b64 as committed)",
+            # back-compat alias = decoded JPEG hash
+            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 def main():
     ap = argparse.ArgumentParser()
@@ -112,8 +151,8 @@ def main():
     OUT_DIR = Path(a.out_dir) if a.out_dir else HERE / "runs" / run_id
     if HERE not in OUT_DIR.resolve().parents and OUT_DIR.resolve() != HERE:
         raise SystemExit(f"out-dir must be inside candidate-review dir: {OUT_DIR}")
+    canonical_before = canonical_hashes(tail_dir)  # fail before creating output
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    canonical_before = canonical_hashes(tail_dir)
     input_files = {}
     def record_input(path):
         path = Path(path)
@@ -125,15 +164,21 @@ def main():
     pivots = {k: tuple(v["pivot"]) for k, v in tmeta["layers"].items()}
     for k, v in pivots.items(): meta[k]["pivot_candidate"] = list(v)
     order = sorted(meta, key=lambda k: meta[k]["z_order"])
+    def load_layer(directory, name):
+        # 73525: committed .png.b64 is the canonical source; a stray local
+        # .png may be a different (post-split) version and must not win.
+        b64 = directory / f"{name}.png.b64"
+        if b64.is_file():
+            record_input(b64)
+            return Image.open(io.BytesIO(base64.b64decode(b64.read_bytes()))).convert("RGBA")
+        p = directory / f"{name}.png"
+        record_input(p)
+        return Image.open(p).convert("RGBA")
     imgs = {}
     for k in order:
-        p = (tail_dir / f"{k}.png") if k in TAIL else (layers_dir / f"{k}.png")
-        record_input(p)
-        imgs[k] = Image.open(p).convert("RGBA")
-    record_input(tail_dir / "occlusion-backfill-static.png")
-    record_input(tail_dir / "occlusion-backfill-tailbase.png")
-    bf_static = Image.open(tail_dir / "occlusion-backfill-static.png").convert("RGBA")
-    bf_tail = Image.open(tail_dir / "occlusion-backfill-tailbase.png").convert("RGBA")
+        imgs[k] = load_layer(tail_dir if k in TAIL else layers_dir, k)
+    bf_static = load_layer(tail_dir, "occlusion-backfill-static")
+    bf_tail = load_layer(tail_dir, "occlusion-backfill-tailbase")
     pts, s_arc, norm = dense_centerline(np.array(tmeta["centerline"], float))
 
     def transforms(pose):
@@ -186,6 +231,7 @@ def main():
                 "generator": {"path": str(Path(__file__).resolve()),
                               "sha256": sha256_file(Path(__file__).resolve())},
                 "command": shlex.join([sys.executable] + sys.argv),
+                "environment": environment_info(),
                 "parameters": vars(a),
                 "input_sha256": input_files,
                 "canonical_sha256_before": canonical_before,
@@ -254,22 +300,21 @@ def main():
 
     # ---------- 2) five transform hypotheses ----------
     s_img = {c["id"]: comp_img(bf_static, c) for c in S}
+    def pick(ids, bone):  # canonical pools may lack historical component ids
+        return [(s_img[i], bone) for i in ids if i in s_img]
     t_all = bf_tail
     HYPO = [
      ("H1 布料静态(现状)", "全部static池不动;碎点跟tail-base",
       lambda: [(t_all,"tail-base")] + [(s_img[c["id"]], None) for c in S]),
      ("H2 跟sleeve/forearm", "S1跟forearm-right;其余static;碎点tail-base",
-      lambda: [(t_all,"tail-base"), (s_img["S1"],"forearm-right")] +
+      lambda: [(t_all,"tail-base")] + pick(["S1"],"forearm-right") +
               [(s_img[c["id"]], None) for c in S if c["id"] != "S1"]),
      ("H3 跟skirt", "S1/S3跟skirt-right;S2/S4/S5/S6跟skirt-left;碎点tail-base",
-      lambda: [(t_all,"tail-base"), (s_img["S1"],"skirt-right"), (s_img["S3"],"skirt-right")] +
-              [(s_img[i],"skirt-left") for i in ["S2","S4","S5","S6"]]),
+      lambda: [(t_all,"tail-base")] + pick(["S1","S3"],"skirt-right") + pick(["S2","S4","S5","S6"],"skirt-left")),
      ("H4 尾尖跟tail-tip", "S2/S4/S5/S6跟tail-tip;S1/S3 static;碎点tail-base",
-      lambda: [(t_all,"tail-base"), (s_img["S1"],None), (s_img["S3"],None)] +
-              [(s_img[i],"tail-tip") for i in ["S2","S4","S5","S6"]]),
+      lambda: [(t_all,"tail-base")] + pick(["S1","S3"],None) + pick(["S2","S4","S5","S6"],"tail-tip")),
      ("H5 混合拆独立对象", "每域独立对象:S1=forearm,S3=skirt-R,左裙摆=skirt-L,碎点独立static",
-      lambda: [(t_all,None), (s_img["S1"],"forearm-right"), (s_img["S3"],"skirt-right")] +
-              [(s_img[i],"skirt-left") for i in ["S2","S4","S5","S6"]]),
+      lambda: [(t_all,None)] + pick(["S1"],"forearm-right") + pick(["S3"],"skirt-right") + pick(["S2","S4","S5","S6"],"skirt-left")),
     ]
     cell = 418
     sheet = Image.new("RGB", (cell*len(POSE_ORDER), 70 + cell*len(HYPO)), (24,24,32))
@@ -305,7 +350,7 @@ def main():
     clean, inferred = {}, {}
     for k in TAIL:
         record_input(layers_dir / f"{k}.png")
-        orig = np.array(Image.open(layers_dir / f"{k}.png").convert("RGBA"))
+        orig = np.array(load_layer(layers_dir, k))  # batch7 original, b64-first
         ma, mb = orig[:,:,3] > 10, arr[k][:,:,3] > 10
         same = np.abs(orig[:,:,:3].astype(int) - arr[k][:,:,:3].astype(int)).max(2) <= 2
         clean[k] = ma & mb & same; inferred[k] = mb & ~clean[k]
@@ -490,7 +535,12 @@ def main():
     canonical_after = canonical_hashes(tail_dir)
     manifest["canonical_sha256_after"] = canonical_after
     manifest["canonical_unchanged"] = canonical_after == canonical_before
-    manifest["output_sha256"] = {sh["file"]: sh["sha256"] for sh in manifest["sheets"]}
+    manifest["output_sha256"] = {sh["file"]: {
+        "sha256_decoded_jpeg_bytes": sh["sha256_decoded_jpeg_bytes"],
+        "decoded_jpeg_bytes": sh["decoded_jpeg_bytes"],
+        "b64_file": sh["b64"],
+        "sha256_b64_text_bytes": sh["sha256_b64_text_bytes"],
+        "b64_text_bytes": sh["b64_text_bytes"]} for sh in manifest["sheets"]}
     mpath = OUT_DIR / f"candidate-manifest-{run_id}.json"
     if mpath.exists():
         raise SystemExit(f"refusing to overwrite existing manifest: {mpath}")
