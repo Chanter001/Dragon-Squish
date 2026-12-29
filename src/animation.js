@@ -146,7 +146,7 @@ export class CharacterAnimationController {
     this.state = "idle";
     this.bones = new Map();
     this.rig = new SkeletonRig();
-    this.reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    this.reducedMotion = globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     this.motionTimer = null;
     this.idleResumeTimer = null;
     this.idleLoopActive = false;
