@@ -75,7 +75,24 @@ try {
   assert.equal(rigState.count, 0, "unreviewed 35-layer rig must not mount");
   assert.equal(rigState.masterHidden, false, "complete master portrait remains visible");
   assert.equal(rigState.hasLayeredClass, false, "fallback must not claim layered portrait mode");
-  console.log("PASS: safe master portrait fallback active; unreviewed rig withheld");
+  const masterImage = await page.evaluate(() => {
+    const image = document.querySelector("#character .dragon-portrait");
+    return {
+      complete: image?.complete === true,
+      naturalWidth: image?.naturalWidth ?? 0,
+      naturalHeight: image?.naturalHeight ?? 0,
+      visible: !!image && getComputedStyle(image).display !== "none" && getComputedStyle(image).visibility !== "hidden",
+      source: image?.getAttribute("src") ?? ""
+    };
+  });
+  assert.deepEqual(masterImage, {
+    complete: true,
+    naturalWidth: 1254,
+    naturalHeight: 1254,
+    visible: true,
+    source: "./assets/银白龙姬与云灵伙伴(2).png"
+  }, "the full-resolution approved master portrait must decode and remain visible");
+  console.log("PASS: safe master portrait decoded at 1254x1254; unreviewed rig withheld");
 
   // Check common narrow phones and landscape orientation for horizontal overflow
   // and keep the primary touch controls comfortably reachable.
