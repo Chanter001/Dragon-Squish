@@ -1,21 +1,36 @@
-import base64,hashlib,io,json,math,sys,datetime
+import argparse,base64,hashlib,io,json,math,os,sys,datetime
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
-HERE=Path.home()/"workspace/goals/dragon-squish-gpt/files/tail-closure-draft/candidate-review-94625"
-TAILDIR=HERE.parent; LAYERS=Path.home()/"workspace/goals/dragon-squish-gpt/files/batch7-draft"
+_ap=argparse.ArgumentParser(description="94628/73523 candidate generator (candidate-only)")
+_ap.add_argument("--candidate-dir",type=Path,default=Path(__file__).resolve().parent)
+_ap.add_argument("--tail-dir",type=Path,default=None)
+_ap.add_argument("--batch7-dir",type=Path,default=None)
+_ap.add_argument("--source-commit",default="unknown")
+ARGS=_ap.parse_args()
+HERE=ARGS.candidate_dir.resolve(); TAILDIR=(ARGS.tail_dir or HERE.parent).resolve()
+LAYERS=(ARGS.batch7_dir or TAILDIR.parent/"batch7-draft").resolve()
+INPUTS=[]
+def _track(path):
+ path=Path(path); INPUTS.append({"path":str(path.relative_to(TAILDIR.parent)) if path.is_relative_to(TAILDIR.parent) else path.name,"sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"bytes":path.stat().st_size}); return path
+def _layer_img(k):
+ png=LAYERS/f"{k}.png"
+ if png.exists(): return Image.open(_track(png)).convert("RGBA")
+ return Image.open(io.BytesIO(base64.b64decode(_track(LAYERS/f"{k}.png.b64").read_text()))).convert("RGBA")
 sys.path.insert(0,str(TAILDIR))
 from texture_repair import dense_centerline,su_of,point_at,fold,bilinear
 CANON=["tail-base.png.b64","tail-mid.png.b64","tail-tip.png.b64","occlusion-backfill-tailbase.png.b64","occlusion-backfill-static.png.b64","tail-meta.json"]
 sha=lambda:{n:hashlib.sha256((TAILDIR/n).read_bytes()).hexdigest() for n in CANON}
+for _n in CANON:_track(TAILDIR/_n)
+_track(TAILDIR/"texture_repair.py")
 before=sha()
-meta=json.loads((LAYERS/"batch7-meta.json").read_text()); tmeta=json.loads((TAILDIR/"tail-meta.json").read_text())
+meta=json.loads(_track(LAYERS/"batch7-meta.json").read_text()); tmeta=json.loads(_track(TAILDIR/"tail-meta.json").read_text())
 for k,v in tmeta["layers"].items(): meta[k]["pivot_candidate"]=list(v["pivot"])
 order=sorted(meta,key=lambda k:meta[k]["z_order"])
 PARENT={"root":None,"pelvis":"root","spine":"pelvis","chest":"spine","neck":"chest","head":"neck","ear-left":"head","ear-right":"head","horn-left":"head","horn-right":"head","hair-back":"head","hair-side-left":"head","hair-side-right":"head","hair-bang-left":"head","hair-bang-right":"head","arm-left":"chest","forearm-left":"arm-left","hand-left":"forearm-left","arm-right":"chest","forearm-right":"arm-right","hand-right":"forearm-right","leg-left":"pelvis","shin-left":"leg-left","foot-left":"shin-left","leg-right":"pelvis","shin-right":"leg-right","foot-right":"shin-right","tail-base":"pelvis","tail-mid":"tail-base","tail-tip":"tail-mid","wing-left":"chest","wing-right":"chest","skirt-left":"pelvis","skirt-right":"pelvis","companion":"root"}
 TAIL=["tail-base","tail-mid","tail-tip"]
-def fb(n): return Image.open(io.BytesIO(base64.b64decode((TAILDIR/n).read_text()))).convert("RGBA")
-imgs={k:(fb(f"{k}.png.b64") if k in TAIL else Image.open(LAYERS/f"{k}.png").convert("RGBA")) for k in order}
+def fb(n): return Image.open(io.BytesIO(base64.b64decode(_track(TAILDIR/n).read_text()))).convert("RGBA")
+imgs={k:(fb(f"{k}.png.b64") if k in TAIL else _layer_img(k)) for k in order}
 bf_t,bf_s=fb("occlusion-backfill-tailbase.png.b64"),fb("occlusion-backfill-static.png.b64")
 pts,s_arc,norm=dense_centerline(np.array(tmeta["centerline"],float))
 arr={k:np.array(imgs[k]).astype(np.float32) for k in TAIL}
@@ -25,7 +40,7 @@ def smooth(t): t=np.clip(t,0,1); return t*t*(3-2*t)
 # clean source pool
 clean={}
 for k in TAIL:
- o=np.array(Image.open(LAYERS/f"{k}.png").convert("RGBA")); ma,mb=o[:,:,3]>10,arr[k][:,:,3]>10
+ o=np.array(_layer_img(k)); ma,mb=o[:,:,3]>10,arr[k][:,:,3]>10
  clean[k]=ma&mb&(np.abs(o[:,:,:3].astype(int)-arr[k][:,:,:3].astype(int)).max(2)<=2)
 src=np.zeros((1254,1254,3),np.float32); valid=np.zeros((1254,1254),bool)
 for k in TAIL: src[clean[k]]=arr[k][clean[k],:3]; valid[clean[k]]=True
@@ -105,8 +120,11 @@ def save(img,name):
  p=HERE/name;img.convert("RGB").save(p,quality=88);data=p.read_bytes()
  (HERE/(name+".b64")).write_text(base64.b64encode(data).decode())
  print(name,img.size,len(data),hashlib.sha256(data).hexdigest()[:12])
- return{"file":name+".b64","size":list(img.size),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
-manifest={"task":"94628 provenance correction + new joint candidates (candidate-only)","generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"script":"make_candidates_94628.py (in candidate dir, reproducible)","canonical_source":"a6393fc00e279b00958b6da09ad9766451f3d540 (restored in 3386374)","historical_94625_source":"bbc56468f6d0ba905b2ef54cd49b1a18023b29db post-split - historical research only, NOT current canonical","canonical_sha256_before":before,"sheets":[],"candidate_layers":[],"joint_candidates":{}}
+ return{"file":name+".b64","size":list(img.size),"decoded_bytes":len(data),
+ "sha256_decoded_image_bytes":hashlib.sha256(data).hexdigest(),
+ "sha256_b64_text_file_bytes":hashlib.sha256((HERE/(name+".b64")).read_bytes()).hexdigest(),
+ "hash_objects":"sha256_decoded_image_bytes=raw image; sha256_b64_text_file_bytes=base64 text file"}
+manifest={"task":"73523 generator portability + hash spec + pose delta (94628 candidates, candidate-only)","generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"source_commit":ARGS.source_commit,"generator":{"path":Path(__file__).name,"sha256":hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},"argv":sys.argv,"command":" ".join(sys.argv),"cwd":os.getcwd(),"dirs":{"candidate_dir":HERE.name,"tail_dir":TAILDIR.name,"batch7_dir":LAYERS.name},"hash_spec":"Every output records BOTH sha256_decoded_image_bytes (raw JPG/PNG) and sha256_b64_text_file_bytes (the .b64 text file). 73520 evidence-index used b64-text hashes; old 94628 manifest used decoded hashes - that was the discrepancy.","inputs":INPUTS,"canonical_source":"a6393fc00e279b00958b6da09ad9766451f3d540 (restored in 3386374)","historical_94625_source":"bbc56468f6d0ba905b2ef54cd49b1a18023b29db post-split - historical research only, NOT current canonical","canonical_sha256_before":before,"sheets":[],"candidate_layers":[],"joint_candidates":{}}
 # seam metric
 def seam(d):
  comp=Image.new("RGBA",(1254,1254),(0,0,0,0))
@@ -123,7 +141,7 @@ for jn,cands in CANDS.items():
   for k in CHANGED.get(name,[]):
    im=to_imgs(cand)[k];buf=io.BytesIO();im.save(buf,"PNG");data=buf.getvalue()
    fn=f"cand94628-{name.split()[0].lower()}-{k}.png.b64";(HERE/fn).write_text(base64.b64encode(data).decode())
-   manifest["candidate_layers"].append({"file":fn,"candidate":name,"layer":k,"size":list(im.size),"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"alpha_px_gt10":int((np.array(im)[:,:,3]>10).sum()),"source":"canonical a6393fc .png.b64 decode","status":"hypothetical/unapproved/inferred"})
+   manifest["candidate_layers"].append({"file":fn,"candidate":name,"layer":k,"size":list(im.size),"decoded_bytes":len(data),"sha256_decoded_image_bytes":hashlib.sha256(data).hexdigest(),"sha256_b64_text_file_bytes":hashlib.sha256((HERE/fn).read_bytes()).hexdigest(),"hash_objects":"decoded=raw PNG; b64_text=base64 text file","alpha_px_gt10":int((np.array(im)[:,:,3]>10).sum()),"source":"canonical a6393fc .png.b64 decode","status":"hypothetical/unapproved/inferred"})
  # closeup sheet
  cell=380;rows=[(n,c,bg) for n,c in cands for bg in("checker","dark")]
  sheet=Image.new("RGB",(cell*5,70+cell*len(rows)),(24,24,32));d=ImageDraw.Draw(sheet)
@@ -163,15 +181,36 @@ for r,(name,cand) in enumerate(rows):
 manifest["sheets"].append(save(sheet,"08-fullbody-candidates-94628.jpg"))
 # silhouette/hole check per pose current
 from scipy import ndimage
-holes={}
-for pn,pose in POSES.items():
+def _silhouette(pose,tail_imgs):
  W=transforms(pose);alpha=np.zeros((1254,1254),bool)
  for k in order:
-  if meta[k]["visible_px"]:alpha|=np.array(warp(imgs[k],W[k]))[:,:,3]>10
+  if meta[k]["visible_px"]:alpha|=np.array(warp(tail_imgs[k],W[k]))[:,:,3]>10
  alpha|=(np.array(warp(bf_t,W["tail-base"]))[:,:,3]>10)|(np.array(bf_s)[:,:,3]>10)
  hole=ndimage.binary_fill_holes(alpha)&~alpha
- holes[pn]={"enclosed_hole_px":int(hole.sum())}
+ lab,n=ndimage.label(hole); sizes=sorted((int((lab==i).sum()) for i in range(1,n+1)),reverse=True)
+ perim=int((alpha&~ndimage.binary_erosion(alpha)).sum())
+ lab2,n2=ndimage.label(alpha)
+ return {"alpha_px":int(alpha.sum()),"enclosed_hole_px":int(hole.sum()),"enclosed_hole_components":int(n),
+  "enclosed_hole_sizes_px":sizes,"boundary_perimeter_px":perim,"silhouette_components":int(n2)}
+holes={}; delta={}
+_cands=[(n,c) for j in CANDS.values() for n,c in j[1:]]
+for pn,pose in POSES.items():
+ cur=_silhouette(pose,imgs); holes[pn]=cur; delta[pn]={}
+ for name,cand in _cands:
+  cm=_silhouette(pose,{**imgs,**to_imgs(cand)})
+  delta[pn][name]={"before_current":cur,"after_candidate":cm,
+   "delta":{k:(cm[k]-cur[k]) for k in ("alpha_px","enclosed_hole_px","enclosed_hole_components","boundary_perimeter_px","silhouette_components")}}
 manifest["pose_silhouette_holes_current"]=holes
+manifest["pose_delta_current_vs_candidate"]=delta
+manifest["pose_delta_note"]="Enclosed holes only (binary_fill_holes); natural transparent gaps outside silhouette are NOT holes. Candidates change RGB only, alpha untouched, so zero delta is expected and does NOT prove visual fusion."
+# pose delta table
+_lines=["# 73523 pose delta (current vs candidate)","",
+"Enclosed silhouette holes only; natural transparent gaps are not counted. Alpha/components do not prove visual fusion.","",
+"| pose | candidate | hole_px before | after | delta | hole_comp delta | perimeter delta | alpha delta |","|---|---|---:|---:|---:|---:|---:|---:|"]
+for pn in POSES:
+ for name in delta[pn]:
+  d=delta[pn][name]; _lines.append(f"| {pn} | {name} | {d['before_current']['enclosed_hole_px']} | {d['after_candidate']['enclosed_hole_px']} | {d['delta']['enclosed_hole_px']} | {d['delta']['enclosed_hole_components']} | {d['delta']['boundary_perimeter_px']} | {d['delta']['alpha_px']} |")
+(HERE/"pose-delta-73523.md").write_text("\n".join(_lines)+"\n")
 manifest["cloth"]={"S1_assignment":"unresolved - not assigned to forearm/skirt","H2_H5":"black holes retained as failure evidence in 02-transform-hypotheses.jpg.b64 (historical bbc5646 source)","diagnosis":"occlusion-order only; no skirt/tail pixels invented"}
 after=sha();assert before==after
 manifest["canonical_sha256_after"]=after;manifest["canonical_unchanged"]=True
