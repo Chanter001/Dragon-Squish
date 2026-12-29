@@ -14,7 +14,7 @@ export function getProgressDetails(score){const next=getNextReward(score);if(!ne
 // WebP data URL for display; plain asset paths pass through unchanged.
 export async function resolveRewardAsset(reward, fetchImpl = globalThis.fetch) {
   if (!reward?.asset) return null;
-  if (!/\\.webp\\.b64(?:\\?|$)/.test(reward.asset)) return reward.asset;
+  if (!reward.asset.includes(".webp.b64")) return reward.asset;
   if (typeof fetchImpl !== "function") return null;
   try {
     const response = await fetchImpl(reward.asset, { cache: "no-cache" });
