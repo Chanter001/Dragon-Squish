@@ -212,3 +212,23 @@ none reviewed; inferred geometry / source-derived texture / unresolved
 occlusion-backfill ownership as above; no hidden dorsal spikes
 fabricated; joint1 faint seam + joint2 feather halo remain known
 blockers. Connectivity passing does not make these production assets.
+
+## Visual + pixel-ownership review (2026-12-29, baseline 5145be9, no layer-pixel change)
+
+Full per-image findings: REVIEW-tail-visual-ownership.md. Summary: joint1
+diagonal tone-step seam in all closeup poses + outer feather halo when bent;
+joint2 hidden span darker/blurred/mirror-repeated with retained skirt-fabric
+wedge and inner-bend halo; alternating/large/Pose09 overlays show black notch
+beside ruffle and left-hem voids/fragments despite connectivity PASS.
+Backfill ownership proven MIXED, still unresolved: tailbase file is ~85%
+sleeve/ruffle fabric (16,617px comp, not tail) + dorsal spike tips + train
+edge; static file mixes tail-tip edge sliver + skirt-hem chunk. Neither
+current transform is correct for all its pixels; owner bone for fabric/hem
+parts cannot be proven from pixels, so no split/reassign was guessed.
+previews/tail-neutral.png is stale (grey-grid era); superseded by
+previews/tail-neutral-current.png.b64. Ownership maps:
+previews/ownership-map-{tailbase,static}.png.b64.
+Pivots unchanged: root (905,600) blocked, mid (968,855) tested only,
+tip (630,1028) blocked, none reviewed; no dorsal spikes fabricated.
+No safe master-pixel-only fix exists for seam/fabric/backfill defects
+(see report B4); blockers need art/GPT decision. Draft only, not production.
