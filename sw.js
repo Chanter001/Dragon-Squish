@@ -5,7 +5,7 @@ const APP_SHELL=[
   "./manifest.webmanifest",
   "./src/style.css",
   "./src/game.js",
-  "./src/rewards.js",
+  "./src/rewards.js?v=20261229-reward-refresh",
   "./src/animation.js",
   "./src/round-rules.js",
   "./src/multi-touch.js",
@@ -17,8 +17,8 @@ const APP_SHELL=[
   "./src/portrait-layers.js",
   "./src/rig.js",
   "./assets/portrait-layers.json",
-  "./assets/rewards/standard-1000.webp.b64",
-  "./assets/rewards/full-1500.webp.b64",
+  "./assets/rewards/standard-1000.webp.b64?v=20261229-reward-refresh",
+  "./assets/rewards/full-1500.webp.b64?v=20261229-reward-refresh",
   "./assets/银白龙姬与云灵伙伴(2).png"
 ];
 self.addEventListener("install",event=>{
