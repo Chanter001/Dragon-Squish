@@ -65,3 +65,18 @@ test("full-canvas rendering preserves affine shear through scaled and rotated an
     else globalThis.window = previousWindow;
   }
 });
+
+
+test("animation controller can be constructed when the window global is unavailable", () => {
+  const previousWindow = globalThis.window;
+  try {
+    delete globalThis.window;
+    const controller = new CharacterAnimationController(null);
+    assert.equal(controller.reducedMotion, false);
+    assert.equal(controller.state, "idle");
+    assert.equal(controller.bones.size, 0);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
