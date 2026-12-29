@@ -1,0 +1,114 @@
+{
+ "task": "94626",
+ "status": "hypothetical/unapproved",
+ "canonical_sha256": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "moves": [
+  {
+   "src": "occlusion-backfill-tailbase",
+   "px": 16617,
+   "dst_candidate": "occlusion-backfill-static",
+   "bbox": [
+    795,
+    557,
+    903,
+    845
+   ],
+   "status": "hypothetical/unapproved"
+  },
+  {
+   "src": "occlusion-backfill-tailbase",
+   "px": 561,
+   "dst_candidate": "occlusion-backfill-static",
+   "bbox": [
+    935,
+    1039,
+    981,
+    1057
+   ],
+   "status": "hypothetical/unapproved"
+  },
+  {
+   "src": "occlusion-backfill-tailbase",
+   "px": 252,
+   "dst_candidate": "tail-base",
+   "bbox": [
+    1030,
+    784,
+    1044,
+    818
+   ],
+   "status": "hypothetical/unapproved"
+  },
+  {
+   "src": "occlusion-backfill-tailbase",
+   "px": 1895,
+   "dst_candidate": "tail-mid",
+   "bbox": [
+    993,
+    820,
+    1050,
+    987
+   ],
+   "status": "hypothetical/unapproved"
+  },
+  {
+   "src": "occlusion-backfill-tailbase",
+   "px": 264,
+   "dst_candidate": "tail-mid",
+   "bbox": [
+    854,
+    949,
+    882,
+    972
+   ],
+   "status": "hypothetical/unapproved"
+  },
+  {
+   "src": "occlusion-backfill-static",
+   "px": 2325,
+   "dst_candidate": "tail-tip",
+   "bbox": [
+    192,
+    925,
+    324,
+    1105
+   ],
+   "status": "hypothetical/unapproved"
+  }
+ ],
+ "moved_px": 21914,
+ "candidate_layers": {
+  "tail-base": {
+   "visible_px": 24765,
+   "sha256": "1575c80e829148993b42629b329486ab522851a1fbadd2ebabfe217f8e75fcfa",
+   "bytes": 77028
+  },
+  "tail-mid": {
+   "visible_px": 55226,
+   "sha256": "af7b2eb7bb975d2fa9ebec599356b9d8552bb95901cfb6e9211b4912292b9959",
+   "bytes": 131692
+  },
+  "tail-tip": {
+   "visible_px": 39644,
+   "sha256": "4c7a3cae47d4519586cacfd0cbfb295dc3a03b8883d8b6e0a3b861845f816ef9",
+   "bytes": 98945
+  },
+  "occlusion-backfill-tailbase": {
+   "visible_px": 12,
+   "sha256": "0fc541687208e4ed49d32229e5f0c69210227665ecd3363cf392913e3a95c1f5",
+   "bytes": 6291
+  },
+  "occlusion-backfill-static": {
+   "visible_px": 20141,
+   "sha256": "9ff9b160e497d351a779c526ba5e786d7ef1284a3e5f5cf102fe70829581f429",
+   "bytes": 58470
+  }
+ }
+}

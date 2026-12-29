@@ -1,0 +1,701 @@
+{
+ "task": "94625-A candidate review only",
+ "baseline_head": "bbc56468f6d0ba905b2ef54cd49b1a18023b29db",
+ "formal_layers_modified": false,
+ "pivots_modified": false,
+ "poses_diagnostic_assumptions": {
+  "neutral": {},
+  "alternating": {
+   "tail-base": 15,
+   "tail-mid": -20,
+   "tail-tip": 25,
+   "forearm-right": 30,
+   "skirt-right": -10,
+   "skirt-left": 10
+  },
+  "large": {
+   "tail-base": 20,
+   "tail-mid": 30,
+   "tail-tip": 35,
+   "forearm-right": -25,
+   "skirt-right": 12,
+   "skirt-left": -12
+  },
+  "Pose09": {
+   "tail-base": 18,
+   "tail-mid": 28,
+   "tail-tip": 32,
+   "forearm-right": 35,
+   "skirt-right": -8,
+   "skirt-left": 8
+  },
+  "Pose10": {
+   "head": 8,
+   "arm-left": -40,
+   "forearm-left": -35,
+   "arm-right": 30,
+   "forearm-right": 45,
+   "wing-left": -20,
+   "wing-right": 20,
+   "tail-base": 12,
+   "tail-mid": 20,
+   "tail-tip": 18,
+   "skirt-left": -8,
+   "skirt-right": 8,
+   "leg-left": -10,
+   "shin-left": 14,
+   "spine": 5,
+   "chest": 4
+  }
+ },
+ "components": {
+  "occlusion-backfill-static": [
+   {
+    "id": "S1",
+    "px": 16617,
+    "bbox": [
+     795,
+     557,
+     903,
+     845
+    ],
+    "mean_rgb": [
+     210.2,
+     207.4,
+     234.1
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "skirt-right",
+      293
+     ],
+     [
+      "tail-base",
+      264
+     ],
+     [
+      "wing-right",
+      94
+     ]
+    ],
+    "candidate_interpretation": "布料垂坠(已证非尾巴);候选:袖子/荷叶边(forearm-right) 或 裙身垂片(skirt-right),未选"
+   },
+   {
+    "id": "S2",
+    "px": 2199,
+    "bbox": [
+     304,
+     996,
+     381,
+     1051
+    ],
+    "mean_rgb": [
+     177.0,
+     175.2,
+     221.1
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      91
+     ],
+     [
+      "skirt-left",
+      69
+     ]
+    ],
+    "candidate_interpretation": "裙摆下缘块;候选:skirt-left 裙摆 或 尾尖上方布料/阴影,未选"
+   },
+   {
+    "id": "S3",
+    "px": 561,
+    "bbox": [
+     935,
+     1039,
+     981,
+     1057
+    ],
+    "mean_rgb": [
+     173.6,
+     169.5,
+     208.7
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "skirt-right",
+      51
+     ],
+     [
+      "tail-mid",
+      29
+     ]
+    ],
+    "candidate_interpretation": "裙拖上缘条;候选:skirt-right 裙拖 或 tail-mid 下缘邻接布料,未选"
+   },
+   {
+    "id": "S4",
+    "px": 351,
+    "bbox": [
+     326,
+     985,
+     374,
+     995
+    ],
+    "mean_rgb": [
+     159.7,
+     157.7,
+     209.6
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      119
+     ],
+     [
+      "skirt-left",
+      5
+     ]
+    ],
+    "candidate_interpretation": "蕾丝条;候选:skirt-left 蕾丝 或 尾尖背缘邻接,未选"
+   },
+   {
+    "id": "S5",
+    "px": 222,
+    "bbox": [
+     326,
+     928,
+     361,
+     939
+    ],
+    "mean_rgb": [
+     174.2,
+     170.5,
+     220.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      54
+     ],
+     [
+      "skirt-left",
+      42
+     ]
+    ],
+    "candidate_interpretation": "蕾丝/裙摆碎片;候选:skirt-left 或 尾尖邻接,未选"
+   },
+   {
+    "id": "S6",
+    "px": 191,
+    "bbox": [
+     309,
+     1079,
+     336,
+     1101
+    ],
+    "mean_rgb": [
+     126.0,
+     124.4,
+     162.8
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-tip",
+      22
+     ]
+    ],
+    "candidate_interpretation": "深色裙摆碎片;候选:skirt-left 裙摆阴影 或 尾鳍阴影,未选"
+   }
+  ],
+  "occlusion-backfill-tailbase": [
+   {
+    "id": "T1",
+    "px": 3,
+    "bbox": [
+     917,
+     579,
+     920,
+     580
+    ],
+    "mean_rgb": [
+     144.7,
+     138.7,
+     158.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "wing-right",
+      3
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T2",
+    "px": 3,
+    "bbox": [
+     885,
+     941,
+     887,
+     944
+    ],
+    "mean_rgb": [
+     145.7,
+     148.0,
+     190.3
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      6
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T3",
+    "px": 2,
+    "bbox": [
+     1028,
+     752,
+     1029,
+     754
+    ],
+    "mean_rgb": [
+     118.5,
+     118.5,
+     142.5
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-base",
+      5
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T4",
+    "px": 1,
+    "bbox": [
+     1027,
+     750,
+     1028,
+     751
+    ],
+    "mean_rgb": [
+     159.0,
+     143.0,
+     191.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-base",
+      4
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T5",
+    "px": 1,
+    "bbox": [
+     1030,
+     811,
+     1031,
+     812
+    ],
+    "mean_rgb": [
+     139.0,
+     139.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      1
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T6",
+    "px": 1,
+    "bbox": [
+     1030,
+     813,
+     1031,
+     814
+    ],
+    "mean_rgb": [
+     139.0,
+     139.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [
+     [
+      "tail-mid",
+      3
+     ]
+    ],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   },
+   {
+    "id": "T7",
+    "px": 1,
+    "bbox": [
+     1028,
+     924,
+     1029,
+     925
+    ],
+    "mean_rgb": [
+     115.0,
+     115.0,
+     162.0
+    ],
+    "adjacent_layers_boundary_px": [],
+    "candidate_interpretation": "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
+   }
+  ]
+ },
+ "sheets": [
+  {
+   "file": "01-backfill-components-static.jpg",
+   "b64": "01-backfill-components-static.jpg.b64",
+   "bytes": 402126,
+   "sha256": "55eeeab94990370ae898699bc0afb02387d7e7c7ed123f1bdd80857ed3684533"
+  },
+  {
+   "file": "01-backfill-components-tailbase.jpg",
+   "b64": "01-backfill-components-tailbase.jpg.b64",
+   "bytes": 411103,
+   "sha256": "3440edc2dcd9d79597296f31a8ef0f08731ee1b45b7ec3b837bfeac972ce573b"
+  },
+  {
+   "file": "02-transform-hypotheses.jpg",
+   "b64": "02-transform-hypotheses.jpg.b64",
+   "bytes": 1033247,
+   "sha256": "051412ae07aaec356bdca8ed7588a1603ac0f7763cf4105edb9c8f9124418dfc"
+  },
+  {
+   "file": "03-joint1-candidates.jpg",
+   "b64": "03-joint1-candidates.jpg.b64",
+   "bytes": 626402,
+   "sha256": "c4e490c17b2c711a8207d2c0cd839b6ceaf9e6c7fd6ef09a98ff2eacdcff74c3"
+  },
+  {
+   "file": "03-joint2-candidates.jpg",
+   "b64": "03-joint2-candidates.jpg.b64",
+   "bytes": 768666,
+   "sha256": "17b02fee9c3c4a093c7f1cedcd8f322c704bdbaabf2a96c5dc6d5c4b21c5b696"
+  }
+ ],
+ "transform_hypotheses": {
+  "descriptions": {
+   "H1 布料静态(现状)": "全部static池不动;碎点跟tail-base",
+   "H2 跟sleeve/forearm": "S1跟forearm-right;其余static;碎点tail-base",
+   "H3 跟skirt": "S1/S3跟skirt-right;S2/S4/S5/S6跟skirt-left;碎点tail-base",
+   "H4 尾尖跟tail-tip": "S2/S4/S5/S6跟tail-tip;S1/S3 static;碎点tail-base",
+   "H5 混合拆独立对象": "每域独立对象:S1=forearm,S3=skirt-R,左裙摆=skirt-L,碎点独立static"
+  },
+  "vacated_px_note": "原static池位置被腾空的像素数(越大=与原位偏离越大,非好坏判据)",
+  "metrics": {
+   "H1 布料静态(现状)": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 20153
+    },
+    "alternating": {
+     "vacated_original_px": 0,
+     "pool_px": 20148
+    },
+    "large": {
+     "vacated_original_px": 0,
+     "pool_px": 20148
+    },
+    "Pose09": {
+     "vacated_original_px": 0,
+     "pool_px": 20148
+    },
+    "Pose10": {
+     "vacated_original_px": 0,
+     "pool_px": 20148
+    }
+   },
+   "H2 跟sleeve/forearm": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 20153
+    },
+    "alternating": {
+     "vacated_original_px": 16617,
+     "pool_px": 20424
+    },
+    "large": {
+     "vacated_original_px": 16617,
+     "pool_px": 20427
+    },
+    "Pose09": {
+     "vacated_original_px": 16617,
+     "pool_px": 20433
+    },
+    "Pose10": {
+     "vacated_original_px": 16617,
+     "pool_px": 20428
+    }
+   },
+   "H3 跟skirt": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 20153
+    },
+    "alternating": {
+     "vacated_original_px": 12726,
+     "pool_px": 20630
+    },
+    "large": {
+     "vacated_original_px": 14426,
+     "pool_px": 20632
+    },
+    "Pose09": {
+     "vacated_original_px": 10801,
+     "pool_px": 20631
+    },
+    "Pose10": {
+     "vacated_original_px": 10757,
+     "pool_px": 20634
+    }
+   },
+   "H4 尾尖跟tail-tip": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 20153
+    },
+    "alternating": {
+     "vacated_original_px": 2836,
+     "pool_px": 20323
+    },
+    "large": {
+     "vacated_original_px": 2963,
+     "pool_px": 20320
+    },
+    "Pose09": {
+     "vacated_original_px": 2963,
+     "pool_px": 20321
+    },
+    "Pose10": {
+     "vacated_original_px": 2963,
+     "pool_px": 20320
+    }
+   },
+   "H5 混合拆独立对象": {
+    "neutral": {
+     "vacated_original_px": 0,
+     "pool_px": 20153
+    },
+    "alternating": {
+     "vacated_original_px": 20141,
+     "pool_px": 20627
+    },
+    "large": {
+     "vacated_original_px": 20141,
+     "pool_px": 20634
+    },
+    "Pose09": {
+     "vacated_original_px": 20092,
+     "pool_px": 20642
+    },
+    "Pose10": {
+     "vacated_original_px": 20092,
+     "pool_px": 20636
+    }
+   }
+  }
+ },
+ "joint_candidates": {
+  "joint1": [
+   {
+    "name": "现状 current",
+    "note": "35px feather;斜向色调阶梯seam",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 227.7,
+     "210": 221.2,
+     "220": 220.4,
+     "230": 216.5,
+     "240": 212.9,
+     "250": 209.7,
+     "260": 217.6,
+     "270": 204.7,
+     "280": 200.5,
+     "290": 198.2,
+     "300": 194.7,
+     "310": 193.7,
+     "320": 193.4,
+     "330": 192.4
+    },
+    "max_adjacent_10px_step": 12.9
+   },
+   {
+    "name": "J1-A 色调匹配+70px羽化",
+    "note": "inferred:mid重叠带按s分箱向base源色调匹配;风险:偏离master色调梯度",
+    "neutral_overlap_px": {
+     "joint1": 5483,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 226.2,
+     "210": 220.4,
+     "220": 222.8,
+     "230": 219.9,
+     "240": 222.5,
+     "250": 220.3,
+     "260": 233.3,
+     "270": 221.1,
+     "280": 217.3,
+     "290": 215.6,
+     "300": 216.4,
+     "310": 210.1,
+     "320": 201.5,
+     "330": 193.5
+    },
+    "max_adjacent_10px_step": 13.0
+   },
+   {
+    "name": "J1-B 克隆延续+50px羽化",
+    "note": "inferred:mid带克隆s-110源鳞片;风险:鳞片行可能错位/重复",
+    "neutral_overlap_px": {
+     "joint1": 5738,
+     "joint2": 12106
+    },
+    "lum_profile_s200_330": {
+     "200": 227.5,
+     "210": 221.3,
+     "220": 220.0,
+     "230": 217.4,
+     "240": 219.3,
+     "250": 218.7,
+     "260": 218.5,
+     "270": 216.3,
+     "280": 216.6,
+     "290": 215.1,
+     "300": 212.7,
+     "310": 208.7,
+     "320": 200.6,
+     "330": 194.5
+    },
+    "max_adjacent_10px_step": 8.1
+   }
+  ],
+  "joint2": [
+   {
+    "name": "现状 current",
+    "note": "隐藏段偏暗/镜像重复/alternating kink",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      173.8,
+      169.2,
+      211.7
+     ],
+     "mean_lum": 184.9,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      178.9,
+      173.6,
+      210.2
+     ],
+     "mean_lum": 187.6,
+     "px": 14018
+    }
+   },
+   {
+    "name": "J2-A 亮度色调匹配",
+    "note": "inferred:推断段增益向可见尾尖均色(上限1.14);风险:洗白/偏离master",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      178.8,
+      173.7,
+      211.6
+     ],
+     "mean_lum": 188.0,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      178.9,
+      173.6,
+      210.2
+     ],
+     "mean_lum": 187.6,
+     "px": 14018
+    }
+   },
+   {
+    "name": "J2-B 去镜像重克隆",
+    "note": "inferred:换fold[300,470]+u镜像+相位37,45%混合;风险:新接缝/鳞向",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 12106
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      172.5,
+      168.2,
+      212.3
+     ],
+     "mean_lum": 184.3,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      178.9,
+      173.6,
+      210.2
+     ],
+     "mean_lum": 187.6,
+     "px": 14018
+    }
+   },
+   {
+    "name": "J2-C kink羽化软化",
+    "note": "inferred几何:joint2两侧70px长舌羽化;风险:光晕/重影鳞片",
+    "neutral_overlap_px": {
+     "joint1": 5909,
+     "joint2": 11576
+    },
+    "inferred_mid_tip": {
+     "mean_rgb": [
+      173.8,
+      169.2,
+      211.7
+     ],
+     "mean_lum": 184.9,
+     "px": 51356
+    },
+    "visible_tip_clean": {
+     "mean_rgb": [
+      178.9,
+      173.6,
+      210.2
+     ],
+     "mean_lum": 187.6,
+     "px": 14018
+    }
+   }
+  ]
+ }
+}

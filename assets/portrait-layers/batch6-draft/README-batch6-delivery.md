@@ -1,0 +1,5 @@
+# Batch 6 draft delivery (not production, not art-accepted)
+9 layers: hair-bang-right, foot-right, tail-base, tail-mid, tail-tip, wing-left, wing-right, skirt-left, skirt-right. 1254x1254 RGBA original coordinates, polygon extraction from approved master, previous batch masks subtracted, skirt skin-filtered.
+Previews: per-layer checkerboard, composite-9layer, overlay-on-master, ownership-map, composite-35layer-candidate (34 drawable + transparent root; ear-left transparent), overlay-35-on-master.
+Pivot: candidates only, pivot_reviewed:false all.
+Blockers/unresolved: wing-right includes some sleeve ruffle at root; tail-base top includes skirt ruffle fragment; tail segments are visible-region splits, hidden joints behind skirt not repainted; skirt waist/inner seam approximate; hair-bang-right includes eye fragment at lower edge; foot-right ankle overlap approximate. Batch1-5 blockers unchanged: head brow/hairline, hair-back y445 boundary, ear-left mirror candidate only, horn roots, arm-left upper arm, leg-left/right hidden thighs. No production manifest, no runtime, no rewards change.

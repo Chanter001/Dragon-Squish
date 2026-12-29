@@ -1,0 +1,98 @@
+{
+  "status": "batch1-draft-fix-pass",
+  "production": false,
+  "manifest_wired": false,
+  "layers": {
+    "head": {
+      "file": "head.png",
+      "sha256": "8652a3494bdf47972b518bcd44785670447baeec5437299e6042f40a32179a5b",
+      "bytes": 28597,
+      "visible_px": 11935,
+      "bbox": [
+        520,
+        116,
+        661,
+        225
+      ],
+      "pivot_candidate": [
+        585,
+        230
+      ],
+      "pivot_reviewed": false
+    },
+    "hair-back": {
+      "file": "hair-back.png",
+      "sha256": "58faefb03d6984deb344c5bec368d3aed07b9e4b6215e953efa7ce033217292e",
+      "bytes": 85628,
+      "visible_px": 25590,
+      "bbox": [
+        399,
+        51,
+        822,
+        445
+      ],
+      "pivot_candidate": [
+        585,
+        95
+      ],
+      "pivot_reviewed": false
+    },
+    "hair-side-left": {
+      "file": "hair-side-left.png",
+      "sha256": "802cdcd67d5182de015fcde1efd7cf851d9819e93a3a9616e42515229483ae68",
+      "bytes": 24662,
+      "visible_px": 5046,
+      "bbox": [
+        501,
+        86,
+        552,
+        304
+      ],
+      "pivot_candidate": [
+        520,
+        100
+      ],
+      "pivot_reviewed": false
+    },
+    "hair-side-right": {
+      "file": "hair-side-right.png",
+      "sha256": "c525163accb43ef002da585f996d728603fb1df9a36ce91ed7eec0a0ef7cef6a",
+      "bytes": 29579,
+      "visible_px": 7078,
+      "bbox": [
+        625,
+        100,
+        731,
+        298
+      ],
+      "pivot_candidate": [
+        650,
+        105
+      ],
+      "pivot_reviewed": false
+    },
+    "companion": {
+      "file": "companion.png",
+      "sha256": "c0dedf6be1815a3ffd8e8b3dbd0a385b8c3891ffb49cad73e410e7fe9afe6158",
+      "bytes": 23224,
+      "visible_px": 6191,
+      "bbox": [
+        863,
+        129,
+        955,
+        215
+      ],
+      "pivot_candidate": [
+        909,
+        172
+      ],
+      "pivot_reviewed": false
+    }
+  },
+  "unresolved": [
+    "brows under fringe not reconstructed",
+    "hair-back below y~445 wing/hair ownership",
+    "side-lock roots approximate",
+    "pivots unreviewed"
+  ]
+}
