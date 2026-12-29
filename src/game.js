@@ -61,7 +61,7 @@ function openRewardDetails(id){
     ui.dialogArtwork.prepend(art);
   }
   if(isMessageReward){
-    ui.dialogArtwork.querySelector("strong").textContent=unlocked?"第一阶段达成！":"完成 500 分即可领取";
+    ui.dialogArtwork.querySelector("strong").textContent=unlocked?(scorePersistenceAvailable?"第一阶段达成！":"本次达成，进度未保存"):"完成 500 分即可领取";
     ui.dialogArtwork.querySelector("small").textContent=unlocked
       ?(scorePersistenceAvailable?"你已经坚持完成第一阶段。继续保持节奏，下一站是 1000 分的普通版龙娘！":"本次会话已达成，但浏览器未能保存进度；刷新后可能丢失。")
       :"还差 "+Math.max(0,reward.threshold-totalScore).toLocaleString()+" 分。每次点击 +2 分，继续加油！";
