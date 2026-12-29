@@ -42,3 +42,8 @@ test("failed score writes report the attempted session score without claiming pe
   };
   assert.deepEqual(saveTotalScore(storage, 500, "score"), { ok: false, score: 500 });
 });
+
+test("silently dropped score writes are detected by read-back", () => {
+  const storage={getItem:()=>"498",setItem(){}};
+  assert.deepEqual(saveTotalScore(storage,500,"score"),{ok:false,score:500});
+});

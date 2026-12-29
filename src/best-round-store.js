@@ -16,7 +16,7 @@ export function saveBestRoundScore(storage, score, key = "dragon-squish-best-rou
     const current = parseBestRoundScore(storage.getItem(key));
     if (score <= current) return true;
     storage.setItem(key, String(score));
-    return true;
+    return parseBestRoundScore(storage.getItem(key)) >= score;
   } catch {
     return false;
   }

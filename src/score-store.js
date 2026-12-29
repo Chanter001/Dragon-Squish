@@ -25,7 +25,11 @@ export function saveTotalScore(storage, score, key) {
     const persisted = parseTotalScore(storage.getItem(key));
     const next = Math.max(persisted, score);
     storage.setItem(key, String(next));
-    return { ok: true, score: next };
+    // A setItem that does not throw is not proof of persistence: read back.
+    // A higher value means another tab raced ahead, which is still success.
+    const actual = parseTotalScore(storage.getItem(key));
+    if (actual < next) return { ok: false, score };
+    return { ok: true, score: actual };
   } catch {
     return { ok: false, score };
   }

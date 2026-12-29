@@ -48,3 +48,7 @@ test("best round score reports failed writes without claiming persistence", () =
   };
   assert.equal(saveBestRoundScore(storage, 22), false);
 });
+
+test("silently dropped best-round writes are detected by read-back", () => {
+  assert.equal(saveBestRoundScore({getItem:()=>"18",setItem(){}},22),false);
+});

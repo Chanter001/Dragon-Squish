@@ -25,26 +25,60 @@ export function mergeSaveBackup(current, incoming) {
 }
 
 
+function parseStoredCollection(value,totalScore){
+  try{const parsed=JSON.parse(value);if(!Array.isArray(parsed))return[];
+    return [...new Set(parsed.filter(id=>Object.hasOwn(VALID_REWARDS,id)&&VALID_REWARDS[id]<=totalScore))];}
+  catch{return[];}
+}
+function stateFromSnapshot(snapshot){
+  const totalScore=validScore(Number(snapshot[0][1]));
+  const bestRoundScore=validScore(Number(snapshot[1][1]));
+  return {totalScore,bestRoundScore,collection:parseStoredCollection(snapshot[2][1],totalScore)};
+}
+function readActualState(storage,entries){
+  try{return stateFromSnapshot(entries.map(([key])=>[key,storage.getItem(key)]));}
+  catch{return null;}
+}
+
 /**
  * Persist a merged restore as one best-effort transaction. localStorage has no
  * multi-key transaction API, so snapshot all keys first and roll back every
- * key if any write fails.
+ * key if any write fails. The snapshot is re-merged at write time so a restore
+ * can never overwrite higher progress another tab persisted after this tab
+ * computed its merge. Success is only reported after reading all three keys
+ * back and finding the intended values; every result carries `state`, the
+ * actual persisted state as last read (null when storage cannot be read), so
+ * the UI can always display what storage really holds.
  */
 export function restoreSaveData(storage, merged, keys = {}) {
-  const entries = [
-    [keys.totalScore ?? "dragon-squish-total-v1", String(merged.totalScore)],
-    [keys.bestRoundScore ?? "dragon-squish-best-round-v1", String(merged.bestRoundScore)],
-    [keys.collection ?? "dragon-squish-collection-v1", JSON.stringify(merged.collection)]
+  const keyList=[
+    keys.totalScore ?? "dragon-squish-total-v1",
+    keys.bestRoundScore ?? "dragon-squish-best-round-v1",
+    keys.collection ?? "dragon-squish-collection-v1"
   ];
   let snapshot;
   try {
-    snapshot = entries.map(([key]) => [key, storage.getItem(key)]);
+    snapshot = keyList.map(key => [key, storage.getItem(key)]);
   } catch {
-    return { ok: false, rollbackSucceeded: true, error: "无法读取当前存档，未执行导入。" };
+    return { ok: false, attempted: false, rollbackSucceeded: false, state: null, error: "无法读取当前存档，未执行导入。" };
   }
+  const persisted = stateFromSnapshot(snapshot);
+  const effective = mergeSaveBackup(persisted, {
+    totalScore: validScore(merged.totalScore),
+    bestRoundScore: validScore(merged.bestRoundScore),
+    collection: Array.isArray(merged.collection) ? merged.collection : []
+  });
+  const entries = [
+    [keyList[0], String(effective.totalScore)],
+    [keyList[1], String(effective.bestRoundScore)],
+    [keyList[2], JSON.stringify(effective.collection)]
+  ];
   try {
     for (const [key, value] of entries) storage.setItem(key, value);
-    return { ok: true, rollbackSucceeded: true };
+    const readBack = entries.map(([key]) => storage.getItem(key));
+    if (readBack.some((value, index) => value !== entries[index][1]))
+      throw new Error("read-back mismatch");
+    return { ok: true, attempted: true, rollbackSucceeded: true, state: effective };
   } catch {
     let rollbackSucceeded = true;
     for (const [key, value] of [...snapshot].reverse()) {
@@ -55,12 +89,22 @@ export function restoreSaveData(storage, merged, keys = {}) {
         rollbackSucceeded = false;
       }
     }
+    if (rollbackSucceeded) {
+      const verify = readActualState(storage, entries);
+      // Rollback writes that silently did not stick are not a rollback.
+      rollbackSucceeded = verify !== null &&
+        verify.totalScore === persisted.totalScore &&
+        verify.bestRoundScore === persisted.bestRoundScore &&
+        JSON.stringify(verify.collection) === JSON.stringify(persisted.collection);
+    }
     return {
       ok: false,
+      attempted: true,
       rollbackSucceeded,
+      state: readActualState(storage, entries),
       error: rollbackSucceeded
         ? "存档写入失败，已恢复导入前的数据。"
-        : "存档写入失败，且浏览器拒绝回滚；请勿关闭页面，检查存储权限后重试。"
+        : "存档写入失败，且浏览器拒绝回滚；界面已按实际存储刷新，请勿关闭页面，检查存储权限后重试。"
     };
   }
 }

@@ -29,7 +29,7 @@ test("restore writes all save fields and preserves the expected values", () => {
  const data=new Map([["dragon-squish-total-v1","12"]]);
  const storage={getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
  const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
- assert.deepEqual(result,{ok:true,rollbackSucceeded:true});
+ assert.deepEqual(result,{ok:true,attempted:true,rollbackSucceeded:true,state:{totalScore:500,bestRoundScore:40,collection:["encourage"]}});
  assert.equal(data.get("dragon-squish-total-v1"),"500");
  assert.equal(data.get("dragon-squish-best-round-v1"),"40");
  assert.equal(data.get("dragon-squish-collection-v1"),'["encourage"]');
@@ -43,7 +43,7 @@ test("restore rolls back earlier writes when a later write fails", () => {
   removeItem:key=>data.delete(key)
  };
  const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
- assert.deepEqual(result,{ok:false,rollbackSucceeded:true,error:"存档写入失败，已恢复导入前的数据。"});
+ assert.deepEqual(result,{ok:false,attempted:true,rollbackSucceeded:true,state:{totalScore:12,bestRoundScore:7,collection:[]},error:"存档写入失败，已恢复导入前的数据。"});
  assert.equal(data.get("dragon-squish-total-v1"),"12");
  assert.equal(data.get("dragon-squish-best-round-v1"),"7");
  assert.equal(data.has("dragon-squish-collection-v1"),false);
@@ -55,4 +55,37 @@ test("restore aborts before writing if snapshot reads fail", () => {
  const result=restoreSaveData(storage,{totalScore:1,bestRoundScore:1,collection:[]});
  assert.equal(result.ok,false);
  assert.equal(writes,0);
+});
+
+test("restore re-merges persisted progress so another tab's higher values survive", () => {
+ const data=new Map([["dragon-squish-total-v1","1800"],["dragon-squish-best-round-v1","90"],["dragon-squish-collection-v1",'["full"]']]);
+ const storage={getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
+ const result=restoreSaveData(storage,{totalScore:1000,bestRoundScore:30,collection:["encourage"]});
+ assert.equal(result.ok,true);
+ assert.deepEqual(result.state,{totalScore:1800,bestRoundScore:90,collection:["full","encourage"]});
+ assert.equal(data.get("dragon-squish-total-v1"),"1800");
+});
+
+test("restore detects silent write drops via read-back and rolls back", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const storage={getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){if(key!=="dragon-squish-best-round-v1")data.set(key,value)},
+  removeItem:key=>data.delete(key)};
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(result.ok,false);
+ assert.equal(result.rollbackSucceeded,true);
+ assert.deepEqual(result.state,{totalScore:12,bestRoundScore:0,collection:[]});
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+});
+
+test("restore reports actual partial state when rollback is also refused", () => {
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"]]);
+ let writes=0;
+ const storage={getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){writes++;if(writes>1)throw Error("refused");data.set(key,value)},
+  removeItem(){throw Error("refused")}};
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(result.ok,false);
+ assert.equal(result.rollbackSucceeded,false);
+ assert.deepEqual(result.state,{totalScore:500,bestRoundScore:7,collection:[]});
 });

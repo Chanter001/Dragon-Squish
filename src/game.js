@@ -4,7 +4,7 @@ import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgressDetails } from "./rewards.js";
 import { readTotalScore, parseTotalScore, saveTotalScore as persistTotalScore } from "./score-store.js";
 import { readBestRoundScore, saveBestRoundScore } from "./best-round-store.js";
-import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
+import { readCollection, tryReadCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
 import { createSaveBackup, parseSaveBackup, mergeSaveBackup, restoreSaveData } from "./save-data.js";
 const STORAGE_KEY="dragon-squish-total-v1";
 const BEST_ROUND_STORAGE_KEY="dragon-squish-best-round-v1";
@@ -28,7 +28,8 @@ try{storage=window.localStorage}catch{}
 let roundScore=0,totalScore=loadTotalScore(),bestRoundScore=readBestRoundScore(storage),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;
 let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 let collection=readCollection(storage);
-let scorePersistenceAvailable=Boolean(storage),bestRoundPersistenceAvailable=Boolean(storage);
+function storageReadable(key){if(!storage)return false;try{storage.getItem(key);return true}catch{return false}}
+let scorePersistenceAvailable=storageReadable(STORAGE_KEY),bestRoundPersistenceAvailable=storageReadable(BEST_ROUND_STORAGE_KEY);
 function loadTotalScore(){return readTotalScore(storage,STORAGE_KEY)}
 function saveTotalScore(){const result=persistTotalScore(storage,totalScore,STORAGE_KEY);if(!result.ok){scorePersistenceAvailable=false;return false;}totalScore=result.score;scorePersistenceAvailable=true;return true;}
 function showToast(message){ui.toast.textContent=message;ui.toast.classList.add("show");clearTimeout(toastId);toastId=setTimeout(()=>ui.toast.classList.remove("show"),2400)}
@@ -103,8 +104,8 @@ function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).m
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards();renderCollection()}
 // Keep progress consistent when the same game is open in another tab.
 window.addEventListener("storage",event=>{
-  if(event.key===STORAGE_KEY||event.key===null){totalScore=event.key===null?0:Math.max(totalScore,parseTotalScore(event.newValue));lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
-  if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);bestRoundPersistenceAvailable=Boolean(storage);render();}
+  if(event.key===STORAGE_KEY||event.key===null){totalScore=event.key===null?0:Math.max(totalScore,parseTotalScore(event.newValue));scorePersistenceAvailable=storageReadable(STORAGE_KEY);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
+  if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);bestRoundPersistenceAvailable=storageReadable(BEST_ROUND_STORAGE_KEY);render();}
   if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
@@ -119,8 +120,9 @@ ui.collectionAction.addEventListener("click",()=>{
   const id=ui.collectionAction.dataset.rewardId;
   const reward=REWARDS.find(item=>item.id===id);
   if(!reward||totalScore<reward.threshold||!scorePersistenceAvailable)return;
+  const previousCollection=collection;
   collection=toggleCollectionItem(collection,id);
-  if(!saveCollection(storage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");collection=readCollection(storage);return;}
+  if(!saveCollection(storage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");const actual=tryReadCollection(storage);collection=actual.ok?actual.collection:previousCollection;renderCollection();ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";return;}
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
   renderCollection();
   showToast(collection.includes(id)?"已加入本机收藏":"已取消收藏");
@@ -145,8 +147,9 @@ importSaveInput.addEventListener("change",async()=>{
     const merged=mergeSaveBackup({totalScore,bestRoundScore,collection},parsed.backup);
     if(!storage)throw new Error("当前浏览器不允许访问本机存储。");
     const restored=restoreSaveData(storage,merged,{totalScore:STORAGE_KEY,bestRoundScore:BEST_ROUND_STORAGE_KEY,collection:COLLECTION_STORAGE_KEY});
-    if(!restored.ok)throw new Error(restored.error);
-    totalScore=merged.totalScore;bestRoundScore=merged.bestRoundScore;collection=merged.collection;scorePersistenceAvailable=true;
+    if(restored.state){totalScore=restored.state.totalScore;bestRoundScore=restored.state.bestRoundScore;collection=restored.state.collection;lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));}
+    if(!restored.ok){scorePersistenceAvailable=false;bestRoundPersistenceAvailable=false;render();throw new Error(restored.error);}
+    scorePersistenceAvailable=true;bestRoundPersistenceAvailable=true;
     lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
     render();showToast("备份恢复成功，较高分数和收藏已保留");
   }catch(error){showToast(error.message||"备份导入失败");}
