@@ -605,3 +605,52 @@ test("layer registration omits the CSS none keyword from composed transforms", (
     else globalThis.getComputedStyle = previousComputedStyle;
   }
 });
+
+
+test("explicit idle playback schedules only one transition frame", () => {
+  const previousWindow = globalThis.window;
+  const previousPerformance = globalThis.performance;
+  const previousRequest = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  let nextId = 1;
+  let requested = 0;
+  let cancelled = 0;
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  globalThis.performance = { now: () => 0 };
+  globalThis.requestAnimationFrame = callback => {
+    requested += 1;
+    const id = nextId++;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = id => {
+    cancelled += 1;
+    frames.delete(id);
+  };
+  try {
+    const controller = new CharacterAnimationController({ classList: new FakeClassList() });
+    controller.reducedMotion = false;
+    controller.play("tap");
+    // Discard the tap transition frame to isolate the explicit idle request.
+    frames.clear();
+    controller.frameId = null;
+    requested = 0;
+    cancelled = 0;
+
+    controller.play("idle");
+    assert.equal(requested, 1, "idle playback should request one transition frame");
+    assert.equal(cancelled, 0, "idle playback should not schedule and immediately cancel a duplicate frame");
+    assert.equal(frames.size, 1);
+    controller.reset();
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousPerformance === undefined) delete globalThis.performance;
+    else globalThis.performance = previousPerformance;
+    if (previousRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousRequest;
+    if (previousCancel === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = previousCancel;
+  }
+});
