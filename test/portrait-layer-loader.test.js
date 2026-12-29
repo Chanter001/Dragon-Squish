@@ -297,10 +297,12 @@ test("integrates all portrait layers with the real animation controller and faci
 });
 
 
-test("layered portrait viewport stays square to preserve full-canvas pivot alignment", async () => {
+test("active dragon portrait viewport stays square for full-canvas pivots", async () => {
   const css = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
-  const viewport = css.match(/\.character-rig\s*\{[^}]*\}/)?.[0] ?? "";
-  assert.match(viewport, /width:\s*210px/);
-  assert.match(viewport, /height:\s*210px/);
-  assert.match(viewport, /aspect-ratio:\s*1\s*\/\s*1/);
+  const viewport = css.match(/\.character-rig\.character-portrait\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(viewport, /width:\s*min\(230px,68vw\)/);
+  assert.match(viewport, /height:\s*min\(230px,68vw\)/);
+  assert.match(viewport, /aspect-ratio:\s*1/);
+  const layered = css.match(/\.character-rig\.character-portrait\.has-layered-portrait\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(layered, /height:\s*min\(230px,68vw\)/);
 });
