@@ -75,6 +75,47 @@ try{
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
+  // Stage 73: an invalid same-bone PNG must not cancel a valid in-flight decode,
+  // and a later valid PNG must still import; both commits preserve exact bytes.
+  // Policy: the rejected candidate advances layerImportRequests but not
+  // layerImportVersions, so isLatestImport still passes for the decoding valid file.
+  await page.evaluate(()=>{
+    window.__stage73OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage73Started=false;window.__stage73Release=null;window.__stage73DecodeCount=0;
+    window.__stage73Gate=new Promise(resolve=>{window.__stage73Release=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="ear-left.png"){
+        window.__stage73DecodeCount++;
+        if(!window.__stage73Started){window.__stage73Started=true;await window.__stage73Gate;}
+      }
+      return window.__stage73OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>window.__stage73Started===true,{timeout:10000});
+  await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:small});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("尺寸 16×16"),{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__stage73DecodeCount),1,"the invalid same-bone PNG must be rejected before decoding while the valid decode stays gated");
+  await page.evaluate(()=>window.__stage73Release());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层")&&document.querySelector("#canvas-count")?.textContent==="6 / 35 层",{timeout:10000});
+  await page.evaluate(()=>{window.createImageBitmap=window.__stage73OriginalCreateImageBitmap;});
+  const {readFile:readStage73File}=await import("node:fs/promises");
+  assert.equal(await page.locator("#selected-name").innerText(),"ear-left","the earlier valid PNG must commit after the invalid candidate");
+  const stage73FirstExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const stage73FirstExport=await stage73FirstExportPromise;
+  assert.equal(stage73FirstExport.suggestedFilename(),"ear-left.png");
+  assert.deepEqual(await readStage73File(await stage73FirstExport.path()),blue,"invalid candidate must not cancel or alter the valid in-flight PNG bytes");
+  await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  const stage73SecondExportPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  const stage73SecondExport=await stage73SecondExportPromise;
+  assert.equal(stage73SecondExport.suggestedFilename(),"ear-left.png");
+  assert.deepEqual(await readStage73File(await stage73SecondExport.path()),red,"a valid PNG submitted after the rejected candidate must still import with exact bytes");
+  await page.getByRole("button",{name:"ear-left",exact:true}).click();
+  await page.locator("#remove-layer").click();
+  await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
