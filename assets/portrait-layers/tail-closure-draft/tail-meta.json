@@ -89,15 +89,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 24765,
+   "visible_px": 24513,
    "alpha_bbox": [
     878,
     552,
-    1044,
-    851
+    1029,
+    860
    ],
-   "sha256": "1575c80e829148993b42629b329486ab522851a1fbadd2ebabfe217f8e75fcfa",
-   "bytes": 77028,
+   "sha256": "0ff7dc23256bb001bc5d42970bdecffff5ad964e95aaf0eb58ac30e6675e0362",
+   "bytes": 75719,
    "removed_contamination_px": 17734,
    "inferred_fill_px": 0,
    "inferred_regions": [
@@ -137,15 +137,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 55226,
+   "visible_px": 53067,
    "alpha_bbox": [
-    527,
-    764,
-    1050,
-    1079
+    517,
+    745,
+    1029,
+    1078
    ],
-   "sha256": "af7b2eb7bb975d2fa9ebec599356b9d8552bb95901cfb6e9211b4912292b9959",
-   "bytes": 131692,
+   "sha256": "6e13bda69baedbf43812b3751c07b371bb3e8671a504b1d7d7248d40546f3cda",
+   "bytes": 123673,
    "removed_contamination_px": 3888,
    "inferred_fill_px": 26641,
    "inferred_regions": [
@@ -176,15 +176,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 39644,
+   "visible_px": 37319,
    "alpha_bbox": [
-    192,
-    925,
-    736,
-    1120
+    195,
+    928,
+    742,
+    1119
    ],
-   "sha256": "4c7a3cae47d4519586cacfd0cbfb295dc3a03b8883d8b6e0a3b861845f816ef9",
-   "bytes": 98945,
+   "sha256": "36b723623410f6182a7764b1dfa0dc19199602a7838d2d90f84e55583d4631e9",
+   "bytes": 90732,
    "removed_contamination_px": 6320,
    "inferred_fill_px": 26902,
    "inferred_regions": [
@@ -212,30 +212,22 @@
  "occlusion_backfill": {
   "occlusion-backfill-tailbase": {
    "file": "occlusion-backfill-tailbase.png",
-   "visible_px": 12,
-   "sha256": "0fc541687208e4ed49d32229e5f0c69210227665ecd3363cf392913e3a95c1f5",
-   "bytes": 6291,
+   "visible_px": 19601,
+   "sha256": "c0f7a174ae09e587a3f424894f2d3f1ed0223fc77bc5d57ab3559b8cef427af1",
+   "bytes": 59349,
    "source": "exact approved-master pixels deleted by closure contamination removal, owned by no layer",
    "ownership": "unresolved/needs-art-decision (skirt/train vs proximal tail); draft only, not a bone layer",
    "transform": "tail-base"
   },
   "occlusion-backfill-static": {
    "file": "occlusion-backfill-static.png",
-   "visible_px": 20141,
-   "sha256": "9ff9b160e497d351a779c526ba5e786d7ef1284a3e5f5cf102fe70829581f429",
-   "bytes": 58470,
+   "visible_px": 5288,
+   "sha256": "3b086340821769d791eb5a199ffd08c93c96a5178193cdcb4eba0ea32ff49ec9",
+   "bytes": 26393,
    "source": "exact approved-master pixels deleted by closure contamination removal, owned by no layer",
    "ownership": "unresolved/needs-art-decision (skirt/train vs proximal tail); draft only, not a bone layer",
    "transform": "static"
   }
  },
- "black_gap_root_cause": "closure contamination removal deleted master px owned by no other layer; gap present at rest, not z-order/transform/compositing. Restored as draft occlusion-backfill layers; ownership needs art decision.",
- "ownership_split": {
-  "method": "exact master px; visual continuity + exclusive adjacency; fabric/hem bone NOT guessed, static draft pool, unresolved",
-  "moved_px": 21914,
-  "to_static_not_tail": 17178,
-  "to_tail_base": 252,
-  "to_tail_mid": 2159,
-  "to_tail_tip": 2325
- }
+ "black_gap_root_cause": "closure contamination removal deleted master px owned by no other layer; gap present at rest, not z-order/transform/compositing. Restored as draft occlusion-backfill layers; ownership needs art decision."
 }
