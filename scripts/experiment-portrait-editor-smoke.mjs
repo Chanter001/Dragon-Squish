@@ -79,6 +79,18 @@ try{
   // and a later valid PNG must still import; both commits preserve exact bytes.
   // Policy: the rejected candidate advances layerImportRequests but not
   // layerImportVersions, so isLatestImport still passes for the decoding valid file.
+  // A repeat import leaves the same "成功导入 1 层" notice text, so waiting on
+  // that text can match the previous import. Arm a MutationObserver before
+  // submitting and wait for the notice node to actually be rewritten; the
+  // runtime renders the committed layer before rewriting the notice.
+  const armStage73FreshImportNotice=()=>page.evaluate(()=>{
+    window.__stage73FreshImportNotice=false;
+    window.__stage73NoticeObserver?.disconnect();
+    window.__stage73NoticeObserver=new MutationObserver(()=>{
+      if(document.querySelector("#notice")?.textContent.includes("成功导入 1 层"))window.__stage73FreshImportNotice=true;
+    });
+    window.__stage73NoticeObserver.observe(document.querySelector("#notice"),{childList:true,characterData:true,subtree:true});
+  });
   await page.evaluate(()=>{
     window.__stage73OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage73Started=false;window.__stage73Release=null;window.__stage73DecodeCount=0;
@@ -106,8 +118,9 @@ try{
   const stage73FirstExport=await stage73FirstExportPromise;
   assert.equal(stage73FirstExport.suggestedFilename(),"ear-left.png");
   assert.deepEqual(await readStage73File(await stage73FirstExport.path()),blue,"invalid candidate must not cancel or alter the valid in-flight PNG bytes");
+  await armStage73FreshImportNotice();
   await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>window.__stage73FreshImportNotice===true,{timeout:10000});
   const stage73SecondExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
   const stage73SecondExport=await stage73SecondExportPromise;
@@ -116,8 +129,10 @@ try{
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  // Same stale-notice hazard on this cleanup re-import: wait for a fresh notice.
+  await armStage73FreshImportNotice();
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>window.__stage73FreshImportNotice===true,{timeout:10000});
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
