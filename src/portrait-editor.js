@@ -271,7 +271,11 @@ function zipStore(entries){
 }
 async function importZipBackup(file){
   const batchVersion=++layerBatchVersion;
-  for(const bone of BONES)layerImportVersions.set(bone,(layerImportVersions.get(bone)||0)+1);
+  // Invariant: a ZIP attempt invalidates in-flight direct imports by advancing
+  // both counters together, so layerImportVersions never overtakes
+  // layerImportRequests; otherwise the next valid PNG request would compare
+  // stale against the ZIP-inflated version and be silently skipped.
+  for(const bone of BONES){layerImportVersions.set(bone,(layerImportVersions.get(bone)||0)+1);layerImportRequests.set(bone,(layerImportRequests.get(bone)||0)+1);}
   const isCurrentBatch=()=>layerBatchVersion===batchVersion;
   const MAX_ZIP_BYTES=256*1024*1024,MAX_PNG_BYTES=16*1024*1024,MAX_MANIFEST_BYTES=1024*1024;
   if(!file||!file.name.toLowerCase().endsWith(".zip"))throw new Error("请选择 ZIP 备份文件");
