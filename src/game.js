@@ -4,7 +4,7 @@ import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 import { readTotalScore } from "./score-store.js";
 import { readCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
-import { incrementStoredScore, toggleStoredCollection, invalidateStoredFallback, invalidateAllStoredFallbacks, SCORE_STORAGE_KEY } from "./storage-coordination.js";
+import { incrementStoredScore, toggleStoredCollection, createStorageEventHandler, SCORE_STORAGE_KEY } from "./storage-coordination.js";
 const STORAGE_KEY=SCORE_STORAGE_KEY;
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action")};
@@ -75,13 +75,10 @@ function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");u
 // absent before a failed write, the raw value stays null across the
 // clear, so storage-coordination cannot detect it by comparing raw
 // values. Unrelated keys leave both fallbacks untouched.
-window.addEventListener("storage",event=>{
-  if(event.storageArea&&storage&&event.storageArea!==storage)return;
-  if(event.key===null)invalidateAllStoredFallbacks(storage);
-  else if(event.newValue===null&&(event.key===STORAGE_KEY||event.key===COLLECTION_STORAGE_KEY))invalidateStoredFallback(storage,event.key);
-  if(event.key===STORAGE_KEY||event.key===null){totalScore=loadTotalScore();lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
-  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
-});
+window.addEventListener("storage",createStorageEventHandler({storage,scoreKey:STORAGE_KEY,collectionKey:COLLECTION_STORAGE_KEY,
+  onScore(){totalScore=loadTotalScore();lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");},
+  onCollection(){collection=readCollection(storage);if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
+}));
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
 function startRound(){if(running)return;roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
 async function tapCharacter(){if(!running||secondsLeft<=0)return;if(Date.now()>=deadline){finishRound();return}const tap=applyRoundTap({score:roundScore,deadline},Date.now());if(!tap.accepted){finishRound();return}roundScore=tap.round.score;pendingTapCount++;const previousTotalScore=totalScore;totalScore=Math.min(Number.MAX_SAFE_INTEGER,totalScore+POINTS_PER_TAP);render();try{const result=await incrementStoredScore({locks:storageLocks,storage,currentScore:()=>previousTotalScore,points:POINTS_PER_TAP,key:STORAGE_KEY});totalScore=result.value;if(!result.persisted)showToast("浏览器无法完整保存进度，请勿清理网页数据");showTapPoints();animation.play("tap");if(navigator.vibrate)navigator.vibrate(12);const newly=getUnlockedRewards(totalScore).filter(item=>!lastUnlocked.has(item.id));newly.forEach(item=>lastUnlocked.add(item.id));if(newly.length){showToast(`达成 ${newly.map(x=>x.threshold).join(" / ")} 分！「${newly.map(x=>x.title).join("、")}」已解锁`);animation.play("win")}render()}finally{pendingTapCount--;if(pendingTapCount===0&&finishAfterPendingTaps)completeRound()}}
