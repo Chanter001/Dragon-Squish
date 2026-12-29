@@ -1,0 +1,154 @@
+{
+ "tail-tip": {
+  "pivot_candidate": [
+   340,
+   980
+  ],
+  "status": "still-blocked",
+  "evidence": "09: tip separates from mid, inferred overlap insufficient"
+ },
+ "wing-left": {
+  "pivot_candidate": [
+   500,
+   400
+  ],
+  "status": "tested",
+  "evidence": "06/07: rotation clean, root stays behind hair/back, no detached gap at +-28deg"
+ },
+ "wing-right": {
+  "pivot_candidate": [
+   760,
+   400
+  ],
+  "status": "tested",
+  "evidence": "06/07: clean spread; slight sleeve-ruffle overlap seam at -35deg only"
+ },
+ "hair-back": {
+  "pivot_candidate": [
+   585,
+   95
+  ],
+  "status": "tested",
+  "evidence": "02/03: follows head, no gap at tilt +-12deg"
+ },
+ "tail-mid": {
+  "pivot_candidate": [
+   980,
+   850
+  ],
+  "status": "still-blocked",
+  "evidence": "09: mid/tip disconnect, pivot (980,850) not at visual joint center"
+ },
+ "tail-base": {
+  "pivot_candidate": [
+   850,
+   620
+  ],
+  "status": "still-blocked",
+  "evidence": "09: base rotates but joint to mid opens visible notch; root hidden under skirt"
+ },
+ "leg-left": {
+  "pivot_candidate": [
+   565,
+   565
+  ],
+  "status": "still-blocked",
+  "evidence": "08: thigh inferred region rotates out from under skirt, foot fragment detaches"
+ },
+ "leg-right": {
+  "pivot_candidate": [
+   688,
+   468
+  ],
+  "status": "still-blocked",
+  "evidence": "08: same skirt/thigh gap"
+ },
+ "skirt-left": {
+  "pivot_candidate": [
+   540,
+   540
+  ],
+  "status": "needs-art-decision",
+  "evidence": "08: skirt rotates about (540,540) but waist seam slides, leg exposed with gap; pivot likely too low/lateral, needs waist-center decision"
+ },
+ "skirt-right": {
+  "pivot_candidate": [
+   650,
+   540
+  ],
+  "status": "needs-art-decision",
+  "evidence": "08: same waist slide; inner seam opens"
+ },
+ "pelvis": {
+  "pivot_candidate": [
+   625,
+   530
+  ],
+  "status": "needs-art-decision",
+  "evidence": "10: spine/chest lean shifts waist vs skirt, seam at belt"
+ },
+ "spine": {
+  "pivot_candidate": [
+   600,
+   500
+  ],
+  "status": "needs-art-decision",
+  "evidence": "10: lean ok small angle, boundary with pelvis/chest ambiguous"
+ },
+ "arm-left": {
+  "pivot_candidate": [
+   538,
+   282
+  ],
+  "status": "still-blocked",
+  "evidence": "04/05: raised arm sleeve fragments detach; inferred upper arm shape wrong when rotated"
+ },
+ "forearm-right": {
+  "pivot_candidate": [
+   730,
+   350
+  ],
+  "status": "needs-art-decision",
+  "evidence": "04/05/10: huge draped sleeve rotates as rigid chunk, clips wing/skirt; needs sleeve split decision"
+ },
+ "ear-left": {
+  "pivot_candidate": [
+   500,
+   160
+  ],
+  "status": "still-blocked",
+  "evidence": "transparent placeholder, no source pixels; mirror candidate not used"
+ },
+ "horn-left": {
+  "pivot_candidate": [
+   530,
+   120
+  ],
+  "status": "tested",
+  "evidence": "03: stays seated on head"
+ },
+ "horn-right": {
+  "pivot_candidate": [
+   660,
+   120
+  ],
+  "status": "tested",
+  "evidence": "03: stays seated"
+ },
+ "hair-bang-left": {
+  "pivot_candidate": [
+   560,
+   80
+  ],
+  "status": "tested",
+  "evidence": "02/03: no eye fragment, seam holds"
+ },
+ "hair-bang-right": {
+  "pivot_candidate": [
+   620,
+   80
+  ],
+  "status": "tested",
+  "evidence": "02/03: seam holds"
+ }
+}

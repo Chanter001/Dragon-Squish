@@ -1,0 +1,70 @@
+{
+ "01-rest": {},
+ "02-head-tilt": {
+  "head": 10,
+  "hair-back": 4,
+  "hair-side-left": 6,
+  "hair-side-right": -3
+ },
+ "03-head-turn-sim": {
+  "head": -12,
+  "ear-right": 8,
+  "horn-left": -5,
+  "horn-right": 5,
+  "hair-bang-left": 6,
+  "hair-bang-right": 6
+ },
+ "04-arms-raised": {
+  "arm-left": -55,
+  "forearm-left": -20,
+  "arm-right": 55,
+  "forearm-right": 20
+ },
+ "05-arms-bent": {
+  "arm-left": 25,
+  "forearm-left": -70,
+  "hand-left": -20,
+  "arm-right": -25,
+  "forearm-right": 70,
+  "hand-right": 20
+ },
+ "06-wings-spread": {
+  "wing-left": -28,
+  "wing-right": 28
+ },
+ "07-wings-independent": {
+  "wing-left": 18,
+  "wing-right": -35
+ },
+ "08-skirt-legs": {
+  "skirt-left": -14,
+  "skirt-right": 14,
+  "leg-left": -18,
+  "shin-left": 22,
+  "leg-right": 16,
+  "shin-right": -18
+ },
+ "09-tail-bend": {
+  "tail-base": 18,
+  "tail-mid": 28,
+  "tail-tip": 32
+ },
+ "10-combined": {
+  "head": 8,
+  "arm-left": -40,
+  "forearm-left": -35,
+  "arm-right": 30,
+  "forearm-right": 45,
+  "wing-left": -20,
+  "wing-right": 20,
+  "tail-base": 12,
+  "tail-mid": 20,
+  "tail-tip": 18,
+  "skirt-left": -8,
+  "skirt-right": 8,
+  "leg-left": -10,
+  "shin-left": 14,
+  "spine": 5,
+  "chest": 4
+ }
+}
