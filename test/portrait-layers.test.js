@@ -86,3 +86,28 @@ test("portrait layer manifest rejects a uniformly scaled canvas that differs fro
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes("approved master canvas dimensions (1254x1254)")));
 });
+
+test("portrait layer manifest rejects two bones sharing the same valid source", () => {
+  const manifest = completeManifest();
+  manifest.layers[1].src = manifest.layers[0].src;
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.startsWith("Duplicate layer source")));
+});
+
+test("portrait layer manifest rejects a source basename that does not match its bone", () => {
+  const manifest = completeManifest();
+  manifest.layers[0].src = "./assets/portrait-layers/not-the-bone.png";
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("basename must exactly match")));
+});
+
+test("portrait layer manifest basename match is case-sensitive", () => {
+  const manifest = completeManifest();
+  const bone = manifest.layers[0].bone;
+  manifest.layers[0].src = `./assets/portrait-layers/${bone.toUpperCase()}.png`;
+  const result = validatePortraitLayerManifest(manifest);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("case-sensitive")));
+});
