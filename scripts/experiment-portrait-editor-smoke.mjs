@@ -440,9 +440,12 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
-  // The ZIP fixture deliberately restored root as hidden. Make it visible so
-  // the preview pixel is an unambiguous commit signal for the replacement PNG.
-  await page.locator('[aria-label="root 可见"]').check();
+  // Isolate root in the composite so no higher layer can mask its pixel.
+  const stage39Visibility=await page.locator('[aria-label$=" 可见"]').evaluateAll(nodes=>nodes.map(node=>({label:node.getAttribute("aria-label"),checked:node.checked})));
+  for(const item of stage39Visibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.label==="root 可见")await toggle.check();else await toggle.uncheck();
+  }
   await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
   // The previous ZIP import already set this marker to "root". Clear it so
   // the following wait proves this replacement's asynchronous mask cleanup.
@@ -469,6 +472,10 @@ try{
     return Array.from(ctx.getImageData(0,0,1,1).data);
   },refreshedRootBytes.toString("base64"));
   assert.deepEqual(refreshedRootPixel,[255,0,0,255],"saving a freshly loaded mask after replacement must preserve the new red PNG, not stale blue draft pixels");
+  for(const item of stage39Visibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.checked)await toggle.check();else await toggle.uncheck();
+  }
   // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
