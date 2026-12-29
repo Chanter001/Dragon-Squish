@@ -11,6 +11,7 @@ export function validatePortraitLayerManifest(manifest) {
   const MASTER_CANVAS = { width: 1254, height: 1254 };
   const expected = new Set(DRAGON_GIRL_SKELETON.map((bone) => bone.name));
   const seen = new Set();
+  const seenSources = new Map();
   const zOrders = new Set();
   let canvas = null;
 
@@ -27,6 +28,19 @@ export function validatePortraitLayerManifest(manifest) {
       /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png$/i.test(src);
     if (!safeLayerPath) {
       errors.push(`Bone ${String(bone)} must reference a local PNG inside assets/portrait-layers/.`);
+    } else {
+      // Each bone needs its own independent image: no two bones may share a
+      // source, and the file basename must exactly match the bone name
+      // (case-sensitive), e.g. bone "head" -> ./assets/portrait-layers/head.png.
+      if (seenSources.has(src)) {
+        errors.push(`Duplicate layer source ${src} for bones ${seenSources.get(src)} and ${String(bone)}.`);
+      } else {
+        seenSources.set(src, bone);
+      }
+      const basename = src.slice("./assets/portrait-layers/".length, -".png".length);
+      if (basename !== bone) {
+        errors.push(`Bone ${String(bone)} source basename must exactly match the bone name (case-sensitive): ${src}`);
+      }
     }
     if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
       errors.push(`Bone ${String(bone)} must declare positive integer canvas dimensions.`);
