@@ -232,3 +232,33 @@ Pivots unchanged: root (905,600) blocked, mid (968,855) tested only,
 tip (630,1028) blocked, none reviewed; no dorsal spikes fabricated.
 No safe master-pixel-only fix exists for seam/fabric/backfill defects
 (see report B4); blockers need art/GPT decision. Draft only, not production.
+
+## Proven-ownership component split (2026-12-29, baseline a6393fc)
+
+ownership_split.py moves ONLY components proven by exact master pixels +
+visual continuity + exclusive adjacency; no fabric/hem bone is guessed:
+- 16,617px sleeve/ruffle fabric + 561px train edge: provably NOT tail ->
+  static draft pool (ownership still unresolved, needs art/GPT bone call).
+  This removes the alternating/large/Pose09 black notch beside the ruffle.
+- 252px dorsal spike tip -> tail-base; 1,895px dorsal spikes + 264px
+  underside (touch tail-mid only) -> tail-mid; 2,325px tail-tip dorsal
+  edge sliver (338px boundary with tail-tip) -> tail-tip.
+- Specks (12px) stay in occlusion-backfill-tailbase; hem/lace fragments
+  (2,963px) stay static, unresolved. Total px conserved (139,788);
+  neutral composite unchanged (23 jpg-noise px >8 diff).
+New sha: base 1575c80e8291, mid af7b2eb7bb97, tip 4c7a3cae47d4,
+backfill-tailbase 0fc541687208 (12px), backfill-static 9ff9b160e497
+(20,141px). materialize-tail.py ALL OK; ownership_split.py re-run moves 0.
+tail_harness.py 19/19 components=1 ratio=1.0, joint-local gap=0 both
+joints, j1 overlap 5241-5909, j2 overlap 7393-12232, PASS. Negative
+controls: joint1 cut local_gap=140.1749 overlap=0 comp=3 detected PASS;
+joint2 cut overlap=3 comp=3 detected PASS.
+Evidence: previews/before-after-ownership-split.jpg.b64 (neutral /
+alternating / large / Pose09 / Pose10, before a6393fc vs after),
+overlay-{15,16,18,19}.jpg.jpg.b64, joint1/2-closeups{,-dark}.png.jpg.b64,
+contact-sheet, negative-control-joint{1,2}, pose-results.json.
+Still blockers, NOT production: root (905,600) + tip (630,1028) pivots
+blocked, mid (968,855) tested only, none reviewed; joint1 diagonal seam +
+outer halo, joint2 dark/repeated inferred texture + inner halo + skirt
+wedge; fabric/hem bone unresolved; left-hem voids remain in large poses;
+no dorsal spikes fabricated in hidden span.

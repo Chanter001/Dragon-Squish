@@ -80,3 +80,12 @@ Blockers for GPT/art: (1) assign backfill fabric/hem components to a bone or
 approve component split with named transforms; (2) joint1 seam repaint decision;
 (3) approve/repaint inferred hidden-span texture + missing dorsal spikes;
 (4) root/joint2 pivots remain blocked until source-visible evidence exists.
+
+## Addendum: proven-ownership split applied (baseline a6393fc)
+B4's "no safe fix" is superseded for the components whose owner IS proven
+(see README section + ownership_split.py): fabric/train (17,178px, not
+tail) to static pool, spike/underside/tip-edge (4,736px) merged into the
+segment they exclusively touch. Fabric/hem bone remains UNRESOLVED (static
+is a draft pool, not a bone claim); joint seam/halo, inferred texture,
+root/tip pivots remain blockers as above. Before/after:
+previews/before-after-ownership-split.jpg.b64.
