@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "validate:portrait": "node scripts/validate-portrait-assets.js"
+    "validate:portrait": "node scripts/validate-portrait-assets.js",
+    "smoke:mobile": "node scripts/mobile-smoke.mjs"
   }
 }

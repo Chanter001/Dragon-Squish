@@ -28,14 +28,16 @@ export function validatePortraitLayerManifest(manifest) {
     if (seen.has(bone)) errors.push(`Duplicate layer for bone: ${bone}`);
     seen.add(bone);
     const safeLayerPath = typeof src === "string" &&
-      /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png$/i.test(src);
+      /^\.\/assets\/portrait-layers\/[a-z0-9-]+\.png(?:\.b64)?$/i.test(src);
     if (!safeLayerPath) {
       errors.push(`Bone ${String(bone)} must reference a local PNG inside assets/portrait-layers/.`);
     } else {
       if (sources.has(src)) errors.push(`Duplicate image source: ${src}`);
       sources.add(src);
-      if (typeof bone === "string" && src !== `./assets/portrait-layers/${bone}.png`) {
-        errors.push(`Bone ${bone} must use its own dedicated ${bone}.png layer file.`);
+      if (typeof bone === "string" &&
+          src !== `./assets/portrait-layers/${bone}.png` &&
+          src !== `./assets/portrait-layers/${bone}.png.b64`) {
+        errors.push(`Bone ${bone} must use its own dedicated ${bone}.png layer file (or its .png.b64 transport form).`);
       }
     }
     if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
@@ -47,6 +49,13 @@ export function validatePortraitLayerManifest(manifest) {
       canvas = { width, height };
     } else if (canvas.width !== width || canvas.height !== height) {
       errors.push(`Bone ${String(bone)} does not share the master canvas dimensions.`);
+    }
+    // Only the two explicit v1 placeholders may be declared transparent:
+    // the root technical anchor and the not-yet-drawn ear-left.
+    if (layer.placeholder !== undefined && typeof layer.placeholder !== "boolean") {
+      errors.push(`Bone ${String(bone)} placeholder flag must be a boolean.`);
+    } else if (layer.placeholder === true && bone !== "root" && bone !== "ear-left") {
+      errors.push(`Bone ${String(bone)} may not declare a v1 placeholder; only root and ear-left may.`);
     }
     if (!Number.isInteger(zIndex)) errors.push(`Bone ${String(bone)} must declare an integer zIndex.`);
     else if (zOrders.has(zIndex)) errors.push(`Duplicate zIndex: ${zIndex}`);
