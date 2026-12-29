@@ -55,17 +55,24 @@ function persistMaskDraft(bone,draft){
   maskSaveQueues.set(bone,next);
   return next.finally(()=>{if(maskSaveQueues.get(bone)===next)maskSaveQueues.delete(bone);});
 }
-async function removeSavedMaskDraft(bone){
+function removeSavedMaskDraft(bone){
+  if(!bone)return Promise.resolve();
   maskDraftEpochs.set(bone,(maskDraftEpochs.get(bone)||0)+1);
-  const pending=maskSaveQueues.get(bone);
-  if(pending)await pending.catch(()=>{});
-  const db=await openMaskDraftDb();
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction("drafts","readwrite");
-    tx.objectStore("drafts").delete(bone);
-    tx.oncomplete=()=>resolve();
-    tx.onerror=()=>reject(tx.error||new Error("删除本地草稿失败"));
+  // Serialize deletion with saves on the same per-bone queue. A save requested
+  // after invalidation must run after this delete, never race ahead of it.
+  const previous=maskSaveQueues.get(bone)||Promise.resolve();
+  const next=previous.catch(()=>{}).then(async()=>{
+    const db=await openMaskDraftDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("drafts","readwrite");
+      tx.objectStore("drafts").delete(bone);
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error("删除本地草稿失败"));
+      tx.onabort=()=>reject(tx.error||new Error("删除本地草稿事务中断"));
+    });
   });
+  maskSaveQueues.set(bone,next);
+  return next.finally(()=>{if(maskSaveQueues.get(bone)===next)maskSaveQueues.delete(bone);});
 }
 function invalidateMaskEditorState(bone){
   maskDraftEpochs.set(bone,(maskDraftEpochs.get(bone)||0)+1);
