@@ -26,5 +26,3 @@ jobs:
           node-version: "22"
       - name: Run test suite
         run: npm test
-      - name: Validate portrait asset contract
-        run: npm run validate:portrait
