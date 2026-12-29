@@ -1,0 +1,324 @@
+{
+  "width": 1254,
+  "height": 1254,
+  "version": 1,
+  "layers": [
+    {
+      "bone": "root",
+      "src": "./assets/portrait-layers/root.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 0,
+      "pivotX": 627,
+      "pivotY": 627,
+      "placeholder": true
+    },
+    {
+      "bone": "tail-tip",
+      "src": "./assets/portrait-layers/tail-tip.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 1,
+      "pivotX": 340,
+      "pivotY": 980
+    },
+    {
+      "bone": "wing-left",
+      "src": "./assets/portrait-layers/wing-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 2,
+      "pivotX": 500,
+      "pivotY": 400
+    },
+    {
+      "bone": "wing-right",
+      "src": "./assets/portrait-layers/wing-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 3,
+      "pivotX": 760,
+      "pivotY": 400
+    },
+    {
+      "bone": "hair-back",
+      "src": "./assets/portrait-layers/hair-back.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 4,
+      "pivotX": 585,
+      "pivotY": 95
+    },
+    {
+      "bone": "tail-mid",
+      "src": "./assets/portrait-layers/tail-mid.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 5,
+      "pivotX": 980,
+      "pivotY": 850
+    },
+    {
+      "bone": "tail-base",
+      "src": "./assets/portrait-layers/tail-base.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 6,
+      "pivotX": 850,
+      "pivotY": 620
+    },
+    {
+      "bone": "leg-left",
+      "src": "./assets/portrait-layers/leg-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 7,
+      "pivotX": 565,
+      "pivotY": 565
+    },
+    {
+      "bone": "shin-left",
+      "src": "./assets/portrait-layers/shin-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 8,
+      "pivotX": 575,
+      "pivotY": 840
+    },
+    {
+      "bone": "foot-left",
+      "src": "./assets/portrait-layers/foot-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 9,
+      "pivotX": 550,
+      "pivotY": 1045
+    },
+    {
+      "bone": "leg-right",
+      "src": "./assets/portrait-layers/leg-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 10,
+      "pivotX": 688,
+      "pivotY": 468
+    },
+    {
+      "bone": "shin-right",
+      "src": "./assets/portrait-layers/shin-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 11,
+      "pivotX": 600,
+      "pivotY": 840
+    },
+    {
+      "bone": "foot-right",
+      "src": "./assets/portrait-layers/foot-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 12,
+      "pivotX": 660,
+      "pivotY": 1045
+    },
+    {
+      "bone": "skirt-left",
+      "src": "./assets/portrait-layers/skirt-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 13,
+      "pivotX": 540,
+      "pivotY": 540
+    },
+    {
+      "bone": "skirt-right",
+      "src": "./assets/portrait-layers/skirt-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 14,
+      "pivotX": 650,
+      "pivotY": 540
+    },
+    {
+      "bone": "pelvis",
+      "src": "./assets/portrait-layers/pelvis.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 15,
+      "pivotX": 625,
+      "pivotY": 530
+    },
+    {
+      "bone": "spine",
+      "src": "./assets/portrait-layers/spine.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 16,
+      "pivotX": 600,
+      "pivotY": 500
+    },
+    {
+      "bone": "chest",
+      "src": "./assets/portrait-layers/chest.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 17,
+      "pivotX": 590,
+      "pivotY": 300
+    },
+    {
+      "bone": "arm-left",
+      "src": "./assets/portrait-layers/arm-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 18,
+      "pivotX": 538,
+      "pivotY": 282
+    },
+    {
+      "bone": "forearm-left",
+      "src": "./assets/portrait-layers/forearm-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 19,
+      "pivotX": 505,
+      "pivotY": 400
+    },
+    {
+      "bone": "hand-left",
+      "src": "./assets/portrait-layers/hand-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 20,
+      "pivotX": 520,
+      "pivotY": 315
+    },
+    {
+      "bone": "arm-right",
+      "src": "./assets/portrait-layers/arm-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 21,
+      "pivotX": 700,
+      "pivotY": 250
+    },
+    {
+      "bone": "forearm-right",
+      "src": "./assets/portrait-layers/forearm-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 22,
+      "pivotX": 730,
+      "pivotY": 350
+    },
+    {
+      "bone": "hand-right",
+      "src": "./assets/portrait-layers/hand-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 23,
+      "pivotX": 815,
+      "pivotY": 320
+    },
+    {
+      "bone": "neck",
+      "src": "./assets/portrait-layers/neck.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 24,
+      "pivotX": 618,
+      "pivotY": 235
+    },
+    {
+      "bone": "ear-left",
+      "src": "./assets/portrait-layers/ear-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 25,
+      "pivotX": 500,
+      "pivotY": 160,
+      "placeholder": true
+    },
+    {
+      "bone": "ear-right",
+      "src": "./assets/portrait-layers/ear-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 26,
+      "pivotX": 680,
+      "pivotY": 160
+    },
+    {
+      "bone": "horn-left",
+      "src": "./assets/portrait-layers/horn-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 27,
+      "pivotX": 530,
+      "pivotY": 120
+    },
+    {
+      "bone": "horn-right",
+      "src": "./assets/portrait-layers/horn-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 28,
+      "pivotX": 660,
+      "pivotY": 120
+    },
+    {
+      "bone": "head",
+      "src": "./assets/portrait-layers/head.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 29,
+      "pivotX": 585,
+      "pivotY": 230
+    },
+    {
+      "bone": "hair-side-left",
+      "src": "./assets/portrait-layers/hair-side-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 30,
+      "pivotX": 500,
+      "pivotY": 100
+    },
+    {
+      "bone": "hair-side-right",
+      "src": "./assets/portrait-layers/hair-side-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 31,
+      "pivotX": 660,
+      "pivotY": 105
+    },
+    {
+      "bone": "hair-bang-left",
+      "src": "./assets/portrait-layers/hair-bang-left.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 32,
+      "pivotX": 560,
+      "pivotY": 80
+    },
+    {
+      "bone": "hair-bang-right",
+      "src": "./assets/portrait-layers/hair-bang-right.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 33,
+      "pivotX": 620,
+      "pivotY": 80
+    },
+    {
+      "bone": "companion",
+      "src": "./assets/portrait-layers/companion.png",
+      "width": 1254,
+      "height": 1254,
+      "zIndex": 34,
+      "pivotX": 909,
+      "pivotY": 172
+    }
+  ]
+}
