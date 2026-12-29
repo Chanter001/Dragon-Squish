@@ -93,6 +93,10 @@ try{
       const toggle=page.locator('[aria-label="'+item.label+'"]');
       if(item.checked)await toggle.check();else await toggle.uncheck();
     }
+    // ear-left did not exist when the snapshot was captured; explicitly hide
+    // this newly imported test layer so it cannot leak into later stage previews.
+    const earLeftToggle=page.locator('[aria-label="ear-left 可见"]');
+    if(await earLeftToggle.count())await earLeftToggle.uncheck();
   };
   await stage73ShowOnly("root");
   await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
