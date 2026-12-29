@@ -87,6 +87,7 @@ test("loader keeps the complete master visible while production rig pivots remai
       rig: { definitions: DRAGON_GIRL_SKELETON },
       registerBone() { registrations += 1; return true; }
     },
+    ImageCtor: class FakeImage {},
     fetchImpl: async () => ({ ok: true, json: async () => manifest })
   });
   assert.equal(result.mounted, false);
