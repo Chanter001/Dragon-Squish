@@ -27,6 +27,22 @@ export async function loadPortraitLayers({
     return { mounted: false, reason: "invalid-manifest", errors: validation.errors };
   }
 
+  // Never expose a partially authored rig. A dimensionally valid PNG is not
+  // production-ready until its pivot has been reviewed against the master.
+  // Keep the intact master portrait visible while any layer is blocked,
+  // provisional, or a placeholder (the root is the sole technical exception).
+  const unapprovedLayers = manifest.layers.filter(layer =>
+    layer.bone !== "root" &&
+    (layer.pivotStatus !== "reviewed" || layer.provisionalPivot === true || layer.placeholder === true)
+  );
+  if (unapprovedLayers.length) {
+    return {
+      mounted: false,
+      reason: "unreviewed-pivots",
+      bones: unapprovedLayers.map(layer => layer.bone)
+    };
+  }
+
   const master = root.querySelector(".dragon-portrait");
   if (!master) return { mounted: false, reason: "master-portrait-missing" };
 

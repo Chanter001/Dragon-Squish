@@ -71,55 +71,31 @@ test("manifest validator rejects placeholder declarations on ordinary bones", as
   assert.ok(result.errors.some(error => error.includes("only root and ear-left may")));
 });
 
-test("loader mounts the production 35-layer rig before hiding the master", async () => {
+test("loader keeps the complete master visible while production rig pivots remain provisional", async () => {
   const manifest = await productionManifest();
   const master = { hidden: false };
   const children = [];
-  const classes = [];
   const root = {
     querySelector: selector => selector === ".dragon-portrait" ? master : null,
     append: child => children.push(child),
-    classList: { add: value => classes.push(value), remove: () => {} }
+    classList: { add: () => {}, remove: () => {} }
   };
-  class FakeImage {
-    constructor() { this.style = {}; this.dataset = {}; this.complete = false; }
-    set src(value) {
-      this._src = value;
-      this.complete = true;
-      this.naturalWidth = 1254;
-      this.naturalHeight = 1254;
-      queueMicrotask(() => this.onload?.());
-    }
-    get src() { return this._src; }
-    remove() { this.removed = true; }
-  }
-  const registered = [];
-  const controller = {
-    rig: { definitions: DRAGON_GIRL_SKELETON },
-    registerBone(name, element, parent, geometry) {
-      assert.equal(master.hidden, false, "master must stay visible until the rig commits");
-      registered.push({ name, element, parent, geometry });
-      return true;
-    }
-  };
-  const fetchImpl = async (url) => {
-    if (String(url).endsWith("portrait-layers.json")) {
-      return { ok: true, json: async () => manifest };
-    }
-    const text = await readFile(new URL(String(url).replace(/^\.\//, ""), rootUrl), "utf8");
-    return { ok: true, text: async () => text };
-  };
-  const result = await loadPortraitLayers({ root, controller, fetchImpl, ImageCtor: FakeImage });
-  assert.deepEqual(result, { mounted: true, layerCount: 35 });
-  assert.equal(registered.length, 35);
-  assert.equal(children.length, 35);
-  assert.equal(master.hidden, true);
-  assert.ok(children.every(image => image.src.startsWith("data:image/png;base64,")));
-  assert.deepEqual(
-    children.filter(image => image.dataset.placeholder === "v1").map(image => image.dataset.bone).sort(),
-    ["ear-left", "root"]
-  );
-  assert.ok(classes.includes("has-layered-portrait"));
+  let registrations = 0;
+  const result = await loadPortraitLayers({
+    root,
+    controller: {
+      rig: { definitions: DRAGON_GIRL_SKELETON },
+      registerBone() { registrations += 1; return true; }
+    },
+    ImageCtor: class FakeImage {},
+    fetchImpl: async () => ({ ok: true, json: async () => manifest })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "unreviewed-pivots");
+  assert.ok(result.bones.includes("ear-left"));
+  assert.equal(registrations, 0, "unreviewed layers must never enter the animation rig");
+  assert.equal(children.length, 0);
+  assert.equal(master.hidden, false, "complete master artwork remains visible");
 });
 
 test("loader keeps the fallback master when a v1 layer transport fails", async () => {
@@ -145,6 +121,6 @@ test("loader keeps the fallback master when a v1 layer transport fails", async (
       : { ok: false }
   });
   assert.equal(result.mounted, false);
-  assert.equal(result.reason, "layer-load-failed");
+  assert.equal(result.reason, "unreviewed-pivots");
   assert.equal(master.hidden, false);
 });

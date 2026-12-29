@@ -15,7 +15,10 @@ function makeManifest() {
       height: 1254,
       zIndex: index,
       pivotX: 627,
-      pivotY: 627
+      pivotY: 627,
+      pivotStatus: "reviewed",
+      provisionalPivot: false,
+      ...(bone.name === "root" ? { placeholder: true } : {})
     }))
   };
 }
@@ -87,6 +90,39 @@ test("mounts all validated layers before hiding the master portrait", async () =
     });
   }
   assert.ok(root.classes.includes("has-layered-portrait"));
+});
+
+
+test("keeps the intact master visible when any layer pivot is blocked or provisional", async () => {
+  const root = makeRoot();
+  const manifest = makeManifest();
+  manifest.layers.find(layer => layer.bone === "tail-base").pivotStatus = "blocked";
+  manifest.layers.find(layer => layer.bone === "tail-base").provisionalPivot = true;
+  const controller = controllerStub();
+  const result = await loadPortraitLayers({
+    root, controller, ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => manifest })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "unreviewed-pivots");
+  assert.ok(result.bones.includes("tail-base"));
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
+  assert.equal(controller.registered.length, 0);
+});
+
+test("rejects placeholder artwork outside the technical root anchor", async () => {
+  const root = makeRoot();
+  const manifest = makeManifest();
+  manifest.layers.find(layer => layer.bone === "ear-left").placeholder = true;
+  const result = await loadPortraitLayers({
+    root, controller: controllerStub(), ImageCtor: FakeImage,
+    fetchImpl: async () => ({ ok: true, json: async () => manifest })
+  });
+  assert.equal(result.mounted, false);
+  assert.equal(result.reason, "unreviewed-pivots");
+  assert.equal(root.master.hidden, false);
+  assert.equal(root.children.length, 0);
 });
 
 test("rejects an incomplete manifest without hiding the master portrait", async () => {
