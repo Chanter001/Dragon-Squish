@@ -35,20 +35,63 @@ function stateFromSnapshot(snapshot){
   const bestRoundScore=validScore(Number(snapshot[1][1]));
   return {totalScore,bestRoundScore,collection:parseStoredCollection(snapshot[2][1],totalScore)};
 }
-function readActualState(storage,entries){
-  try{return stateFromSnapshot(entries.map(([key])=>[key,storage.getItem(key)]));}
+function readActualSnapshot(storage,keyList){
+  try{return keyList.map(key=>[key,storage.getItem(key)]);}
   catch{return null;}
 }
 
 /**
+ * Non-destructive persistence probe for one save key. A successful getItem
+ * only proves readability, so also write a unique, namespaced probe key
+ * (never a save key, never overwriting an existing probe), read it back
+ * verbatim, then remove it and verify it is gone. Each save field is probed
+ * separately, so total / best-round / collection availability stay
+ * independent. `available` is only true when read, write+read-back and
+ * cleanup all verifiably succeeded; a cleanup failure is reported as not
+ * fully available even though the write itself worked.
+ */
+export function probeStoragePersistence(storage, key) {
+  const result = { available: false, readable: false, writable: false, cleanupSucceeded: null };
+  if (!storage) return result;
+  try {
+    storage.getItem(key);
+    result.readable = true;
+  } catch {
+    return result;
+  }
+  const token = globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const probeKey = `dragon-squish-storage-probe-v1:${key}:${token}`;
+  try {
+    storage.setItem(probeKey, token);
+    result.writable = storage.getItem(probeKey) === token;
+  } catch {
+    result.writable = false;
+  }
+  // Cleanup is attempted even when setItem threw: the write may have taken
+  // effect before the exception. Success is judged by the verified actual
+  // state afterwards, not by whether removeItem threw.
+  try { storage.removeItem(probeKey); } catch { /* verified below */ }
+  try { result.cleanupSucceeded = storage.getItem(probeKey) === null; }
+  catch { result.cleanupSucceeded = false; }
+  result.available = result.readable && result.writable && result.cleanupSucceeded === true;
+  return result;
+}
+
+/**
  * Persist a merged restore as one best-effort transaction. localStorage has no
- * multi-key transaction API, so snapshot all keys first and roll back every
- * key if any write fails. The snapshot is re-merged at write time so a restore
- * can never overwrite higher progress another tab persisted after this tab
- * computed its merge. Success is only reported after reading all three keys
- * back and finding the intended values; every result carries `state`, the
- * actual persisted state as last read (null when storage cannot be read), so
- * the UI can always display what storage really holds.
+ * multi-key transaction API, so snapshot all keys first; if any write fails,
+ * roll back exactly the keys whose write was attempted — a key is recorded
+ * before its setItem call, because a storage backend may apply the write and
+ * then throw — and never call setItem/removeItem on a key that was not
+ * touched. The snapshot is re-merged at write time so a restore can never
+ * overwrite higher progress another tab persisted after this tab computed its
+ * merge. Success is only reported after reading all three keys back and
+ * finding the intended values; every result carries `state`, the actual
+ * persisted state as last read (null when storage cannot be read), so the UI
+ * can always display what storage really holds. `rollbackSucceeded` is judged
+ * from the verified post-rollback contents of the touched keys, never assumed
+ * from the absence of exceptions.
  */
 export function restoreSaveData(storage, merged, keys = {}) {
   const keyList=[
@@ -83,8 +126,12 @@ export function restoreSaveData(storage, merged, keys = {}) {
     [keyList[1], String(effective.bestRoundScore)],
     [keyList[2], JSON.stringify(effective.collection)]
   ];
+  // Indices of keys whose write was attempted, in attempt order. Recorded
+  // before setItem so a write that lands and then throws is still rolled back.
+  const touched = [];
   try {
     entries.forEach(([key, value], index) => {
+      touched.push(index);
       try {
         storage.setItem(key, value);
         if (storage.getItem(key) !== value) throw new Error("read-back mismatch");
@@ -96,28 +143,28 @@ export function restoreSaveData(storage, merged, keys = {}) {
     });
     return { ok: true, attempted: true, rollbackSucceeded: true, state: effective, persistence };
   } catch {
-    let rollbackSucceeded = true;
-    for (const [key, value] of [...snapshot].reverse()) {
+    // Roll back only the touched keys, newest first. Untouched keys get no
+    // setItem/removeItem call at all, so their storage behaviour (even a
+    // refused removeItem) cannot affect the rollback outcome.
+    for (const index of [...touched].reverse()) {
+      const [key, value] = snapshot[index];
       try {
         if (value === null) storage.removeItem(key);
         else storage.setItem(key, value);
-      } catch {
-        rollbackSucceeded = false;
-      }
+      } catch { /* judged by the verified state below, not by exceptions */ }
     }
-    if (rollbackSucceeded) {
-      const verify = readActualState(storage, entries);
-      // Rollback writes that silently did not stick are not a rollback.
-      rollbackSucceeded = verify !== null &&
-        verify.totalScore === persisted.totalScore &&
-        verify.bestRoundScore === persisted.bestRoundScore &&
-        JSON.stringify(verify.collection) === JSON.stringify(persisted.collection);
-    }
+    const actualSnapshot = readActualSnapshot(storage, keyList);
+    // Rollback is only a success when every touched key verifiably holds its
+    // snapshot value again (raw comparison: silently dropped rollback writes
+    // and refused removals both show up here). Unreadable storage cannot
+    // verify a rollback, so it is never reported as one.
+    const rollbackSucceeded = actualSnapshot !== null &&
+      touched.every(index => actualSnapshot[index][1] === snapshot[index][1]);
     return {
       ok: false,
       attempted: true,
       rollbackSucceeded,
-      state: readActualState(storage, entries),
+      state: actualSnapshot === null ? null : stateFromSnapshot(actualSnapshot),
       persistence,
       error: rollbackSucceeded
         ? "存档写入失败，已恢复导入前的数据。"

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSaveBackup, parseSaveBackup, mergeSaveBackup, restoreSaveData } from "../src/save-data.js";
+import { readFile } from "node:fs/promises";
+import { createSaveBackup, parseSaveBackup, mergeSaveBackup, restoreSaveData, probeStoragePersistence } from "../src/save-data.js";
 test("export keeps only valid unlocked collection entries", () => {
  const b=createSaveBackup({totalScore:1000,bestRoundScore:42,collection:["encourage","standard","full","bad"]});
  assert.deepEqual(b.collection,["encourage","standard"]); assert.equal(b.version,1);
@@ -110,4 +111,156 @@ test("restore snapshot failure probes each key separately", () => {
  assert.equal(result.ok,false);
  assert.equal(result.attempted,false);
  assert.deepEqual(result.persistence,{totalScore:true,bestRoundScore:true,collection:false});
+});
+
+test("restore rolls back a write that took effect and then threw", () => {
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+ const calls=[];
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){calls.push(["set",key]);data.set(key,value);
+   if(key==="dragon-squish-best-round-v1"&&value==="40")throw Error("side effect then throw");},
+  removeItem(key){calls.push(["remove",key]);data.delete(key)}
+ };
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(result.ok,false);
+ assert.equal(result.rollbackSucceeded,true);
+ assert.deepEqual(result.state,{totalScore:12,bestRoundScore:7,collection:[]});
+ assert.deepEqual(result.persistence,{totalScore:true,bestRoundScore:false,collection:null});
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+ assert.equal(data.get("dragon-squish-best-round-v1"),"7");
+ // Collection was never attempted: no write or remove may touch it.
+ assert.equal(data.get("dragon-squish-collection-v1"),"[]");
+ assert.deepEqual(calls.filter(([,key])=>key==="dragon-squish-collection-v1"),[]);
+});
+
+test("restore never touches unattempted keys, so their refused removeItem cannot fail rollback", () => {
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1",'["encourage"]']]);
+ const calls=[];
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){calls.push(["set",key]);
+   if(key==="dragon-squish-best-round-v1")throw Error("quota");data.set(key,value);},
+  removeItem(key){calls.push(["remove",key]);
+   if(key==="dragon-squish-collection-v1")throw Error("refused");data.delete(key);}
+ };
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(result.ok,false);
+ assert.equal(result.rollbackSucceeded,true);
+ // Parsed state filters the collection entry above the rolled-back total,
+ // but the untouched raw collection value itself is preserved verbatim.
+ assert.deepEqual(result.state,{totalScore:12,bestRoundScore:7,collection:[]});
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+ assert.equal(data.get("dragon-squish-collection-v1"),'["encourage"]');
+ assert.deepEqual(calls.filter(([,key])=>key==="dragon-squish-collection-v1"),[]);
+});
+
+test("restore reports rollback failure when a touched key truly cannot be restored", () => {
+ const data=new Map([["dragon-squish-best-round-v1","7"]]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){if(key==="dragon-squish-best-round-v1")throw Error("quota");data.set(key,value);},
+  removeItem(){throw Error("refused")}
+ };
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(result.ok,false);
+ // Total had no snapshot value and its removal is refused, so the imported
+ // value is still really there: rollback must not be dressed up as success,
+ // and state must match the actual persisted contents.
+ assert.equal(result.rollbackSucceeded,false);
+ assert.equal(data.get("dragon-squish-total-v1"),"500");
+ assert.deepEqual(result.state,{totalScore:500,bestRoundScore:7,collection:[]});
+ assert.deepEqual(result.persistence,{totalScore:true,bestRoundScore:false,collection:null});
+});
+
+test("probe reports not persistable when reads succeed but writes are refused", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem(){throw Error("read-only")},
+  removeItem:key=>data.delete(key)
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ assert.deepEqual(result,{available:false,readable:true,writable:false,cleanupSucceeded:true});
+ assert.deepEqual([...data],[["dragon-squish-total-v1","12"]]);
+});
+
+test("probe cleans up a probe write that took effect and then threw", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem(key,value){data.set(key,value);throw Error("side effect then throw");},
+  removeItem:key=>data.delete(key)
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ assert.deepEqual(result,{available:false,readable:true,writable:false,cleanupSucceeded:true});
+ assert.deepEqual([...data],[["dragon-squish-total-v1","12"]]);
+});
+
+test("probe does not claim full availability when cleanup fails", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem:(key,value)=>data.set(key,value),
+  removeItem(){throw Error("refused")}
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ assert.deepEqual(result,{available:false,readable:true,writable:true,cleanupSucceeded:false});
+ // The existing save is untouched; only the namespaced probe key is left.
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+ const leftovers=[...data.keys()].filter(key=>key!=="dragon-squish-total-v1");
+ assert.equal(leftovers.length,1);
+ assert.ok(leftovers[0].startsWith("dragon-squish-storage-probe-v1:dragon-squish-total-v1:"));
+});
+
+test("probe detects silently ignored cleanup", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem:(key,value)=>data.set(key,value),
+  removeItem(){}
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ assert.deepEqual(result,{available:false,readable:true,writable:true,cleanupSucceeded:false});
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+});
+
+test("probe is non-destructive and the three fields stay independent", () => {
+ const data=new Map([
+  ["dragon-squish-total-v1","1200"],
+  ["dragon-squish-best-round-v1","40"],
+  ["dragon-squish-collection-v1",'["encourage","standard"]']
+ ]);
+ const storage={
+  getItem:key=>data.has(key)?data.get(key):null,
+  setItem:(key,value)=>data.set(key,value),
+  removeItem(key){
+   if(key.includes("dragon-squish-collection-v1"))throw Error("refused");
+   data.delete(key);
+  }
+ };
+ const total=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ const best=probeStoragePersistence(storage,"dragon-squish-best-round-v1");
+ const collection=probeStoragePersistence(storage,"dragon-squish-collection-v1");
+ assert.deepEqual(total,{available:true,readable:true,writable:true,cleanupSucceeded:true});
+ assert.deepEqual(best,{available:true,readable:true,writable:true,cleanupSucceeded:true});
+ assert.deepEqual(collection,{available:false,readable:true,writable:true,cleanupSucceeded:false});
+ assert.equal(data.get("dragon-squish-total-v1"),"1200");
+ assert.equal(data.get("dragon-squish-best-round-v1"),"40");
+ assert.equal(data.get("dragon-squish-collection-v1"),'["encourage","standard"]');
+});
+
+test("game startup probes persistence and UI adopts the actual post-rollback state", async () => {
+ const game=await readFile(new URL("../src/game.js",import.meta.url),"utf8");
+ // Startup availability comes from the write probe, not a bare getItem.
+ assert.match(game,/probeStoragePersistence\(storage,key\)\.available/);
+ assert.doesNotMatch(game,/storageReadable/);
+ assert.match(game,/scorePersistenceAvailable=storagePersistenceAvailable\(STORAGE_KEY\)/);
+ assert.match(game,/bestRoundPersistenceAvailable=storagePersistenceAvailable\(BEST_ROUND_STORAGE_KEY\)/);
+ assert.match(game,/collectionPersistenceAvailable=storagePersistenceAvailable\(COLLECTION_STORAGE_KEY\)/);
+ // After a restore attempt the UI variables are replaced from the verified
+ // actual state and re-rendered even when the restore failed, so what the
+ // player sees is what storage really holds.
+ assert.match(game,/if\(restored\.state\)\{totalScore=restored\.state\.totalScore;bestRoundScore=restored\.state\.bestRoundScore;collection=restored\.state\.collection;/);
+ assert.match(game,/if\(!restored\.ok\)\{render\(\);throw new Error\(restored\.error\);\}/);
 });
