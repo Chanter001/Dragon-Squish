@@ -5,7 +5,7 @@ import { REWARDS, getUnlockedRewards, getNextReward, getProgressDetails } from "
 import { readTotalScore, parseTotalScore, saveTotalScore as persistTotalScore } from "./score-store.js";
 import { readBestRoundScore, saveBestRoundScore } from "./best-round-store.js";
 import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
-import { createSaveBackup, parseSaveBackup, mergeSaveBackup } from "./save-data.js";
+import { createSaveBackup, parseSaveBackup, mergeSaveBackup, restoreSaveData } from "./save-data.js";
 const STORAGE_KEY="dragon-squish-total-v1";
 const BEST_ROUND_STORAGE_KEY="dragon-squish-best-round-v1";
 const $=id=>document.getElementById(id);
@@ -144,9 +144,8 @@ importSaveInput.addEventListener("change",async()=>{
     if(!parsed.ok)throw new Error(parsed.error);
     const merged=mergeSaveBackup({totalScore,bestRoundScore,collection},parsed.backup);
     if(!storage)throw new Error("当前浏览器不允许访问本机存储。");
-    storage.setItem(STORAGE_KEY,String(merged.totalScore));
-    storage.setItem(BEST_ROUND_STORAGE_KEY,String(merged.bestRoundScore));
-    if(!saveCollection(storage,merged.collection))throw new Error("收藏数据保存失败，请检查浏览器存储权限。");
+    const restored=restoreSaveData(storage,merged,{totalScore:STORAGE_KEY,bestRoundScore:BEST_ROUND_STORAGE_KEY,collection:COLLECTION_STORAGE_KEY});
+    if(!restored.ok)throw new Error(restored.error);
     totalScore=merged.totalScore;bestRoundScore=merged.bestRoundScore;collection=merged.collection;scorePersistenceAvailable=true;
     lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
     render();showToast("备份恢复成功，较高分数和收藏已保留");
