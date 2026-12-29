@@ -61,7 +61,7 @@ test("1000/1500 rewards ship finished illustration assets that decode to WebP", 
   for (const [id, name] of Object.entries(expected)) {
     const reward = REWARDS.find(item => item.id === id);
     assert.match(reward.detail, /正式插画已解锁/);
-    assert.equal(reward.asset, `./assets/rewards/${name}.webp.b64`);
+    assert.ok(reward.asset.startsWith(`./assets/rewards/${name}.webp.b64?v=${version}`));
     for (const suffix of [".webp.b64", "-source.webp.b64"]) {
       const encoded = await readFile(new URL(`../assets/rewards/${name}${suffix}`, import.meta.url), "utf8");
       const bytes = Buffer.from(encoded.replace(/\s+/g, ""), "base64");
