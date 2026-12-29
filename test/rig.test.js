@@ -258,7 +258,7 @@ test("world matrix fields are finite and do not mutate authored local transforms
 
 test("game starts idle motion only after portrait layer loading settles", async () => {
   const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
-  const load = game.indexOf('import("./portrait-layer-loader.js")');
+  const load = game.indexOf('import("./portrait-layer-loader.js?v=20261230-rig-fallback")');
   const ready = game.indexOf(".finally(()=>animation.startIdleLoop())");
   const registration = game.indexOf('ui.character.querySelectorAll("[data-bone]")');
   assert.ok(load >= 0 && ready > load, "idle must start after the asynchronous portrait loader");
