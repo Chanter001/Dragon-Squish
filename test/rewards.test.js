@@ -14,6 +14,19 @@ test("reward thresholds and descriptions are explicit and ordered", () => {
   }
 });
 
+test("reward names and content stay aligned with the three product milestones", () => {
+  assert.deepEqual(REWARDS.map(({ id, title }) => [id, title]), [
+    ["encourage", "再接再厉"],
+    ["standard", "普通版龙娘"],
+    ["full", "丰满版龙娘"]
+  ]);
+  const encouragement = REWARDS.find(item => item.id === "encourage");
+  assert.match(encouragement.detail, /专属鼓励|第一阶段挑战/);
+  assert.equal(encouragement.asset, null, "500-point reward is a message, not an illustration");
+  assert.match(REWARDS.find(item => item.id === "standard").detail, /普通版龙娘/);
+  assert.match(REWARDS.find(item => item.id === "full").detail, /丰满版龙娘/);
+});
+
 test("rewards unlock exactly at their thresholds", () => {
   assert.deepEqual(getUnlockedRewards(498).map(item => item.id), []);
   assert.deepEqual(getUnlockedRewards(499).map(item => item.id), []);
