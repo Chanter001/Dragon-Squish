@@ -186,3 +186,13 @@ test("brush strokes are owned by one pointer and ignore unrelated multi-touch ev
   assert.match(implementation, /function finishStroke\(e\)/);
   assert.match(implementation, /canvas\.addEventListener\("lostpointercapture",finishStroke\)/);
 });
+
+
+test("workbench exports only a draft manifest candidate, never the runtime manifest filename", () => {
+  assert.match(html, /导出候选清单 JSON/);
+  assert.match(html, /portrait-layers\.draft\.json/);
+  assert.doesNotMatch(html, /name:"portrait-layers\.json"/);
+  assert.doesNotMatch(html, /\},"portrait-layers\.json"\)/);
+  assert.match(html, /尚未通过美术验收，不可接入运行时/);
+  assert.match(html, /完成隐藏区域补绘和人工视觉验收后/);
+});
