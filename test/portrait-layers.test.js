@@ -113,3 +113,20 @@ test("portrait layer manifest rejects reused image files and bone/file mismatche
   assert.ok(result.errors.some(error => error.startsWith("Duplicate image source")));
   assert.ok(result.errors.some(error => error.includes("must use its own dedicated tail-tip.png")));
 });
+
+
+test("portrait layer draw order is a complete bounded range below the facial overlay", () => {
+  const negative = completeManifest();
+  negative.layers[0].zIndex = -1;
+  const tooHigh = completeManifest();
+  tooHigh.layers[0].zIndex = 1000;
+  const gap = completeManifest();
+  gap.layers[0].zIndex = 34;
+  gap.layers[1].zIndex = 34;
+  for (const manifest of [negative, tooHigh, gap]) {
+    const result = validatePortraitLayerManifest(manifest);
+    assert.equal(result.valid, false);
+  }
+  assert.ok(validatePortraitLayerManifest(negative).errors.some(error => error.includes("zIndex must be between 0 and 34")));
+  assert.ok(validatePortraitLayerManifest(tooHigh).errors.some(error => error.includes("facial overlay reserves zIndex 1000")));
+});
