@@ -16,7 +16,9 @@ test("composite preview requires all 35 selections and unique z-order", () => {
   const implementation = html.slice(start, end);
   assert.match(implementation, /const missing=bones\.filter/);
   assert.match(implementation, /if\(missing\.length\)throw Error/);
-  assert.match(implementation, /new Set\(layers\.map\(layer=>layer\.zIndex\)\)/);
+  assert.match(implementation, /if\(!hasValidZOrder\(layers\)\)/);
+  assert.match(html, /function hasValidZOrder\(layers\)/);
+  assert.match(html, /new Set\(layers\.map\(layer=>layer\.zIndex\)\)\.size===layers\.length/);
   assert.match(implementation, /sort\(\(a,b\)=>a\.zIndex-b\.zIndex\)/);
   assert.match(implementation, /c\.drawImage\(layerCanvas\(layer\.bone\),0,0,W,H\)/);
 });
@@ -189,8 +191,8 @@ test("brush strokes are owned by one pointer and ignore unrelated multi-touch ev
 
 
 test("workbench rejects negative and out-of-range Z order on import and export", () => {
-  assert.match(html, /function hasValidZOrder\\(layers\\)/);
-  assert.match(html, /layer\\.zIndex>=0&&layer\\.zIndex<bones\\.length/);
-  assert.match(html, /Z 顺序超出 0–34 范围/);
+  assert.match(html, /function hasValidZOrder\(layers\)/);
+  assert.match(html, /layer\.zIndex>=0&&layer\.zIndex<bones\.length/);
+  assert.match(html, /Z 顺序必须是 0–34 范围内的唯一整数/);
   assert.match(html, /0–34 范围内的唯一整数/);
 });
