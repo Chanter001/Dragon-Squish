@@ -500,6 +500,7 @@ try{
   await page.waitForFunction(()=>window.__stage38ExportReadStarted===true,{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
+  await page.locator("#notice").evaluate(node=>{node.textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.evaluate(()=>window.__stage38ReleaseExportRead());
@@ -523,7 +524,7 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
-  await page.evaluate(()=>{delete document.documentElement.dataset.maskInvalidatedBone;});
+  await page.evaluate(()=>{delete document.documentElement.dataset.maskInvalidatedBone;document.querySelector("#notice").textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
