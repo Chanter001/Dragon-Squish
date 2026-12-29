@@ -514,7 +514,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
   await page.evaluate(()=>window.__stage37ReleaseZipDecode());
   await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   const latestRootExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
@@ -1305,7 +1305,7 @@ try{
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===true);
   await page.evaluate(()=>window.__stage45ReleaseDecode());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>window.__stage45ClosedBitmapCount===1,{timeout:10000});
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
@@ -1332,7 +1332,7 @@ try{
   await page.getByRole("button",{name:"companion",exact:true}).click();
   assert.equal(await page.locator("#selected-name").innerText(),"companion","the Stage 46 selection change must be applied before releasing the delayed chest decode");
   await page.evaluate(()=>window.__stage46ReleaseDecode());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>window.__stage46ClosedBitmapCount===1,{timeout:10000});
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
   assert.equal(await page.evaluate(()=>window.__stage46ClosedBitmapCount),1,"the bitmap decoded for a no-longer-selected bone must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage46OriginalCreateImageBitmap;});
