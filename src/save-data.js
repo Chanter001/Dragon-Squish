@@ -110,19 +110,29 @@ export function probeStoragePersistence(storage, key) {
 }
 
 /**
- * Persist a merged restore as one best-effort transaction. localStorage has no
- * multi-key transaction API, so snapshot all keys first; if any write fails,
- * roll back exactly the keys whose write was attempted — a key is recorded
- * before its setItem call, because a storage backend may apply the write and
- * then throw — and never call setItem/removeItem on a key that was not
- * touched. The snapshot is re-merged at write time so a restore can never
- * overwrite higher progress another tab persisted after this tab computed its
- * merge. Success is only reported after reading all three keys back and
- * finding the intended values; every result carries `state`, the actual
- * persisted state as last read (null when storage cannot be read), so the UI
- * can always display what storage really holds. `rollbackSucceeded` is judged
- * from the verified post-rollback contents of the touched keys, never assumed
- * from the absence of exceptions.
+ * Persist a merged restore on a best-effort, non-atomic basis.
+ *
+ * One call first snapshots all three keys at entry and merges the incoming
+ * values with that entry snapshot. It then writes each field and reads that
+ * field back immediately. If a write or read-back fails, it attempts to roll
+ * back exactly the keys whose write was attempted — a key is recorded before
+ * its setItem call, because a storage backend may apply the write and then
+ * throw — and never calls setItem/removeItem on a key that was not touched.
+ * Success is only reported after each intended value has been read back;
+ * every result carries `state`, the actual persisted state as last read
+ * (null when storage cannot be read). `rollbackSucceeded` is judged from the
+ * verified post-rollback contents of the touched keys, never assumed from
+ * the absence of exceptions.
+ *
+ * This does not guarantee global monotonicity under true cross-tab
+ * concurrency. localStorage provides no multi-key transaction, atomic
+ * lock, or compare-and-swap here: the merge only accounts for progress that
+ * was already present in the entry snapshot. Another writer can update a
+ * key after that snapshot and before or during this call's writes (or its
+ * rollback), and this call may then overwrite that newer, higher progress
+ * with values derived from the older snapshot. The read-backs verify this
+ * call's intended writes at the moments they are read; they do not make the
+ * snapshot-merge-write sequence atomic.
  */
 export function restoreSaveData(storage, merged, keys = {}) {
   const keyList=[

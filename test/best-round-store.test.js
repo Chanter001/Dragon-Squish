@@ -19,7 +19,7 @@ test("best round score parses only safe non-negative integers", () => {
   assert.equal(parseBestRoundScore("not-a-score"), 0);
 });
 
-test("best round score persists improvements but never overwrites a record with a lower score", () => {
+test("best round score persists improvements over the record read at entry", () => {
   const storage = memoryStorage("18");
   assert.equal(readBestRoundScore(storage), 18);
   assert.equal(saveBestRoundScore(storage, 16), true);

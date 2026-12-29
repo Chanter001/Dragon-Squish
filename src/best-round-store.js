@@ -8,6 +8,12 @@ export function readBestRoundScore(storage, key = "dragon-squish-best-round-v1")
   try { return parseBestRoundScore(storage.getItem(key)); } catch { return 0; }
 }
 
+/**
+ * Persist an improvement over the record read at entry and verify it by
+ * read-back. Without an atomic lock/compare-and-swap, this cannot guarantee
+ * cross-tab monotonicity: a newer record written after the entry read but
+ * before this write can still be overwritten.
+ */
 export function saveBestRoundScore(storage, score, key = "dragon-squish-best-round-v1") {
   if (!Number.isSafeInteger(score) || score < 0) return false;
   try {

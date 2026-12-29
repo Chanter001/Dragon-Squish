@@ -16,7 +16,7 @@ test("score reading tolerates unavailable or throwing storage", () => {
   assert.equal(readTotalScore({ getItem: () => { throw new Error("blocked"); } }, "score"), 0);
 });
 
-test("stale tab score writes never lower the persisted total", () => {
+test("sequential stale score write merges with the total read at entry", () => {
   const data = new Map([["score", "120"]]);
   const storage = {
     getItem: key => data.get(key) ?? null,

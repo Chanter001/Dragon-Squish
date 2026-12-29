@@ -104,7 +104,9 @@ function renderCollection(){
 }
 function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));ui.totalScore.innerHTML=`${totalScore.toLocaleString()} <small>PTS</small>`;const progress=getProgressDetails(totalScore);ui.progressFill.style.width=`${progress.progress}%`;ui.progressTrack?.setAttribute("aria-valuenow",String(Math.round(progress.progress)));if(ui.progressCaption)ui.progressCaption.textContent=progress.nextReward?`下一奖励：${progress.nextReward.title} · 还差 ${progress.remainingPoints.toLocaleString()} 分（约 ${progress.tapsRemaining.toLocaleString()} 次点击）`:"全部奖励资格已解锁！";ui.rewardList.querySelectorAll("[data-reward]").forEach(item=>{const yes=unlocked.has(item.dataset.reward);const state=yes?(scorePersistenceAvailable?"已解锁资格":"本次达成 · 未保存"):"未解锁";item.classList.toggle("unlocked",yes);item.querySelector(".reward-state").textContent=state;item.setAttribute("aria-label",item.querySelector("strong").textContent+"，"+(yes?state+"，点击查看详情":"未解锁，点击查看详情"))});const next=getNextReward(totalScore);ui.assetNotice.textContent=!scorePersistenceAvailable?"浏览器当前无法保存进度；本次达成的奖励仅在当前会话有效，刷新后可能丢失。":next?`距离「${next.title}」还差 ${Math.max(0,next.threshold-totalScore)} 分。解锁后可领取资格，高清正式插画仍在制作中。`:"全部奖励资格已解锁！高清正式插画正在制作，完成后会在这里开放收藏。"}
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards();renderCollection()}
-// Keep progress consistent when the same game is open in another tab.
+// Best-effort progress sync when the same game is open in another tab.
+// Storage events are notifications, not a lock: they do not make concurrent
+// read-merge-write sequences atomic or guarantee global monotonicity.
 window.addEventListener("storage",event=>{
   if(event.key===STORAGE_KEY||event.key===null){totalScore=event.key===null?0:Math.max(totalScore,parseTotalScore(event.newValue));scorePersistenceAvailable=storagePersistenceAvailable(STORAGE_KEY);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);bestRoundPersistenceAvailable=storagePersistenceAvailable(BEST_ROUND_STORAGE_KEY);render();}
@@ -154,7 +156,7 @@ importSaveInput.addEventListener("change",async()=>{
     if(restored.persistence){if(restored.persistence.totalScore!==null)scorePersistenceAvailable=restored.persistence.totalScore;if(restored.persistence.bestRoundScore!==null)bestRoundPersistenceAvailable=restored.persistence.bestRoundScore;if(restored.persistence.collection!==null)collectionPersistenceAvailable=restored.persistence.collection;}
     if(!restored.ok){render();throw new Error(restored.error);}
     lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
-    render();showToast("备份恢复成功，较高分数和收藏已保留");
+    render();showToast("备份恢复成功");
   }catch(error){showToast(error.message||"备份导入失败");}
   finally{importSaveInput.value="";}
 });

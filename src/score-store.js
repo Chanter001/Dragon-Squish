@@ -13,9 +13,13 @@ export function readTotalScore(storage, key) {
 }
 
 /**
- * Persist a score without allowing a stale tab to lower the stored total.
- * localStorage does not provide an atomic read-modify-write operation, so
- * simultaneous increments from multiple tabs can still race.
+ * Persist max(the total read at entry, the requested score), then read the
+ * result back. This avoids lowering a higher total that was already stored
+ * when this call read it, but it is not a cross-tab monotonicity guarantee:
+ * localStorage does not provide an atomic read-modify-write, lock, or
+ * compare-and-swap operation here, so another writer can update the total
+ * after this call's entry read and before its write, and this call can then
+ * overwrite that newer value. Simultaneous increments can likewise race.
  */
 export function saveTotalScore(storage, score, key) {
   if (!Number.isSafeInteger(score) || score < 0) return { ok: false, score: 0 };

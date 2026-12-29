@@ -58,13 +58,50 @@ test("restore aborts before writing if snapshot reads fail", () => {
  assert.equal(writes,0);
 });
 
-test("restore re-merges persisted progress so another tab's higher values survive", () => {
+test("restore merges higher progress already present in its entry snapshot", () => {
  const data=new Map([["dragon-squish-total-v1","1800"],["dragon-squish-best-round-v1","90"],["dragon-squish-collection-v1",'["full"]']]);
  const storage={getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
  const result=restoreSaveData(storage,{totalScore:1000,bestRoundScore:30,collection:["encourage"]});
  assert.equal(result.ok,true);
  assert.deepEqual(result.state,{totalScore:1800,bestRoundScore:90,collection:["full","encourage"]});
  assert.equal(data.get("dragon-squish-total-v1"),"1800");
+});
+
+test("known race: progress written after the entry snapshot can be overwritten", () => {
+ const data=new Map([["dragon-squish-total-v1","100"],["dragon-squish-best-round-v1","10"],["dragon-squish-collection-v1","[]"]]);
+ const saveKeys=new Set(data.keys());
+ let snapshotReads=0;
+ let interveningWriteApplied=false;
+ const storage={
+  getItem(key){
+   const value=data.has(key)?data.get(key):null;
+   if(saveKeys.has(key)&&++snapshotReads===saveKeys.size){
+    // Adversarial interleaving: the entry snapshot has captured
+    // 100/10/[] above; before restoreSaveData performs any write, another
+    // writer persists much higher progress. There is no lock or
+    // compare-and-swap to stop the snapshot-derived writes that follow.
+    data.set("dragon-squish-total-v1","1800");
+    data.set("dragon-squish-best-round-v1","90");
+    data.set("dragon-squish-collection-v1",'["full"]');
+    interveningWriteApplied=true;
+   }
+   return value;
+  },
+  setItem:(key,value)=>data.set(key,value),
+  removeItem:key=>data.delete(key)
+ };
+ const result=restoreSaveData(storage,{totalScore:500,bestRoundScore:40,collection:["encourage"]});
+ assert.equal(interveningWriteApplied,true);
+ // This intentionally locks in the current, unsafe-under-concurrency
+ // behaviour rather than claiming a guarantee the code does not provide:
+ // the call succeeds and overwrites the intervening 1800/90/["full"] with
+ // values merged only from its older entry snapshot. If a real lock/CAS or
+ // transactional store is introduced later, this test must be deliberately
+ // updated to assert preservation instead.
+ assert.deepEqual(result,{ok:true,attempted:true,rollbackSucceeded:true,state:{totalScore:500,bestRoundScore:40,collection:["encourage"]},persistence:{totalScore:true,bestRoundScore:true,collection:true}});
+ assert.equal(data.get("dragon-squish-total-v1"),"500");
+ assert.equal(data.get("dragon-squish-best-round-v1"),"40");
+ assert.equal(data.get("dragon-squish-collection-v1"),'["encourage"]');
 });
 
 test("restore detects silent write drops via read-back and rolls back", () => {
