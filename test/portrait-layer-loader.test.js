@@ -299,8 +299,8 @@ test("integrates all portrait layers with the real animation controller and faci
 
 test("layered portrait viewport stays square to preserve full-canvas pivot alignment", async () => {
   const css = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
-  const viewport = css.match(/\\.character-rig\\s*\\{[^}]*\\}/)?.[0] ?? "";
-  assert.match(viewport, /width:\\s*210px/);
-  assert.match(viewport, /height:\\s*210px/);
-  assert.match(viewport, /aspect-ratio:\\s*1\\s*\\/\\s*1/);
+  const viewport = css.match(/\.character-rig\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(viewport, /width:\s*210px/);
+  assert.match(viewport, /height:\s*210px/);
+  assert.match(viewport, /aspect-ratio:\s*1\s*\/\s*1/);
 });
