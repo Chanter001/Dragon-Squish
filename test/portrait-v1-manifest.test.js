@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
 import { validatePortraitLayerManifest } from "../src/portrait-layers.js";
 import { validatePortraitAssets } from "../scripts/validate-portrait-assets.js";
-import manifest from "../assets/portrait-layers.json" with { type: "json" };
+import { readFile } from "node:fs/promises";
+const manifest = JSON.parse(await readFile(new URL("../assets/portrait-layers.json", import.meta.url), "utf8"));
 
 test("v1 production portrait contains all 35 runtime bones and declared placeholders", async () => {
   const structural = validatePortraitLayerManifest(manifest);
