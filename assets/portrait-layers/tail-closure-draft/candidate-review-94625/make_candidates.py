@@ -11,7 +11,7 @@ inferred (source-derived clone / tone match), not source-authentic.
 Run: python3 make_candidates.py [--layers ../batch7-draft] [--tail-dir ..]
 Requires Pillow + numpy + scipy (same as ownership_split.py).
 """
-import argparse, base64, hashlib, json, math, sys
+import argparse, base64, datetime, hashlib, json, math, shlex, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -78,11 +78,18 @@ def label(img, text, xy=(6,6), sz=20, fg=(255,255,255)):
     d.rectangle([xy[0]-3, xy[1]-3, xy[0]+tw+6, xy[1]+sz+8], fill=(0,0,0))
     d.text(xy, text, fill=fg, font=font(sz))
     return img
+OUT_DIR = HERE
+def sha256_file(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+CANONICAL = ["tail-base.png.b64","tail-mid.png.b64","tail-tip.png.b64",
+ "occlusion-backfill-tailbase.png.b64","occlusion-backfill-static.png.b64","tail-meta.json"]
+def canonical_hashes(tail_dir):
+    return {n: (sha256_file(tail_dir/n) if (tail_dir/n).exists() else "unknown") for n in CANONICAL}
 def save_b64(img, name, quality=88):
-    p = HERE / name
+    p = OUT_DIR / name
     img.convert("RGB").save(p, quality=quality)
     data = p.read_bytes()
-    (HERE / (name + ".b64")).write_text(base64.b64encode(data).decode())
+    (OUT_DIR / (name + ".b64")).write_text(base64.b64encode(data).decode())
     print(name, img.size, len(data), hashlib.sha256(data).hexdigest()[:12])
     return {"file": name, "b64": name + ".b64", "bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest()}
@@ -91,8 +98,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--layers", default=str(HERE.parent.parent / "batch7-draft"))
     ap.add_argument("--tail-dir", default=str(HERE.parent))
+    ap.add_argument("--source-commit", default="unknown",
+        help="actual commit the input files came from; 'unknown' if unconfirmed (never guessed)")
+    ap.add_argument("--historical-baseline", default="unknown",
+        help="historical baseline for reference only, distinct from source_commit")
+    ap.add_argument("--run-id", default=None, help="independent run id; default UTC timestamp")
+    ap.add_argument("--out-dir", default=None,
+        help="output dir inside candidate-review; default runs/<run-id> (never overwrites historical records)")
     a = ap.parse_args()
     layers_dir, tail_dir = Path(a.layers), Path(a.tail_dir)
+    run_id = a.run_id or datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    global OUT_DIR
+    OUT_DIR = Path(a.out_dir) if a.out_dir else HERE / "runs" / run_id
+    if HERE not in OUT_DIR.resolve().parents and OUT_DIR.resolve() != HERE:
+        raise SystemExit(f"out-dir must be inside candidate-review dir: {OUT_DIR}")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    canonical_before = canonical_hashes(tail_dir)
+    input_files = {}
+    def record_input(path):
+        path = Path(path)
+        input_files[str(path)] = sha256_file(path) if path.exists() else "unknown"
+    record_input(layers_dir / "batch7-meta.json"); record_input(tail_dir / "tail-meta.json")
+    record_input(HERE.parent / "texture_repair.py")
     meta = json.loads((layers_dir / "batch7-meta.json").read_text())
     tmeta = json.loads((tail_dir / "tail-meta.json").read_text())
     pivots = {k: tuple(v["pivot"]) for k, v in tmeta["layers"].items()}
@@ -101,7 +128,10 @@ def main():
     imgs = {}
     for k in order:
         p = (tail_dir / f"{k}.png") if k in TAIL else (layers_dir / f"{k}.png")
+        record_input(p)
         imgs[k] = Image.open(p).convert("RGBA")
+    record_input(tail_dir / "occlusion-backfill-static.png")
+    record_input(tail_dir / "occlusion-backfill-tailbase.png")
     bf_static = Image.open(tail_dir / "occlusion-backfill-static.png").convert("RGBA")
     bf_tail = Image.open(tail_dir / "occlusion-backfill-tailbase.png").convert("RGBA")
     pts, s_arc, norm = dense_centerline(np.array(tmeta["centerline"], float))
@@ -149,7 +179,16 @@ def main():
     }
     for c in T:
         INTERP[c["id"]] = "≤3px 碎点;候选:抗锯齿残留(可删) 或 相邻段边缘,未选"
-    manifest = {"task": "94625-A candidate review only", "baseline_head": "bbc56468f6d0ba905b2ef54cd49b1a18023b29db",
+    manifest = {"task": "94625-A candidate review only", "run_id": run_id,
+                "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "source_commit": a.source_commit or "unknown",
+                "historical_baseline": a.historical_baseline or "unknown",
+                "generator": {"path": str(Path(__file__).resolve()),
+                              "sha256": sha256_file(Path(__file__).resolve())},
+                "command": shlex.join([sys.executable] + sys.argv),
+                "parameters": vars(a),
+                "input_sha256": input_files,
+                "canonical_sha256_before": canonical_before,
                 "formal_layers_modified": False, "pivots_modified": False,
                 "poses_diagnostic_assumptions": POSES, "components": {}, "sheets": []}
     for pool, comps in [("occlusion-backfill-static", S), ("occlusion-backfill-tailbase", T)]:
@@ -265,6 +304,7 @@ def main():
     arr = {k: np.array(imgs[k]).astype(np.float32) for k in TAIL}
     clean, inferred = {}, {}
     for k in TAIL:
+        record_input(layers_dir / f"{k}.png")
         orig = np.array(Image.open(layers_dir / f"{k}.png").convert("RGBA"))
         ma, mb = orig[:,:,3] > 10, arr[k][:,:,3] > 10
         same = np.abs(orig[:,:,:3].astype(int) - arr[k][:,:,:3].astype(int)).max(2) <= 2
@@ -447,9 +487,18 @@ def main():
                 sheet.paste(crop, (ci*cell, 70 + r*cell))
         manifest["sheets"].append(save_b64(sheet, f"03-{jname}-candidates.jpg"))
 
-    (HERE / "candidate-manifest.json").write_text(
-        json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
-    print("manifest written; formal layers untouched")
+    canonical_after = canonical_hashes(tail_dir)
+    manifest["canonical_sha256_after"] = canonical_after
+    manifest["canonical_unchanged"] = canonical_after == canonical_before
+    manifest["output_sha256"] = {sh["file"]: sh["sha256"] for sh in manifest["sheets"]}
+    mpath = OUT_DIR / f"candidate-manifest-{run_id}.json"
+    if mpath.exists():
+        raise SystemExit(f"refusing to overwrite existing manifest: {mpath}")
+    mpath.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+    print(f"manifest written: {mpath}")
+    print("canonical unchanged:", manifest["canonical_unchanged"])
+    if not manifest["canonical_unchanged"]:
+        raise SystemExit("FAIL: canonical files changed during candidate generation")
 
 if __name__ == "__main__":
     main()

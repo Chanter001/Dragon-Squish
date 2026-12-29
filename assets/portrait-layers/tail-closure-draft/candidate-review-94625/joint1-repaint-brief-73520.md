@@ -9,3 +9,6 @@ tail-base→tail-mid joint1（pivot候选968,855附近，root pivot 905,600 bloc
 - 禁止：直线端盖、重复克隆鳞片、模糊涂抹、羽化光晕、明显色调阶梯、几何遮罩掩盖。
 - 隐藏/推断几何标待原画确认；不得补造背棘或其他解剖细节。
 - 交付1254x1254 RGBA原坐标层 + neutral/alternating/large-bend对照，原尺寸特写。
+
+## 明确拒绝标准
+任一出现即拒收：直线/矩形端盖、跨接缝色调阶梯、鳞行错位或重复克隆、羽化光晕/模糊涂抹、轮廓或遮挡关系改变、补造背棘等未确认解剖、neutral/alternating/large-bend 任一姿势新增黑洞或断裂。
