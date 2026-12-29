@@ -14,4 +14,6 @@ test("service worker precaches every direct game module for reliable offline sta
   for (const path of imports) {
     assert.ok(shellMatch[1].includes(JSON.stringify(path)), `APP_SHELL must include ${path}`);
   }
+  assert.match(worker, /dragon-squish-shell-v17/, "portrait fallback update must invalidate the previous app shell cache");
+  assert.ok(shellMatch[1].includes('"./src/portrait-layer-loader.js?v=20261230-rig-fallback"'), "APP_SHELL must precache the versioned safe portrait loader");
 });
