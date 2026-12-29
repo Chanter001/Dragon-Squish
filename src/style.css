@@ -10,7 +10,7 @@
 @media(min-width:560px){.app-shell{padding-top:8px}.hero{padding-top:35px}.game-panel{padding:22px}.character-stage{height:320px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}button:focus-visible,a:focus-visible{outline:2px solid var(--pink2);outline-offset:4px}.primary-button:disabled{opacity:.72;cursor:wait;filter:saturate(.75)}@media(max-width:360px){.app-shell{width:min(100% - 20px,620px)}.character-stage{height:260px}.game-panel{padding:14px 12px 16px}.reward-item{gap:8px;padding:10px}.reward-item strong{font-size:10px}}
 
 /* Layered CSS prototype: independent sibling parts driven by the skeletal rig. */
-.character-rig{position:relative;display:block;width:210px;height:230px;filter:drop-shadow(0 12px 12px #160d24aa);transition:transform .12s;}
+.character-rig{position:relative;display:block;width:210px;height:210px;aspect-ratio:1/1;filter:drop-shadow(0 12px 12px #160d24aa);transition:transform .12s;}
 .rig-part{display:block;position:absolute;left:50%;top:50%;transform-origin:50% 50%;font-style:normal;}
 .rig-part.face{width:104px;height:108px;margin:-54px 0 0 -52px;border-radius:48% 48% 46% 46%;background:linear-gradient(145deg,#ffe7ed,#f3a4c4 72%,#dc7fa5);box-shadow:inset -8px -9px 0 #d978a04a,inset 6px 7px 0 #fff8;z-index:8;}
 .rig-part.neck{width:34px;height:40px;margin:-1px 0 0 -17px;border-radius:0 0 14px 14px;background:#f4b3cb;z-index:4;}
