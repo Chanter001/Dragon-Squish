@@ -20,7 +20,9 @@ export function readTotalScore(storage, key) {
 export function saveTotalScore(storage, score, key) {
   if (!Number.isSafeInteger(score) || score < 0) return { ok: false, score: 0 };
   try {
-    const persisted = readTotalScore(storage, key);
+    // A failed read must not be treated as an empty store: doing so could
+    // overwrite a higher persisted total while falsely reporting success.
+    const persisted = parseTotalScore(storage.getItem(key));
     const next = Math.max(persisted, score);
     storage.setItem(key, String(next));
     return { ok: true, score: next };
