@@ -1,71 +1,86 @@
 # Dragon Girl Character Artwork Specification
 
-Status: production artwork not yet integrated. The current on-screen character is a CSS prototype.
+Status: production artwork is not yet integrated. The approved visual source is `assets/银白龙姬与云灵伙伴(2).png`; the current game presentation must retain its existing safe fallback until production layers are accepted.
 
-## Visual direction
+## Approved character identity
 
-- Character: cute, expressive dragon girl; pink hair, paired purple dragon horns, soft dragon ears and a visible segmented tail.
-- Palette: warm pink hair, violet horn accents, dark plum outfit, soft blush and bright eyes.
-- Keep the silhouette readable at mobile game scale. Face and hands must remain clear during the 30-second tapping loop.
-- The design should feel polished and playful, not like a generic placeholder or a collection of disconnected shapes.
+Preserve the approved silver-white-haired dragon heroine and blue cloud companion:
+- Silver-white hair and lavender eyes.
+- Curved white dragon horns, white feathered wings, and pale scaled dragon tail.
+- Elegant white dress and the original character silhouette.
+- Blue cloud-shaped companion.
+- Do not substitute the earlier pink-haired / purple-costume concept. Do not redesign, recolor, or invent details that are not present in the approved master.
 
 ## Master canvas and export
 
-- Master canvas: 1024 × 1536 px, transparent background, character centered.
-- Keep the complete silhouette, including horn tips, hands, feet and tail, inside the canvas with at least 48 px safe margin.
-- Export each independently animated layer as transparent PNG or WebP at the same canvas dimensions. Do not trim individual layers; consistent canvas alignment is required.
-- Use sRGB. Avoid baked-in shadows that should move with another layer.
-- Keep a layered source file (for example, PSD, Krita, or OpenRaster) alongside exports when available.
+- Master image: `assets/银白龙姬与云灵伙伴(2).png`.
+- Current master canvas: 1254 × 1254 px.
+- Export exactly 35 independent transparent PNG layers, one for every bone listed below.
+- Every layer must retain the full 1254 × 1254 canvas and the master's origin. Never crop individual parts to their visible bounds.
+- Preserve alpha transparency and pixel alignment. Paint concealed overlap beneath joints so movement cannot expose holes.
+- Use explicit integer z-order and measured integer pivot coordinates in full-canvas coordinates.
+- Keep a layered source project (PSD, Krita, OpenRaster, or equivalent) when available.
+- Keep the face as one stable head layer unless separately approved expression artwork is supplied.
 
-## Required layer names
+## Required layer-to-bone mapping
 
-The names below map to the existing skeleton in `src/rig.js`. A layer may contain multiple painted details, but it must be exported separately when it needs independent motion.
+| # | Export name | Parent | Contents |
+|---:|---|---|---|
+| 1 | `root` | — | Whole-character anchor |
+| 2 | `pelvis` | root | Lower torso anchor |
+| 3 | `spine` | pelvis | Torso bend |
+| 4 | `chest` | spine | Upper torso / shoulders |
+| 5 | `neck` | chest | Neck |
+| 6 | `head` | neck | Head and face |
+| 7 | `ear-left` | head | Left ear detail |
+| 8 | `ear-right` | head | Right ear detail |
+| 9 | `horn-left` | head | Left horn |
+| 10 | `horn-right` | head | Right horn |
+| 11 | `hair-back` | head | Rear hair |
+| 12 | `hair-side-left` | head | Left side hair |
+| 13 | `hair-side-right` | head | Right side hair |
+| 14 | `hair-bang-left` | head | Left fringe |
+| 15 | `hair-bang-right` | head | Right fringe |
+| 16 | `arm-left` | chest | Left upper arm |
+| 17 | `forearm-left` | arm-left | Left forearm |
+| 18 | `hand-left` | forearm-left | Left hand |
+| 19 | `arm-right` | chest | Right upper arm |
+| 20 | `forearm-right` | arm-right | Right forearm |
+| 21 | `hand-right` | forearm-right | Right hand |
+| 22 | `leg-left` | pelvis | Left upper leg |
+| 23 | `shin-left` | leg-left | Left lower leg |
+| 24 | `foot-left` | shin-left | Left foot |
+| 25 | `leg-right` | pelvis | Right upper leg |
+| 26 | `shin-right` | leg-right | Right lower leg |
+| 27 | `foot-right` | shin-right | Right foot |
+| 28 | `tail-base` | pelvis | Tail root |
+| 29 | `tail-mid` | tail-base | Tail middle |
+| 30 | `tail-tip` | tail-mid | Tail tip |
+| 31 | `wing-left` | chest | Left wing |
+| 32 | `wing-right` | chest | Right wing |
+| 33 | `skirt-left` | pelvis | Left skirt panel |
+| 34 | `skirt-right` | pelvis | Right skirt panel |
+| 35 | `companion` | root | Blue cloud companion |
 
-| Export name | Skeleton bone | Contents |
-|---|---|---|
-| `tail-base` | `tail-base` | Tail root, overlapping body connection |
-| `tail-mid` | `tail-mid` | Middle tail segment |
-| `tail-tip` | `tail-tip` | Tail tip and accent |
-| `leg-left`, `leg-right` | matching leg bones | Upper legs |
-| `shin-left`, `shin-right` | matching shin bones | Lower legs |
-| `foot-left`, `foot-right` | matching foot bones | Feet and shoes |
-| `torso` | `spine` | Main outfit and waist silhouette |
-| `chest` | `chest` | Upper outfit details |
-| `arm-left`, `arm-right` | matching arm bones | Upper arms |
-| `forearm-left`, `forearm-right` | matching forearm bones | Forearms and sleeves |
-| `hand-left`, `hand-right` | matching hand bones | Hands |
-| `neck` | `neck` | Neck |
-| `ear-left`, `ear-right` | matching ear bones | Dragon ears |
-| `horn-left`, `horn-right` | matching horn bones | Purple horns |
-| `hair-back` | `hair-back` | Rear hair mass |
-| `face` | `head` | Face, eyes, brows, blush and mouth |
-| `hair-bang-left`, `hair-bang-right` | matching hair-bang bones | Front hair locks |
+## Art and rigging acceptance
 
-## Art and rigging rules
-
-1. Preserve the master-canvas origin across every export. Do not center-crop individual layers.
-2. Paint hidden overlap beneath joints: shoulders under sleeves, upper arms under forearms, legs under clothing, and tail beneath the body.
-3. Keep joints visually connected at the full range of the existing tap and win poses.
-4. Place each layer's visual pivot at its corresponding bone origin. Record any offset in a separate anchor manifest rather than changing canvas alignment.
-5. Keep facial expression elements readable. If eyes or mouth need animation later, split them into separate layers without changing the base face alignment.
-6. Provide a neutral bind-pose composite before animation variants are approved.
+1. Each required bone has exactly one corresponding independent image layer, explicit z-order, and measured pivot.
+2. The neutral-pose composite is pixel-aligned with the approved master and has no visible seams or missing concealed regions.
+3. Toggling an individual layer hides only its intended part.
+4. Tap and win poses move intended parts independently; returning to idle restores exact neutral alignment.
+5. Inspect joints at 100% zoom through the full intended motion range.
+6. Verify mobile layout, offline precache, and reduced-motion behavior.
+7. Run `npm test` and `npm run validate:portrait` before enabling the layered portrait.
 
 ## Reward artwork
 
-The reward artwork is separate from the in-game rig exports:
+Reward artwork is separate from the 35 rig layers:
+- `reward-1000-standard`: a finished, lighter and more ethereal illustration of the same approved heroine.
+- `reward-1500-special`: a separate, fuller and more luxurious illustration, preserving the same identity and white-dress direction.
+- The 500-point encouragement reward remains text-based and does not require a third illustration.
 
-- `reward-500-encourage`: a complete, clearly finished encouragement illustration/card.
-- `reward-1000-standard`: the standard dragon-girl reward illustration.
-- `reward-1500-special`: the special fuller-figure dragon-girl reward illustration, consistent with the same character identity and art direction.
+The existing legacy reward images are not approved production art. Keep reward assets disconnected from the live reward UI until replacement artwork has been visually reviewed and committed. Never present placeholders as finished art.
 
-Each reward must be a real finished image, not a blurred preview, empty frame, or text-only placeholder. The reward UI must continue to identify artwork as pending until its actual asset is committed.
+## Current boundary
 
-## Integration checklist
-
-- [ ] Approve the neutral full-character design.
-- [ ] Export every required layer at the master canvas size.
-- [ ] Add an anchor manifest and verify every bone-to-layer mapping.
-- [ ] Replace CSS prototype layers with image layers.
-- [ ] Test idle, tap, and win poses on narrow mobile screens.
-- [ ] Add all three finished reward illustrations and verify each unlock opens the correct image.
-- [ ] Keep a fallback and reduced-motion behavior.
+The rig, loader, editor, and validation infrastructure are engineering tools, not proof that production artwork exists. The 35 transparent PNGs, measured pivots, production manifest, and two approved reward illustrations remain outstanding. Until the production asset audit passes, retain the approved master portrait fallback.
