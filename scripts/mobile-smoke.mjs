@@ -128,14 +128,14 @@ try {
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "500");
-  assert.match(await page.locator("#progress-caption").innerText(), /普通版龙娘.*还差 500 分.*约 250 次点击/);
+  assert.match(await page.locator("#progress-caption").innerText(), /普通版龙姬.*还差 500 分.*约 250 次点击/);
 
   // Keyboard activation must remain available immediately after a touch.
   await page.locator("#squish-button").focus();
   await page.keyboard.press("Enter");
   assert.equal((await page.locator("#round-score").innerText()).trim(), "004");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "502");
-  assert.match(await page.locator("#progress-caption").innerText(), /普通版龙娘.*还差 498 分.*约 249 次点击/);
+  assert.match(await page.locator("#progress-caption").innerText(), /普通版龙姬.*还差 498 分.*约 249 次点击/);
 
   await page.locator("#squish-button").click({ button: "right" });
   assert.equal((await page.locator("#round-score").innerText()).trim(), "004", "right click must not score");
@@ -213,7 +213,7 @@ try {
   const standardArtwork = await page.locator("#reward-dialog-artwork img").evaluate(img => ({
     alt: img.alt, width: img.naturalWidth, height: img.naturalHeight, src: img.currentSrc
   }));
-  assert.match(standardArtwork.alt, /普通版龙娘奖励插画/);
+  assert.match(standardArtwork.alt, /普通版龙姬奖励插画/);
   assert.ok(standardArtwork.width > 300 && standardArtwork.height > 400,
     "1,000-point reward artwork must render at usable resolution");
   assert.match(standardArtwork.src, /^data:image\/webp;base64,/);
