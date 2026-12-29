@@ -23,3 +23,44 @@ export function mergeSaveBackup(current, incoming) {
     .filter(id => Object.hasOwn(VALID_REWARDS, id) && VALID_REWARDS[id] <= totalScore);
   return { totalScore, bestRoundScore, collection };
 }
+
+
+/**
+ * Persist a merged restore as one best-effort transaction. localStorage has no
+ * multi-key transaction API, so snapshot all keys first and roll back every
+ * key if any write fails.
+ */
+export function restoreSaveData(storage, merged, keys = {}) {
+  const entries = [
+    [keys.totalScore ?? "dragon-squish-total-v1", String(merged.totalScore)],
+    [keys.bestRoundScore ?? "dragon-squish-best-round-v1", String(merged.bestRoundScore)],
+    [keys.collection ?? "dragon-squish-collection-v1", JSON.stringify(merged.collection)]
+  ];
+  let snapshot;
+  try {
+    snapshot = entries.map(([key]) => [key, storage.getItem(key)]);
+  } catch {
+    return { ok: false, rollbackSucceeded: true, error: "无法读取当前存档，未执行导入。" };
+  }
+  try {
+    for (const [key, value] of entries) storage.setItem(key, value);
+    return { ok: true, rollbackSucceeded: true };
+  } catch {
+    let rollbackSucceeded = true;
+    for (const [key, value] of [...snapshot].reverse()) {
+      try {
+        if (value === null) storage.removeItem(key);
+        else storage.setItem(key, value);
+      } catch {
+        rollbackSucceeded = false;
+      }
+    }
+    return {
+      ok: false,
+      rollbackSucceeded,
+      error: rollbackSucceeded
+        ? "存档写入失败，已恢复导入前的数据。"
+        : "存档写入失败，且浏览器拒绝回滚；请勿关闭页面，检查存储权限后重试。"
+    };
+  }
+}
