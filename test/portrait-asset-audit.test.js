@@ -26,11 +26,11 @@ function png(width, height, { colorType = 6, transparency = false, visibleX = 0,
   const scanlines = Buffer.alloc(height * (1 + width * channels));
   for (let y = 0; y < height; y++) {
     const row = y * (1 + width * channels);
-    if (colorType === 6) {
+    if (visible && colorType === 6) {
       scanlines[row + 1 + visibleX * 4 + 3] = 255;
-    } else if (colorType === 3) {
+    } else if (visible && colorType === 3) {
       scanlines[row + 1 + visibleX] = 1;
-    } else {
+    } else if (visible) {
       scanlines[row + 1] = 255;
     }
   }
