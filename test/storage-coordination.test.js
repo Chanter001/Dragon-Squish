@@ -129,3 +129,56 @@ test("same-tab collection changes remain ordered when storage is unavailable", a
   await Promise.all([update("standard"), update("full")]);
   assert.deepEqual(collection.sort(), ["full", "standard"]);
 });
+
+test("write-only storage failure accumulates score in memory and recovers", async () => {
+  const values = new Map([["dragon-squish-total-v1", "18"]]);
+  let writesBlocked = true;
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem(key, value) { if (writesBlocked) throw new Error("quota"); values.set(key, String(value)); }
+  };
+  const first = await incrementStoredScore({ locks: null, storage, currentScore: 18, points: 2 });
+  assert.deepEqual(first, { value: 20, persisted: false });
+  const second = await incrementStoredScore({ locks: null, storage, currentScore: 20, points: 2 });
+  assert.deepEqual(second, { value: 22, persisted: false });
+  writesBlocked = false;
+  const recovered = await incrementStoredScore({ locks: null, storage, currentScore: 22, points: 2 });
+  assert.deepEqual(recovered, { value: 24, persisted: true });
+  assert.equal(values.get("dragon-squish-total-v1"), "24");
+  values.clear();
+  const afterClear = await incrementStoredScore({ locks: null, storage, currentScore: 24, points: 2 });
+  assert.equal(afterClear.value, 2);
+});
+
+test("write-only storage failure accumulates collection in memory and recovers", async () => {
+  const values = new Map([["dragon-squish-collection-v1", "[]"]]);
+  let writesBlocked = true;
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem(key, value) { if (writesBlocked) throw new Error("quota"); values.set(key, String(value)); }
+  };
+  const first = await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "standard" });
+  assert.deepEqual(first, { value: ["standard"], persisted: false });
+  const second = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
+  assert.deepEqual(second.value.sort(), ["full", "standard"]);
+  assert.equal(second.persisted, false);
+  writesBlocked = false;
+  const recovered = await toggleStoredCollection({ locks: null, storage, currentCollection: second.value, id: "standard" });
+  assert.deepEqual(recovered, { value: ["full"], persisted: true });
+  assert.equal(values.get("dragon-squish-collection-v1"), JSON.stringify(["full"]));
+  values.clear();
+  const afterClear = await toggleStoredCollection({ locks: null, storage, currentCollection: ["full"], id: "standard" });
+  assert.deepEqual(afterClear.value, ["standard"]);
+});
+
+test("external clear while writes are blocked does not resurrect dirty score", async () => {
+  const values = new Map([["dragon-squish-total-v1", "18"]]);
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem() { throw new Error("quota"); }
+  };
+  await incrementStoredScore({ locks: null, storage, currentScore: 18, points: 2 });
+  values.clear();
+  const result = await incrementStoredScore({ locks: null, storage, currentScore: 20, points: 2 });
+  assert.equal(result.value, 2);
+});

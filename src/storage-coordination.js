@@ -55,31 +55,48 @@ function writeValue(storage, key, value) {
   catch { return false; }
 }
 
-export async function incrementStoredScore({ locks, storage, currentScore, points, key = SCORE_STORAGE_KEY }) {
-  if (!Number.isSafeInteger(points) || points < 0) throw new TypeError("Points must be a non-negative safe integer.");
+// Bucket entries: { value, dirty, staleRaw }. dirty means value is newer
+// than storage because setItem failed while getItem still returned the
+// stale raw value recorded in staleRaw. While storage still shows exactly
+// staleRaw, the in-memory value is the base; any other raw value means an
+// external write or a real clear happened and storage wins.
+function transact({ locks, storage, key, fallback, parse, apply, serialize }) {
   return withStorageLock(locks, () => {
     const bucket = fallbackBucket(storage);
+    const entry = bucket.get(key);
     const stored = readValue(storage, key);
-    const fallbackScore = bucket.has(key)
-      ? bucket.get(key)
-      : (typeof currentScore === "function" ? currentScore() : currentScore);
-    const base = stored.ok ? parseTotalScore(stored.value) : fallbackScore;
-    const score = Math.min(Number.MAX_SAFE_INTEGER, base + points);
-    bucket.set(key, score);
-    return { value: score, persisted: stored.ok && writeValue(storage, key, String(score)) };
+    let base;
+    if (stored.ok && entry?.dirty && stored.value === entry.staleRaw) base = entry.value;
+    else if (stored.ok) base = parse(stored.value);
+    else base = entry ? entry.value : fallback();
+    const value = apply(base);
+    const raw = serialize(value);
+    const persisted = writeValue(storage, key, raw);
+    bucket.set(key, persisted
+      ? { value, dirty: false, staleRaw: raw }
+      : { value, dirty: true, staleRaw: stored.ok ? stored.value : entry?.staleRaw });
+    return { value, persisted };
+  });
+}
+
+export async function incrementStoredScore({ locks, storage, currentScore, points, key = SCORE_STORAGE_KEY }) {
+  if (!Number.isSafeInteger(points) || points < 0) throw new TypeError("Points must be a non-negative safe integer.");
+  return transact({
+    locks, storage, key,
+    fallback: () => (typeof currentScore === "function" ? currentScore() : currentScore),
+    parse: parseTotalScore,
+    apply: base => Math.min(Number.MAX_SAFE_INTEGER, base + points),
+    serialize: String
   });
 }
 
 export async function toggleStoredCollection({ locks, storage, currentCollection, id, key = COLLECTION_STORAGE_KEY }) {
-  return withStorageLock(locks, () => {
-    const bucket = fallbackBucket(storage);
-    const stored = readValue(storage, key);
-    const fallbackCollection = bucket.has(key)
-      ? bucket.get(key)
-      : (typeof currentCollection === "function" ? currentCollection() : currentCollection);
-    const base = stored.ok ? parseCollection(stored.value) : [...fallbackCollection];
-    const value = toggleCollectionItem(base, id);
-    bucket.set(key, [...value]);
-    return { value, persisted: stored.ok && writeValue(storage, key, JSON.stringify(value)) };
+  const result = await transact({
+    locks, storage, key,
+    fallback: () => [...(typeof currentCollection === "function" ? currentCollection() : currentCollection)],
+    parse: parseCollection,
+    apply: base => toggleCollectionItem([...base], id),
+    serialize: value => JSON.stringify(value)
   });
+  return { value: [...result.value], persisted: result.persisted };
 }
