@@ -440,8 +440,15 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  // The ZIP fixture deliberately restored root as hidden. Make it visible so
+  // the preview pixel is an unambiguous commit signal for the replacement PNG.
+  await page.locator('[aria-label="root 可见"]').check();
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
+  // The previous ZIP import already set this marker to "root". Clear it so
+  // the following wait proves this replacement's asynchronous mask cleanup.
+  await page.evaluate(()=>{delete document.documentElement.dataset.maskInvalidatedBone;});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"replacing a layer must disable its stale mask draft save action");
   assert.equal(await page.locator("#mask-undo").isDisabled(),true,"replacing a layer must clear stale mask undo history");
