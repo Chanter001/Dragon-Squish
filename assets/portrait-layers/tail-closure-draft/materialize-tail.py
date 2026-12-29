@@ -5,7 +5,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 meta=json.loads((HERE/"tail-meta.json").read_text())
 ok=True
-for name,v in meta["layers"].items():
+for name,v in {**meta["layers"], **meta.get("occlusion_backfill",{})}.items():
     data=base64.b64decode((HERE/f"{name}.png.b64").read_text())
     (HERE/f"{name}.png").write_bytes(data)
     sha=hashlib.sha256(data).hexdigest()

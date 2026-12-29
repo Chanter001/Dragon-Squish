@@ -89,15 +89,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 26831,
+   "visible_px": 24513,
    "alpha_bbox": [
     878,
     552,
     1029,
     860
    ],
-   "sha256": "29c1022733d2458fceb505d27ed7db1a782c05f6cc6a3c29b156f77e8818213f",
-   "bytes": 75603,
+   "sha256": "0ff7dc23256bb001bc5d42970bdecffff5ad964e95aaf0eb58ac30e6675e0362",
+   "bytes": 75719,
    "removed_contamination_px": 17734,
    "inferred_fill_px": 0,
    "inferred_regions": [
@@ -127,7 +127,8 @@
      579
     ],
     "reason": "detached component found by corrected transparent-canvas metric"
-   }
+   },
+   "final_integration": "curved alpha-feathered segment tongue (35px ramp, 40px edge curve) + dual-mapping source-derived texture blend; inferred geometry/texture labeled inferred"
   },
   "tail-mid": {
    "file": "tail-mid.png",
@@ -136,15 +137,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 56459,
+   "visible_px": 53067,
    "alpha_bbox": [
     517,
     745,
     1029,
     1078
    ],
-   "sha256": "1f6b4c7eb27cc58b6a18ea27133c59576c3a71768fd4e64fcece42af02d076b0",
-   "bytes": 122393,
+   "sha256": "6e13bda69baedbf43812b3751c07b371bb3e8671a504b1d7d7248d40546f3cda",
+   "bytes": 123673,
    "removed_contamination_px": 3888,
    "inferred_fill_px": 26641,
    "inferred_regions": [
@@ -165,7 +166,8 @@
    "status": "tested",
    "basis": "visual joint center on centerline where base/mid arc ranges cross, width 104px",
    "pivot_reviewed": false,
-   "texture_repair": "texture_repair.py (grey synthesized grid removed)"
+   "texture_repair": "texture_repair.py (grey synthesized grid removed)",
+   "final_integration": "curved alpha-feathered segment tongue (35px ramp, 40px edge curve) + dual-mapping source-derived texture blend; inferred geometry/texture labeled inferred"
   },
   "tail-tip": {
    "file": "tail-tip.png",
@@ -174,15 +176,15 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 38591,
+   "visible_px": 37319,
    "alpha_bbox": [
     195,
     928,
     742,
     1119
    ],
-   "sha256": "b24190de2c7d9e032b92557c51597f38fc92db9280d0b7ae0aa51461815bcfe4",
-   "bytes": 90701,
+   "sha256": "36b723623410f6182a7764b1dfa0dc19199602a7838d2d90f84e55583d4631e9",
+   "bytes": 90732,
    "removed_contamination_px": 6320,
    "inferred_fill_px": 26902,
    "inferred_regions": [
@@ -203,7 +205,29 @@
    "status": "blocked",
    "basis": "joint hidden behind skirt train; centerline midpoint of occluded span, pose-tested but not source-visible",
    "pivot_reviewed": false,
-   "texture_repair": "texture_repair.py (grey synthesized grid removed)"
+   "texture_repair": "texture_repair.py (grey synthesized grid removed)",
+   "final_integration": "curved alpha-feathered segment tongue (35px ramp, 40px edge curve) + dual-mapping source-derived texture blend; inferred geometry/texture labeled inferred"
   }
- }
+ },
+ "occlusion_backfill": {
+  "occlusion-backfill-tailbase": {
+   "file": "occlusion-backfill-tailbase.png",
+   "visible_px": 19601,
+   "sha256": "c0f7a174ae09e587a3f424894f2d3f1ed0223fc77bc5d57ab3559b8cef427af1",
+   "bytes": 59349,
+   "source": "exact approved-master pixels deleted by closure contamination removal, owned by no layer",
+   "ownership": "unresolved/needs-art-decision (skirt/train vs proximal tail); draft only, not a bone layer",
+   "transform": "tail-base"
+  },
+  "occlusion-backfill-static": {
+   "file": "occlusion-backfill-static.png",
+   "visible_px": 5288,
+   "sha256": "3b086340821769d791eb5a199ffd08c93c96a5178193cdcb4eba0ea32ff49ec9",
+   "bytes": 26393,
+   "source": "exact approved-master pixels deleted by closure contamination removal, owned by no layer",
+   "ownership": "unresolved/needs-art-decision (skirt/train vs proximal tail); draft only, not a bone layer",
+   "transform": "static"
+  }
+ },
+ "black_gap_root_cause": "closure contamination removal deleted master px owned by no other layer; gap present at rest, not z-order/transform/compositing. Restored as draft occlusion-backfill layers; ownership needs art decision."
 }

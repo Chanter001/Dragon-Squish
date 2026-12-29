@@ -77,3 +77,32 @@ visible on close inspection; straight segment-cut edges show when bent
 far; skirt-fabric patches retained inside clean mid/tip pixels (pre-existing,
 mostly skirt-covered in full character); dorsal spikes in hidden span not
 reconstructed; ear-left and other batch blockers unchanged.
+
+## Final visual integration pass
+1. Segment-cut edges: distal tongue of top segment at each joint (base@joint1,
+   mid@joint2) + proximal underlap ends (mid, tip) now curved in centerline
+   (s,u) coords (edges end 40px earlier) with 35px alpha feather
+   (final_integration.py). No oversized patches; silhouette/scale direction kept.
+2. Texture repetition: inferred px re-cloned blending two source-derived
+   mappings (fold arc [260,500] + u-mirrored fold [280,480], smooth weight
+   <=0.35). Still inferred geometry, source-derived texture, not source-authentic;
+   no dorsal spikes fabricated. Faint joint1 seam line remains visible close-up.
+3. Black triangular gap beside skirt (overlay-09): root cause = closure
+   contamination removal deleted 24,889 approved-master px (skirt/train fabric
+   + occluded proximal tail) owned by NO other layer; gap existed even at rest.
+   Not z-order, transform, or compositing. Exact master px restored as draft
+   occlusion-backfill-tailbase.png.b64 (19,601px, moves with tail-base) +
+   occlusion-backfill-static.png.b64 (5,288px, static); ownership unresolved,
+   needs art decision (assign to skirt-right vs tail-base in production).
+   Harness composites backfill for presentation only; tail alpha analysis
+   unchanged (3 segments, transparent canvas, same thresholds).
+Validation: final_integration.py + materialize-tail.py ALL OK (base 0ff7dc23256b,
+mid 6e13bda69bae, tip 36b723623410, backfill c0f7a174ae09/3b0863408217);
+tail_harness.py 12/12 components=1 ratio=1.0 j1/j2 gap=0 PASS; negative control
+joint2 cut r=100 components=3 ratio=0.702349 detected=True PASS.
+Evidence: previews/overlay-{neutral-master,09-alternating,10-large-bend,
+11-pose09-regression,12-pose10-combined}.jpg, joint1/2-closeups{,-dark}.png,
+before-after-final-integration.jpg (before=c3d65c0), pose-results.json.
+Blockers unchanged: root (905,600) + joint2 (630,1028) pivots blocked, mid
+(968,855) tested only, none reviewed; backfill ownership; faint joint1 seam;
+inferred hidden span needs art approval. Draft-only, not production-ready.

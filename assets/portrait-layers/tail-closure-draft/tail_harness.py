@@ -139,6 +139,14 @@ def main():
         p = (tail_dir/f"{k}.png") if k in tmeta["layers"] else (layers_dir/f"{k}.png")
         imgs[k] = Image.open(p).convert("RGBA")
     old_imgs = {k: Image.open(layers_dir/f"{k}.png").convert("RGBA") for k in TAIL}
+    # draft occlusion-backfill (master px deleted by closure cleanup, owned by
+    # no bone layer; presentation only, never part of tail alpha analysis)
+    backfills = {}
+    for bf, bone in [("occlusion-backfill-tailbase", "tail-base"),
+                     ("occlusion-backfill-static", None)]:
+        p = tail_dir / f"{bf}.png"
+        if p.exists():
+            backfills[bf] = (Image.open(p).convert("RGBA"), bone)
     old_pivots = {k: tuple(tmeta["layers"][k]["old"]) for k in TAIL}
 
     def transforms(pose, pivot_map):
@@ -195,6 +203,9 @@ def main():
         for k in order:
             if meta[k]["visible_px"] == 0: continue
             pres.alpha_composite(warp(imgs[k], W[k]))
+            if k == "tail-base":
+                for bf_img, bone in backfills.values():
+                    pres.alpha_composite(warp(bf_img, W[bone]) if bone else bf_img)
         pres.convert("RGB").save(out/f"pose-{name}.jpg", quality=85)
         ok = (res["components"] == 1 and res["largest_component_ratio"] >= 0.999
               and all(j["gap_px"] == 0.0 and j["local_220px"]["components"] == 1
@@ -221,6 +232,9 @@ def main():
         for k in order:
             if meta[k]["visible_px"] == 0: continue
             pres.alpha_composite(warp(imgs[k], W[k]))
+            if k == "tail-base":
+                for bf_img, bone in backfills.values():
+                    pres.alpha_composite(warp(bf_img, W[bone]) if bone else bf_img)
         return pres
     for name in ["09-alternating", "10-large-bend", "11-pose09-regression", "12-pose10-combined"]:
         full_render(POSES[name], (32, 32, 44, 255)).convert("RGB").save(
