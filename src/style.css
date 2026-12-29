@@ -148,7 +148,7 @@
 .character-rig.character-portrait.bounce{animation:character-bounce-portrait .34s ease}
 .character-rig.character-portrait.win{filter:drop-shadow(0 0 20px #ffb5d5) drop-shadow(0 0 34px #c6b4ff)}
 @keyframes character-bounce-portrait{0%,100%{transform:translateY(-5px) scale(1)}42%{transform:translateY(1px) scale(1.055,.94)}72%{transform:translateY(-8px) scale(.98,1.035)}}
-@media(max-width:380px){.character-rig.character-portrait{width:min(210px,66vw);height:238px}}
+@media(max-width:380px){.character-rig.character-portrait{width:min(210px,66vw);height:min(210px,66vw);aspect-ratio:1}}
 
 /* Facial reactions on the approved portrait: keep both SVG states hidden until their matching event. */
 .character-portrait .portrait-expression .expression-tap,
