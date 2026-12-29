@@ -16,7 +16,7 @@ test("composite preview requires all 35 selections and unique z-order", () => {
   const implementation = html.slice(start, end);
   assert.match(implementation, /const missing=bones\.filter/);
   assert.match(implementation, /if\(missing\.length\)throw Error/);
-  assert.match(implementation, /new Set\(layers\.map\(layer=>layer\.zIndex\)\)/);
+  assert.match(implementation, /hasValidZOrder\(layers\)/);
   assert.match(implementation, /sort\(\(a,b\)=>a\.zIndex-b\.zIndex\)/);
   assert.match(implementation, /c\.drawImage\(layerCanvas\(layer\.bone\),0,0,W,H\)/);
 });
@@ -217,4 +217,14 @@ test("workbench constrains every layer zIndex to the runtime-safe 0–34 range",
   assert.match(html, /validZOrder=hasValidZOrder\(layers\)/);
   assert.match(html, /if\(!hasValidZOrder\(layers\)\)/);
   assert.match(html, /z-index-out-of-range/);
+});
+
+
+test("workbench import rejects out-of-range zIndex values as well as duplicates", () => {
+  const start = html.indexOf('$("import").onchange');
+  const end = html.indexOf('document.addEventListener("keydown"', start);
+  const implementation = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /part\.zIndex<0\|\|part\.zIndex>=bones\.length/);
+  assert.match(implementation, /zOrders\.has\(part\.zIndex\)/);
 });
