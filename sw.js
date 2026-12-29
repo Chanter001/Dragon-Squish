@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v15";
+const CACHE_NAME="dragon-squish-shell-v16";
 const APP_SHELL=[
   "./",
   "./index.html",
