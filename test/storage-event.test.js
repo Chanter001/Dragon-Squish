@@ -92,3 +92,87 @@ test("events without storageArea still apply (identity check only when present)"
   assert.deepEqual(refreshes, { score: 1, collection: 1 });
   assert.deepEqual(await probe(storage), { score: 2, collection: ["full"] });
 });
+
+// Reflecting variant: external tabs mutate the raw map directly (local
+// setItem still fails), so event sequences model the full storage
+// lifecycle instead of dispatching events over an unchanged raw value.
+async function seededReflectingHandler() {
+  const raw = new Map();
+  const storage = {
+    getItem(key) { return raw.has(key) ? raw.get(key) : null; },
+    setItem() { throw new Error("write blocked"); }
+  };
+  await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
+  await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "standard" });
+  const refreshes = { score: 0, collection: 0 };
+  const handler = createStorageEventHandler({
+    storage,
+    onScore() { refreshes.score += 1; },
+    onCollection() { refreshes.collection += 1; }
+  });
+  return { raw, storage, handler, refreshes };
+}
+
+test("sequence: dirty absent key, external write adopted, later removal restarts", async () => {
+  const { raw, storage, handler, refreshes } = await seededReflectingHandler();
+  // External tab writes score 10; the dirty fallback (2, staleRaw null)
+  // must not shadow it: the next transaction bases on 10, not 2.
+  raw.set(SCORE_STORAGE_KEY, "10");
+  handler({ key: SCORE_STORAGE_KEY, newValue: "10", storageArea: storage });
+  const adopted = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
+  assert.equal(adopted.value, 12);
+  // External removal after that: fallback invalidated, restart from absent
+  // instead of resurrecting the dirty 12.
+  raw.delete(SCORE_STORAGE_KEY);
+  handler({ key: SCORE_STORAGE_KEY, newValue: null, storageArea: storage });
+  assert.deepEqual(refreshes, { score: 2, collection: 0 });
+  const restarted = await incrementStoredScore({ locks: null, storage, currentScore: 12, points: 2 });
+  assert.equal(restarted.value, 2);
+});
+
+test("sequence: dirty absent key, external write then removal without a local transaction", async () => {
+  const { raw, storage, handler } = await seededReflectingHandler();
+  raw.set(SCORE_STORAGE_KEY, "10");
+  handler({ key: SCORE_STORAGE_KEY, newValue: "10", storageArea: storage });
+  raw.delete(SCORE_STORAGE_KEY);
+  handler({ key: SCORE_STORAGE_KEY, newValue: null, storageArea: storage });
+  assert.deepEqual(await probe(storage), { score: 2, collection: ["full", "standard"] });
+});
+
+test("sequence: removal then external write adopts the written value", async () => {
+  const { raw, storage, handler, refreshes } = await seededReflectingHandler();
+  handler({ key: SCORE_STORAGE_KEY, newValue: null, storageArea: storage });
+  raw.set(SCORE_STORAGE_KEY, "10");
+  handler({ key: SCORE_STORAGE_KEY, newValue: "10", storageArea: storage });
+  assert.deepEqual(refreshes, { score: 2, collection: 0 });
+  const adopted = await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
+  assert.equal(adopted.value, 12);
+});
+
+test("sequence: remove one dirty key, then clear drops the other too", async () => {
+  const { storage, handler, refreshes } = await seededHandler();
+  handler({ key: SCORE_STORAGE_KEY, newValue: null, storageArea: storage });
+  handler({ key: null, newValue: null, storageArea: storage });
+  assert.deepEqual(refreshes, { score: 2, collection: 1 });
+  assert.deepEqual(await probe(storage), { score: 2, collection: ["full"] });
+});
+
+test("storage access unavailable: null-storage fallback accumulates, clear event invalidates it", async () => {
+  // Unique keys isolate the shared no-storage fallback bucket from other tests.
+  const scoreKey = "audit-null-storage-score";
+  const collectionKey = "audit-null-storage-collection";
+  const first = await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
+  assert.deepEqual(first, { value: 2, persisted: false });
+  const second = await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
+  assert.equal(second.value, 4);
+  const refreshes = { score: 0, collection: 0 };
+  const handler = createStorageEventHandler({
+    storage: null, scoreKey, collectionKey,
+    onScore() { refreshes.score += 1; },
+    onCollection() { refreshes.collection += 1; }
+  });
+  handler({ key: null, newValue: null, storageArea: { getItem: () => null, setItem() {} } });
+  assert.deepEqual(refreshes, { score: 1, collection: 1 });
+  const restarted = await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
+  assert.equal(restarted.value, 2);
+});
