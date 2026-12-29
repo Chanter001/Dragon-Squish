@@ -216,7 +216,7 @@ try {
   assert.match(standardArtwork.alt, /普通版龙娘奖励插画/);
   assert.ok(standardArtwork.width > 300 && standardArtwork.height > 400,
     "1,000-point reward artwork must render at usable resolution");
-  assert.match(standardArtwork.src, /^data:image\\/webp;base64,/);
+  assert.match(standardArtwork.src, /^data:image\/webp;base64,/);
   await page.locator("#reward-dialog-close").click();
 
   // Exercise the 1,500-point special unlock with the same production-art guard.
