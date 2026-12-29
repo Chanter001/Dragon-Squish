@@ -60,25 +60,6 @@ function writeValue(storage, key, value) {
 // stale raw value recorded in staleRaw. While storage still shows exactly
 // staleRaw, the in-memory value is the base; any other raw value means an
 // external write or a real clear happened and storage wins.
-//
-// One case raw comparison cannot see: the key was absent (staleRaw null),
-// the write failed, then another tab cleared storage. The raw value is
-// still null, so equality alone would resurrect the dirty value. The
-// storage event is the only signal for that clear/removal, so the caller
-// must invalidate the fallback entry when it observes one. Invalidating
-// drops the entry; the next transaction re-reads storage (absent parses
-// as the empty value) instead of reusing the dirty in-memory value.
-export function invalidateStoredFallback(storage, key) {
-  return fallbackBucket(storage).delete(key);
-}
-
-export function invalidateAllStoredFallbacks(storage) {
-  const bucket = fallbackBucket(storage);
-  const cleared = bucket.size;
-  bucket.clear();
-  return cleared;
-}
-
 function transact({ locks, storage, key, fallback, parse, apply, serialize }) {
   return withStorageLock(locks, () => {
     const bucket = fallbackBucket(storage);
@@ -96,6 +77,17 @@ function transact({ locks, storage, key, fallback, parse, apply, serialize }) {
       : { value, dirty: true, staleRaw: stored.ok ? stored.value : entry?.staleRaw });
     return { value, persisted };
   });
+}
+
+// Explicit invalidation for storage events. staleRaw equality alone cannot
+// distinguish "key was absent and still is" from "another tab cleared
+// storage while the key was absent" (both read null), so the storage event
+// handler must drop the dirty fallback: key === null (clear()) drops all
+// keys, a specific key drops only that key, unrelated keys drop nothing.
+export function invalidateStoredFallback(storage, key = null) {
+  const bucket = fallbackBucket(storage);
+  if (key === null) bucket.clear();
+  else bucket.delete(key);
 }
 
 export async function incrementStoredScore({ locks, storage, currentScore, points, key = SCORE_STORAGE_KEY }) {

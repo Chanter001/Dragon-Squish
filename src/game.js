@@ -4,7 +4,7 @@ import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 import { readTotalScore } from "./score-store.js";
 import { readCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
-import { incrementStoredScore, toggleStoredCollection, invalidateStoredFallback, invalidateAllStoredFallbacks, SCORE_STORAGE_KEY } from "./storage-coordination.js";
+import { incrementStoredScore, toggleStoredCollection, invalidateStoredFallback, SCORE_STORAGE_KEY } from "./storage-coordination.js";
 const STORAGE_KEY=SCORE_STORAGE_KEY;
 const $=id=>document.getElementById(id);
 const ui={roundScore:$("round-score"),timer:$("timer"),totalScore:$("total-score"),progressFill:$("progress-fill"),progressTrack:$("progress-track"),rewardList:$("reward-list"),start:$("start-button"),tap:$("squish-button"),hint:$("tap-hint"),character:$("character"),toast:$("toast"),assetNotice:$("asset-notice"),dialog:$("reward-dialog"),dialogTitle:$("reward-dialog-title"),dialogDescription:$("reward-dialog-description"),dialogStatus:$("reward-dialog-status"),dialogArtwork:$("reward-dialog-artwork"),dialogEmblem:$("reward-dialog-emblem"),collectionAction:$("reward-collection-action")};
@@ -70,15 +70,8 @@ function openRewardDetails(id){
 function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));ui.totalScore.innerHTML=`${totalScore.toLocaleString()} <small>PTS</small>`;const progress=getProgress(totalScore);ui.progressFill.style.width=`${progress}%`;ui.progressTrack?.setAttribute("aria-valuenow",String(Math.round(progress)));ui.rewardList.querySelectorAll("[data-reward]").forEach(item=>{const yes=unlocked.has(item.dataset.reward);item.classList.toggle("unlocked",yes);item.querySelector(".reward-state").textContent=yes?"已解锁资格":"未解锁";item.setAttribute("aria-label",item.querySelector("strong").textContent+"，"+(yes?"已解锁，点击查看详情":"未解锁，点击查看详情"))});const next=getNextReward(totalScore);ui.assetNotice.textContent=next?`距离「${next.title}」还差 ${Math.max(0,next.threshold-totalScore)} 分。解锁后可领取资格，高清正式插画仍在制作中。`:"全部奖励资格已解锁！高清正式插画正在制作，完成后会在这里开放收藏。"}
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;renderRewards()}
 // Keep progress consistent when the same game is open in another tab.
-// A removal (newValue null) or a full clear (key null) must also drop the
-// dirty in-memory fallback for the affected key(s): when the key was
-// absent before a failed write, the raw value stays null across the
-// clear, so storage-coordination cannot detect it by comparing raw
-// values. Unrelated keys leave both fallbacks untouched.
 window.addEventListener("storage",event=>{
-  if(event.storageArea&&storage&&event.storageArea!==storage)return;
-  if(event.key===null)invalidateAllStoredFallbacks(storage);
-  else if(event.newValue===null&&(event.key===STORAGE_KEY||event.key===COLLECTION_STORAGE_KEY))invalidateStoredFallback(storage,event.key);
+  invalidateStoredFallback(storage,event.key);
   if(event.key===STORAGE_KEY||event.key===null){totalScore=loadTotalScore();lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });

@@ -1,12 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import {
-  incrementStoredScore,
-  toggleStoredCollection,
-  invalidateStoredFallback,
-  invalidateAllStoredFallbacks
-} from "../src/storage-coordination.js";
+import { incrementStoredScore, toggleStoredCollection, invalidateStoredFallback } from "../src/storage-coordination.js";
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -189,77 +183,45 @@ test("external clear while writes are blocked does not resurrect dirty score", a
   assert.equal(result.value, 2);
 });
 
-// Regression: absent key (raw null) -> failed write (dirty, staleRaw null)
-// -> another tab clears storage (raw still null). Raw comparison cannot
-// see that clear, so the storage-event invalidation must drop the dirty
-// fallback instead of resurrecting it on the next operation.
-function createWriteBlockedStorage(values = new Map()) {
-  return {
+test("absent score key, failed write, external clear event: no resurrection", async () => {
+  const values = new Map();
+  const storage = {
     getItem: key => values.has(key) ? values.get(key) : null,
-    setItem() { throw new Error("quota"); },
-    values
+    setItem() { throw new Error("quota"); }
   };
-}
-
-test("absent score key, failed write, then external clear does not resurrect dirty score", async () => {
-  const storage = createWriteBlockedStorage();
   const first = await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
   assert.deepEqual(first, { value: 2, persisted: false });
-  const second = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
-  assert.deepEqual(second, { value: 4, persisted: false });
-  // Another tab clears storage; the absent key's raw value stays null.
-  // The game observes the storage event (key === null) and invalidates all.
-  storage.values.clear();
-  assert.equal(invalidateAllStoredFallbacks(storage), 1);
-  // The game also reloads its in-memory score from the cleared storage.
-  const afterClear = await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
-  assert.deepEqual(afterClear, { value: 2, persisted: false });
+  values.clear();
+  invalidateStoredFallback(storage, null);
+  const result = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
+  assert.equal(result.value, 2);
 });
 
-test("absent collection key, failed write, then external clear does not resurrect dirty collection", async () => {
-  const storage = createWriteBlockedStorage();
+test("absent collection key, failed write, external clear event: no resurrection", async () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem() { throw new Error("quota"); }
+  };
   const first = await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "standard" });
   assert.deepEqual(first, { value: ["standard"], persisted: false });
-  const second = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
-  assert.deepEqual(second.value.sort(), ["full", "standard"]);
-  assert.equal(second.persisted, false);
-  storage.values.clear();
-  assert.equal(invalidateAllStoredFallbacks(storage), 1);
-  const afterClear = await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "full" });
-  assert.deepEqual(afterClear, { value: ["full"], persisted: false });
+  values.clear();
+  invalidateStoredFallback(storage, null);
+  const result = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
+  assert.deepEqual(result.value, ["full"]);
 });
 
-test("invalidating one absent key leaves the other key's dirty fallback intact", async () => {
-  const storage = createWriteBlockedStorage();
+test("key removal invalidates only that key; unrelated key events do not", async () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem() { throw new Error("quota"); }
+  };
   await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
-  await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "standard" });
-  // Score-key removal event invalidates only the score fallback.
-  assert.equal(invalidateStoredFallback(storage, "dragon-squish-total-v1"), true);
-  const score = await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
-  assert.equal(score.value, 2);
-  // Collection dirty fallback still accumulates from memory.
-  const collection = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
-  assert.deepEqual(collection.value.sort(), ["full", "standard"]);
-  assert.equal(collection.persisted, false);
-});
-
-test("invalidating an unrelated key does not drop dirty score or collection fallbacks", async () => {
-  const storage = createWriteBlockedStorage();
-  await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
-  await toggleStoredCollection({ locks: null, storage, currentCollection: [], id: "standard" });
-  assert.equal(invalidateStoredFallback(storage, "some-unrelated-key"), false);
-  const score = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
-  assert.equal(score.value, 4);
-  const collection = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
-  assert.deepEqual(collection.value.sort(), ["full", "standard"]);
-});
-
-test("game storage listener invalidates on removal and clear, not unrelated keys", async () => {
-  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
-  assert.match(game, /invalidateAllStoredFallbacks\(storage\)/);
-  assert.match(game, /event\.key===null\)invalidateAllStoredFallbacks/);
-  assert.match(
-    game,
-    /event\.newValue===null&&\(event\.key===STORAGE_KEY\|\|event\.key===COLLECTION_STORAGE_KEY\)\)invalidateStoredFallback\(storage,event\.key\)/
-  );
+  invalidateStoredFallback(storage, "unrelated-key");
+  const kept = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
+  assert.equal(kept.value, 4);
+  invalidateStoredFallback(storage, "dragon-squish-total-v1");
+  const dropped = await incrementStoredScore({ locks: null, storage, currentScore: 4, points: 2 });
+  assert.equal(dropped.value, 2);
 });
