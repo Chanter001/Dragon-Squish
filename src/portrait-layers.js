@@ -49,7 +49,9 @@ export function validatePortraitLayerManifest(manifest) {
       errors.push(`Bone ${String(bone)} does not share the master canvas dimensions.`);
     }
     if (!Number.isInteger(zIndex)) errors.push(`Bone ${String(bone)} must declare an integer zIndex.`);
-    else if (zOrders.has(zIndex)) errors.push(`Duplicate zIndex: ${zIndex}`);
+    else if (zIndex < 0 || zIndex >= DRAGON_GIRL_SKELETON.length) {
+      errors.push(`Bone ${String(bone)} zIndex must be between 0 and ${DRAGON_GIRL_SKELETON.length - 1}; the facial overlay reserves zIndex 1000.`);
+    } else if (zOrders.has(zIndex)) errors.push(`Duplicate zIndex: ${zIndex}`);
     else zOrders.add(zIndex);
 
     if (!Number.isInteger(pivotX) || !Number.isInteger(pivotY)) {
