@@ -207,3 +207,14 @@ test("root is a non-drawing anchor and never requires a visible selection", () =
   assert.match(html, /current!==\"root\"&&!s\.polygons\.length/);
   assert.match(html, /全透明 root\.png（非绘制锚点）/);
 });
+
+
+test("workbench constrains every layer zIndex to the runtime-safe 0–34 range", () => {
+  assert.match(html, /id="zIndex" type="number" min="0" max="34" step="1"/);
+  assert.match(html, /function hasValidZOrder\(layers\)/);
+  assert.match(html, /layer\.zIndex>=0&&layer\.zIndex<bones\.length/);
+  assert.match(html, /35 层 Z 顺序必须是 0–34 的唯一整数/);
+  assert.match(html, /validZOrder=hasValidZOrder\(layers\)/);
+  assert.match(html, /if\(!hasValidZOrder\(layers\)\)/);
+  assert.match(html, /z-index-out-of-range/);
+});
