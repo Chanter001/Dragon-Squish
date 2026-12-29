@@ -40,15 +40,28 @@ function readActualSnapshot(storage,keyList){
   catch{return null;}
 }
 
+const PROBE_KEY_MAX_ATTEMPTS = 8;
+function probeToken() {
+  try {
+    const uuid = globalThis.crypto?.randomUUID?.();
+    if (uuid) return uuid;
+  } catch { /* fall through to the non-crypto token below */ }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 /**
  * Non-destructive persistence probe for one save key. A successful getItem
  * only proves readability, so also write a unique, namespaced probe key
- * (never a save key, never overwriting an existing probe), read it back
- * verbatim, then remove it and verify it is gone. Each save field is probed
- * separately, so total / best-round / collection availability stay
- * independent. `available` is only true when read, write+read-back and
- * cleanup all verifiably succeeded; a cleanup failure is reported as not
- * fully available even though the write itself worked.
+ * (never a save key), read it back verbatim, then remove it and verify it
+ * is gone. Before writing, the candidate probe key is confirmed absent: an
+ * occupied candidate is never overwritten or removed, a fresh token is
+ * tried instead, and after a bounded number of collisions (or if occupancy
+ * cannot be verified) the probe fails closed as unavailable without
+ * touching any existing key. Each save field is probed separately, so
+ * total / best-round / collection availability stay independent.
+ * `available` is only true when read, write+read-back and cleanup all
+ * verifiably succeeded; a cleanup failure is reported as not fully
+ * available even though the write itself worked.
  */
 export function probeStoragePersistence(storage, key) {
   const result = { available: false, readable: false, writable: false, cleanupSucceeded: null };
@@ -59,9 +72,27 @@ export function probeStoragePersistence(storage, key) {
   } catch {
     return result;
   }
-  const token = globalThis.crypto?.randomUUID?.() ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  const probeKey = `dragon-squish-storage-probe-v1:${key}:${token}`;
+  let token = null;
+  let probeKey = null;
+  for (let attempt = 0; attempt < PROBE_KEY_MAX_ATTEMPTS; attempt++) {
+    const candidateToken = probeToken();
+    const candidateKey = `dragon-squish-storage-probe-v1:${key}:${candidateToken}`;
+    let existing;
+    try {
+      existing = storage.getItem(candidateKey);
+    } catch {
+      // Occupancy cannot be verified, so writing might overwrite an
+      // existing key: fail closed without writing or removing anything.
+      return result;
+    }
+    if (existing === null) {
+      token = candidateToken;
+      probeKey = candidateKey;
+      break;
+    }
+    // Occupied: leave that key exactly as found and try a fresh token.
+  }
+  if (probeKey === null) return result;
   try {
     storage.setItem(probeKey, token);
     result.writable = storage.getItem(probeKey) === token;
@@ -109,9 +140,11 @@ export function restoreSaveData(storage, merged, keys = {}) {
   try {
     snapshot = keyList.map(key => [key, storage.getItem(key)]);
   } catch {
+    // A readable key is not necessarily persistable: report each field from
+    // its own write probe's `available`, never from a bare getItem, and
+    // fail closed (false) whenever the probe cannot prove persistence.
     keyList.forEach((key, index) => {
-      try { storage.getItem(key); persistence[fields[index]] = true; }
-      catch { persistence[fields[index]] = false; }
+      persistence[fields[index]] = probeStoragePersistence(storage, key).available;
     });
     return { ok: false, attempted: false, rollbackSucceeded: false, state: null, persistence, error: "无法读取当前存档，未执行导入。" };
   }

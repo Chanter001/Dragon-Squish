@@ -105,12 +105,125 @@ test("restore reports the three persistence states separately, unattempted stays
 });
 
 test("restore snapshot failure probes each key separately", () => {
- const storage={getItem(key){if(key==="dragon-squish-collection-v1")throw Error("blocked");return null},
-  setItem(){throw Error("must not write")}};
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+ const writes=[];
+ const storage={
+  getItem(key){if(key==="dragon-squish-collection-v1")throw Error("blocked");
+   return data.has(key)?data.get(key):null},
+  setItem(key,value){writes.push(key);
+   if(!key.startsWith("dragon-squish-storage-probe-v1:"))throw Error("must not write a save key");
+   data.set(key,value)},
+  removeItem:key=>data.delete(key)
+ };
  const result=restoreSaveData(storage,{totalScore:1,bestRoundScore:1,collection:[]});
  assert.equal(result.ok,false);
  assert.equal(result.attempted,false);
+ // total/best earn true from their own successful write probes; the
+ // unreadable collection field fails closed. No save key was written and
+ // no probe key is left behind.
  assert.deepEqual(result.persistence,{totalScore:true,bestRoundScore:true,collection:false});
+ assert.ok(writes.length>0&&writes.every(key=>key.startsWith("dragon-squish-storage-probe-v1:")));
+ assert.deepEqual([...data],[["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+});
+
+test("restore snapshot failure does not report readable-but-unwritable fields as persistable", () => {
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+ const writes=[];
+ const storage={
+  // total/best getItem succeeds; only the collection read breaks the snapshot.
+  getItem(key){if(key==="dragon-squish-collection-v1")throw Error("blocked");
+   return data.has(key)?data.get(key):null},
+  setItem(key){writes.push(key);throw Error("read-only")},
+  removeItem:key=>data.delete(key)
+ };
+ const result=restoreSaveData(storage,{totalScore:1,bestRoundScore:1,collection:[]});
+ assert.equal(result.ok,false);
+ assert.equal(result.attempted,false);
+ // Readability alone must not be dressed up as persistence: every field
+ // whose write probe was refused (or could not even read) is false.
+ assert.deepEqual(result.persistence,{totalScore:false,bestRoundScore:false,collection:false});
+ assert.ok(writes.every(key=>key.startsWith("dragon-squish-storage-probe-v1:")));
+ assert.deepEqual([...data],[["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+});
+
+test("restore snapshot failure reports each field from its own probe result", () => {
+ const data=new Map([["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+ let collectionReads=0;
+ const writes=[];
+ const storage={
+  getItem(key){
+   // Only the snapshot read of the collection fails; its later probe read works.
+   if(key==="dragon-squish-collection-v1"&&++collectionReads===1)throw Error("transient");
+   return data.has(key)?data.get(key):null},
+  setItem(key,value){writes.push(key);
+   if(!key.startsWith("dragon-squish-storage-probe-v1:"))throw Error("must not write a save key");
+   if(key.includes(":dragon-squish-best-round-v1:"))throw Error("quota");
+   data.set(key,value)},
+  removeItem:key=>data.delete(key)
+ };
+ const result=restoreSaveData(storage,{totalScore:1,bestRoundScore:1,collection:[]});
+ assert.equal(result.ok,false);
+ assert.equal(result.attempted,false);
+ // Three independent probe outcomes: total and collection fully available,
+ // best-round readable but its probe write was refused.
+ assert.deepEqual(result.persistence,{totalScore:true,bestRoundScore:false,collection:true});
+ assert.ok(writes.every(key=>key.startsWith("dragon-squish-storage-probe-v1:")));
+ assert.deepEqual([...data],[["dragon-squish-total-v1","12"],["dragon-squish-best-round-v1","7"],["dragon-squish-collection-v1","[]"]]);
+});
+
+test("probe retries with a fresh token when the first probe key already exists", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const checkedProbeKeys=[];
+ const writes=[];
+ const removals=[];
+ let firstProbeKey=null;
+ const storage={
+  getItem(key){
+   if(key.startsWith("dragon-squish-storage-probe-v1:")){
+    if(firstProbeKey===null){firstProbeKey=key;data.set(key,"keep-me");}
+    if(!checkedProbeKeys.includes(key))checkedProbeKeys.push(key);
+   }
+   return data.has(key)?data.get(key):null},
+  setItem(key,value){writes.push(key);data.set(key,value)},
+  removeItem(key){removals.push(key);data.delete(key)}
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ assert.deepEqual(result,{available:true,readable:true,writable:true,cleanupSucceeded:true});
+ // The occupied first candidate was neither overwritten nor removed; the
+ // probe moved on to a different token and cleaned only its own key up.
+ assert.equal(checkedProbeKeys.length,2);
+ assert.notEqual(checkedProbeKeys[1],firstProbeKey);
+ assert.deepEqual(writes,[checkedProbeKeys[1]]);
+ assert.deepEqual(removals,[checkedProbeKeys[1]]);
+ assert.equal(data.get(firstProbeKey),"keep-me");
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+ assert.equal(data.size,2);
+});
+
+test("probe fails closed after bounded probe-key collisions without touching existing keys", () => {
+ const data=new Map([["dragon-squish-total-v1","12"]]);
+ const checkedProbeKeys=[];
+ const writes=[];
+ const removals=[];
+ const storage={
+  getItem(key){
+   if(key.startsWith("dragon-squish-storage-probe-v1:")&&!data.has(key)){
+    checkedProbeKeys.push(key);data.set(key,"occupied");
+   }
+   return data.has(key)?data.get(key):null},
+  setItem(key,value){writes.push(key);data.set(key,value)},
+  removeItem(key){removals.push(key);data.delete(key)}
+ };
+ const result=probeStoragePersistence(storage,"dragon-squish-total-v1");
+ // Every candidate collided, so availability is honestly false and nothing
+ // was written or removed: neither the save nor any existing key changed.
+ assert.deepEqual(result,{available:false,readable:true,writable:false,cleanupSucceeded:null});
+ assert.equal(checkedProbeKeys.length,8);
+ assert.equal(new Set(checkedProbeKeys).size,8);
+ assert.deepEqual(writes,[]);
+ assert.deepEqual(removals,[]);
+ assert.equal(data.get("dragon-squish-total-v1"),"12");
+ assert.ok(checkedProbeKeys.every(key=>data.get(key)==="occupied"));
 });
 
 test("restore rolls back a write that took effect and then threw", () => {
