@@ -80,8 +80,13 @@ export function invalidateAllStoredFallbacks(storage) {
 }
 
 // Cross-tab storage-event handling, extracted from game.js so the exact
-// listener logic is behaviorally testable. Behavior is unchanged:
-// - events from a different storageArea are ignored entirely;
+// listener logic is behaviorally testable:
+// - events carrying a storageArea other than the observed storage are
+//   ignored entirely, including when storage access failed and storage is
+//   null: identity cannot be established then, so an unverifiable area must
+//   neither invalidate the no-storage fallback nor fire refresh callbacks
+//   that would re-read unavailable storage and display defaults. Events
+//   with no storageArea (synthetic/legacy) still apply;
 // - a full clear (key === null) invalidates every fallback and refreshes
 //   both score and collection;
 // - removal (newValue === null) of the score/collection key invalidates
@@ -91,7 +96,7 @@ export function invalidateAllStoredFallbacks(storage) {
 export function createStorageEventHandler({ storage, scoreKey = SCORE_STORAGE_KEY, collectionKey = COLLECTION_STORAGE_KEY, onScore, onCollection }) {
   return function handleStorageEvent(event) {
     if (!event) return;
-    if (event.storageArea && storage && event.storageArea !== storage) return;
+    if (event.storageArea && event.storageArea !== storage) return;
     if (event.key === null) invalidateAllStoredFallbacks(storage);
     else if (event.newValue === null && (event.key === scoreKey || event.key === collectionKey)) {
       invalidateStoredFallback(storage, event.key);
