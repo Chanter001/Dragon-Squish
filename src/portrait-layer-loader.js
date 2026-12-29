@@ -31,17 +31,33 @@ export async function loadPortraitLayers({
   if (!master) return { mounted: false, reason: "master-portrait-missing" };
 
   const ordered = [...manifest.layers].sort((a, b) => a.zIndex - b.zIndex);
-  const decoded = await Promise.all(ordered.map(layer => new Promise(resolve => {
-    try {
-      const image = new ImageCtor();
-      image.onload = () => resolve({ layer, image });
-      image.onerror = () => resolve(null);
-      image.src = layer.src;
-      if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
-    } catch {
-      resolve(null);
-    }
-  })));
+  // Layers may ship as .png.b64 text transport (the GitHub connector cannot
+  // push binary PNGs). Decode those to a PNG data URL before mounting; any
+  // fetch/decode failure keeps the fallback master portrait visible.
+  const resolveLayerSrc = async (layer) => {
+    if (!layer.src.endsWith(".png.b64")) return layer.src;
+    const response = await fetchImpl(layer.src, { cache: "no-cache" });
+    if (!response.ok || typeof response.text !== "function") return null;
+    const encoded = (await response.text()).replace(/\s+/g, "");
+    if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
+    return "data:image/png;base64," + encoded;
+  };
+  const decoded = await Promise.all(ordered.map(async layer => {
+    let src;
+    try { src = await resolveLayerSrc(layer); } catch { return null; }
+    if (!src) return null;
+    return new Promise(resolve => {
+      try {
+        const image = new ImageCtor();
+        image.onload = () => resolve({ layer, image });
+        image.onerror = () => resolve(null);
+        image.src = src;
+        if (image.complete && image.naturalWidth > 0) resolve({ layer, image });
+      } catch {
+        resolve(null);
+      }
+    });
+  }));
   if (decoded.some(item => !item)) {
     return { mounted: false, reason: "layer-load-failed" };
   }
@@ -61,6 +77,7 @@ export async function loadPortraitLayers({
       image.alt = "";
       image.draggable = false;
       image.dataset.bone = layer.bone;
+      if (layer.placeholder) image.dataset.placeholder = "v1";
       image.className = "portrait-bone-layer";
       image.style.position = "absolute";
       image.style.inset = "0";
