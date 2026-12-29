@@ -87,6 +87,9 @@ try{
       const toggle=page.locator('[aria-label="'+item.label+'"]');
       if(item.label===bone+" 可见")await toggle.check();else await toggle.uncheck();
     }
+    // ear-left is imported after the snapshot, so it is not in the loop above.
+    const targetToggle=page.locator('[aria-label="'+bone+' 可见"]');
+    if(await targetToggle.count())await targetToggle.check();
   };
   const stage73RestoreVisibility=async()=>{
     for(const item of stage73Visibility){
