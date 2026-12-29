@@ -318,6 +318,56 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator('[aria-label="root 可见"]').uncheck();
   assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"root visibility fixture should be hidden before backup");
+  // Stage 68 (runs before ZIP imports): direct PNG import must allocate the new URL before releasing the old layer;
+  // on failure it preserves the old layer, closes the new bitmap, and the batch continues.
+  await page.evaluate(()=>{
+    window.__stage68Audit={decoded:0,closed:0,created:[],revoked:[],createCalls:0};
+    window.__stage68OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage68OriginalCreate=URL.createObjectURL;window.__stage68OriginalRevoke=URL.revokeObjectURL;
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage68OriginalCreateImageBitmap.call(this,source,...args);
+      if(source instanceof Blob){
+        window.__stage68Audit.decoded++;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage68Audit.closed++;close();};
+      }
+      return bitmap;
+    };
+    URL.createObjectURL=function(value){
+      window.__stage68Audit.createCalls++;
+      if(window.__stage68Audit.createCalls===1)throw new Error("Stage68 injected object URL allocation failure");
+      const url=window.__stage68OriginalCreate.call(this,value);
+      window.__stage68Audit.created.push(url);return url;
+    };
+    URL.revokeObjectURL=function(url){window.__stage68Audit.revoked.push(url);return window.__stage68OriginalRevoke.call(this,url);};
+  });
+  await page.locator("#layer-files").setInputFiles([
+    {name:"root.png",mimeType:"image/png",buffer:blue},
+    {name:"spine.png",mimeType:"image/png",buffer:blue}
+  ]);
+  await page.waitForFunction(()=>{const text=document.querySelector("#notice")?.textContent||"";return text.includes("成功导入 1 层")&&text.includes("root.png");},{timeout:10000});
+  const stage68Notice=await page.locator("#notice").innerText();
+  const stage68Audit=await page.evaluate(()=>{
+    window.createImageBitmap=window.__stage68OriginalCreateImageBitmap;
+    URL.createObjectURL=window.__stage68OriginalCreate;URL.revokeObjectURL=window.__stage68OriginalRevoke;
+    return window.__stage68Audit;
+  });
+  assert.match(stage68Notice,/root\.png（无法分配图层资源）/,"direct-import allocation failure must be recorded as an ignored file, not abort the batch; notice: "+stage68Notice);
+  assert.equal(stage68Audit.decoded,2,"batch must continue decoding the next file after allocation failure");
+  assert.equal(stage68Audit.closed,1,"only the failed replacement bitmap must close; the successful spine bitmap stays live");
+  assert.equal(stage68Audit.created.length,1,"the next batch file must still allocate its object URL");
+  assert.equal(stage68Audit.revoked.length,1,"only the replaced spine layer URL must be revoked; the preserved root URL must not be revoked");
+  assert.equal(await page.locator("#selected-name").innerText(),"spine","batch must recover and select the successfully imported spine layer");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","direct-import allocation failure must preserve all 35 layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"direct-import allocation failure must preserve hidden root visibility");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","direct-import allocation failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","direct-import allocation failure must preserve root pivot Y");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),true,"direct-import allocation failure must preserve root pivot review state");
+  // Restore spine to its original red fixture for subsequent stages.
+  await page.locator("#layer-files").setInputFiles({name:"spine.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
   const zipPromise=page.waitForEvent("download");
   await page.locator("#export-zip").click();
   const zipDownload=await zipPromise,zipPath=await zipDownload.path();
@@ -599,6 +649,47 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   assert.equal(await page.locator("#pivot-x").inputValue(),"123","late PNG decode failure must preserve root pivot X");
   assert.equal(await page.locator("#pivot-y").inputValue(),"456","late PNG decode failure must preserve root pivot Y");
+  // Stage 67: ZIP staging must close the just-decoded bitmap when object-URL allocation throws,
+  // revoke/close every earlier staged resource, and preserve the live session.
+  await page.evaluate(()=>{
+    window.__stage67Audit={decoded:0,closed:0,created:[],revoked:[],createCalls:0};
+    window.__stage67OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage67OriginalCreate=URL.createObjectURL;window.__stage67OriginalRevoke=URL.revokeObjectURL;
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage67OriginalCreateImageBitmap.call(this,source,...args);
+      if(source instanceof Blob){
+        window.__stage67Audit.decoded++;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage67Audit.closed++;close();};
+      }
+      return bitmap;
+    };
+    URL.createObjectURL=function(value){
+      window.__stage67Audit.createCalls++;
+      if(window.__stage67Audit.createCalls===3)throw new Error("Stage67 injected object URL allocation failure");
+      const url=window.__stage67OriginalCreate.call(this,value);
+      window.__stage67Audit.created.push(url);return url;
+    };
+    URL.revokeObjectURL=function(url){window.__stage67Audit.revoked.push(url);return window.__stage67OriginalRevoke.call(this,url);};
+  });
+  await page.locator("#import-zip").setInputFiles({name:"object-url-allocation-failure.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：Stage67 injected object URL allocation failure"),{timeout:10000});
+  const stage67Audit=await page.evaluate(()=>{
+    window.createImageBitmap=window.__stage67OriginalCreateImageBitmap;
+    URL.createObjectURL=window.__stage67OriginalCreate;URL.revokeObjectURL=window.__stage67OriginalRevoke;
+    return window.__stage67Audit;
+  });
+  assert.equal(stage67Audit.decoded,3,"object-URL failure fixture must decode two staged layers plus the current layer");
+  assert.equal(stage67Audit.created.length,2,"two staged layers should allocate object URLs before the injected failure");
+  assert.deepEqual(stage67Audit.revoked,stage67Audit.created,"every earlier staged object URL must be revoked after allocation failure");
+  assert.equal(stage67Audit.closed,3,"both staged bitmaps and the just-decoded current bitmap must close after allocation failure");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","ZIP allocation failure must preserve the live 35-layer session");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"ZIP allocation failure must preserve hidden root visibility");
+  await page.getByRole("button",{name:"pelvis",exact:true}).click();
+  assert.equal(await page.locator("#layer-opacity").inputValue(),"35","ZIP allocation failure must preserve pelvis opacity");
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","ZIP allocation failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","ZIP allocation failure must preserve root pivot Y");
   // A corrupted central-directory CRC must be rejected without partially replacing the restored 35-layer session.
   const corruptedZip=Buffer.from(zip);
   corruptedZip.writeUInt32LE((corruptedZip.readUInt32LE(centralOffset+16)^0xffffffff)>>>0,centralOffset+16);
