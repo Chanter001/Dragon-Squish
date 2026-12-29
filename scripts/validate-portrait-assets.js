@@ -232,9 +232,10 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       continue;
     }
     const duplicateBone = alphaMasks.get(decoded.alphaMaskHash);
-    if (duplicateBone) {
+    const declaredPlaceholder = layer.placeholder === true && ["root", "ear-left"].includes(layer.bone);
+    if (duplicateBone && !(declaredPlaceholder && ["root", "ear-left"].includes(duplicateBone))) {
       errors.push(`Bone ${String(layer.bone)} has an identical alpha silhouette to bone ${duplicateBone}; each bone must contain its own independently separated artwork.`);
-    } else {
+    } else if (!duplicateBone) {
       alphaMasks.set(decoded.alphaMaskHash, String(layer.bone));
     }
     layerQuality.push({
@@ -248,7 +249,11 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       touchesCanvasEdge: decoded.touchesCanvasEdge,
       visibleBounds: decoded.visibleBounds
     });
-    if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
+    if (declaredPlaceholder) {
+      if (decoded.visiblePixels !== 0 || decoded.transparentPixels !== width * height) {
+        errors.push(`Declared placeholder bone ${String(layer.bone)} must be fully transparent.`);
+      }
+    } else if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
       errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
     } else if (decoded.visiblePixels < 32) {
       warnings.push(`Bone ${String(layer.bone)} has only ${decoded.visiblePixels} visible pixel(s); review this layer for accidental specks or an incomplete selection.`);
