@@ -2,7 +2,7 @@ import { CharacterAnimationController } from "./animation.js";
 import { ROUND_SECONDS, POINTS_PER_TAP, createRound, applyRoundTap, getRoundSecondsLeft } from "./round-rules.js";
 import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgressDetails } from "./rewards.js";
-import { readTotalScore, parseTotalScore } from "./score-store.js";
+import { readTotalScore, parseTotalScore, saveTotalScore as persistTotalScore } from "./score-store.js";
 import { readBestRoundScore, saveBestRoundScore } from "./best-round-store.js";
 import { readCollection, saveCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
 import { createSaveBackup, parseSaveBackup, mergeSaveBackup } from "./save-data.js";
@@ -29,7 +29,7 @@ let roundScore=0,totalScore=loadTotalScore(),bestRoundScore=readBestRoundScore(s
 let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 let collection=readCollection(storage);
 function loadTotalScore(){return readTotalScore(storage,STORAGE_KEY)}
-function saveTotalScore(){try{storage.setItem(STORAGE_KEY,String(totalScore))}catch{showToast("浏览器无法保存进度，请勿清理网页数据")}}
+function saveTotalScore(){const result=persistTotalScore(storage,totalScore,STORAGE_KEY);if(result.ok)totalScore=result.score;else showToast("浏览器无法保存进度，请勿清理网页数据")}
 function showToast(message){ui.toast.textContent=message;ui.toast.classList.add("show");clearTimeout(toastId);toastId=setTimeout(()=>ui.toast.classList.remove("show"),2400)}
 function openRewardDetails(id){
   const reward=REWARDS.find(item=>item.id===id);
@@ -102,7 +102,7 @@ function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).m
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards();renderCollection()}
 // Keep progress consistent when the same game is open in another tab.
 window.addEventListener("storage",event=>{
-  if(event.key===STORAGE_KEY||event.key===null){totalScore=parseTotalScore(event.newValue);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
+  if(event.key===STORAGE_KEY||event.key===null){totalScore=Math.max(totalScore,parseTotalScore(event.newValue));lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);render();}
   if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });
