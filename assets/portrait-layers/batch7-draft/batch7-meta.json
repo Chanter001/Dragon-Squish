@@ -14,8 +14,16 @@
    627,
    627
   ],
-  "pivot_reviewed": false,
-  "z_order": 0
+  "pivot_reviewed": true,
+  "z_order": 0,
+  "pivot_status": "reviewed",
+  "pivot_basis": "canvas center technical anchor",
+  "pivot_alpha_distance_px": null,
+  "status": "technical-anchor",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/root.png",
+  "zIndex": 0
  },
  "tail-tip": {
   "file": "tail-tip.png",
@@ -24,21 +32,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 59603,
-  "sha256": "738adc9086ed5f9ddf2f6d7f8b06c2d6682c5598f49c073796c0476c61f98ccf",
-  "visible_px": 18928,
+  "bytes": 66080,
+  "sha256": "5945932a7a8420cc21fde40d1a495e1a4826d483f4bb9b29ee9a38466eab52ab",
+  "visible_px": 21762,
   "alpha_bbox": [
    192,
-   925,
-   381,
-   1120
+   915,
+   390,
+   1119
   ],
   "pivot_candidate": [
    340,
    980
   ],
   "pivot_reviewed": false,
-  "z_order": 1
+  "z_order": 1,
+  "pivot_status": "blocked",
+  "pivot_basis": "tail segment joint inferred",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "tail joint hidden overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2834
+   }
+  ],
+  "closure_changed_px": 2834,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/tail-tip.png",
+  "zIndex": 1
  },
  "wing-left": {
   "file": "wing-left.png",
@@ -47,21 +69,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 118912,
-  "sha256": "55d3e6852cd3490d6be0bb5bc6e517f01b6887d7960174bfb49f1ccc97f6f199",
-  "visible_px": 46631,
+  "bytes": 129017,
+  "sha256": "67da9df88547b57fab98bd354f7896715e779acdb24316eb868a14325d47ce06",
+  "visible_px": 50124,
   "alpha_bbox": [
    202,
-   355,
-   541,
-   710
+   351,
+   544,
+   709
   ],
   "pivot_candidate": [
    500,
    400
   ],
   "pivot_reviewed": false,
-  "z_order": 2
+  "z_order": 2,
+  "pivot_status": "blocked",
+  "pivot_basis": "wing root behind back/hair",
+  "pivot_alpha_distance_px": 18.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wing root overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 3493
+   }
+  ],
+  "closure_changed_px": 3493,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/wing-left.png",
+  "zIndex": 2
  },
  "wing-right": {
   "file": "wing-right.png",
@@ -70,21 +106,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 106182,
-  "sha256": "b6dc0926bec58483526ba92c9cb8cd5e3bcf40ade3a31f65d7b7967a2e832f57",
-  "visible_px": 41582,
+  "bytes": 113256,
+  "sha256": "34fe12a9400259d1f1efee508162a855c4f5d357358ab14ea3d453e58cffe4ef",
+  "visible_px": 44497,
   "alpha_bbox": [
-   747,
-   348,
-   1074,
-   685
+   743,
+   344,
+   1073,
+   684
   ],
   "pivot_candidate": [
    760,
    400
   ],
   "pivot_reviewed": false,
-  "z_order": 3
+  "z_order": 3,
+  "pivot_status": "blocked",
+  "pivot_basis": "wing root behind sleeve/back",
+  "pivot_alpha_distance_px": 4.5,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wing root overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2915
+   }
+  ],
+  "closure_changed_px": 2915,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/wing-right.png",
+  "zIndex": 3
  },
  "hair-back": {
   "file": "hair-back.png",
@@ -99,15 +149,23 @@
   "alpha_bbox": [
    398,
    45,
-   822,
-   453
+   821,
+   452
   ],
   "pivot_candidate": [
    585,
    95
   ],
   "pivot_reviewed": false,
-  "z_order": 4
+  "z_order": 4,
+  "pivot_status": "blocked",
+  "pivot_basis": "scalp crown root",
+  "pivot_alpha_distance_px": 6.0,
+  "status": "candidate",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hair-back.png",
+  "zIndex": 4
  },
  "tail-mid": {
   "file": "tail-mid.png",
@@ -116,21 +174,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 78078,
-  "sha256": "b649d6df92daf135583554a835f48c7fbd0c27bff0dff3b6304dd81db5674c59",
-  "visible_px": 29435,
+  "bytes": 88357,
+  "sha256": "bfca611eb6320933fec9b52b2cda4c431d5d10a99ec62383f048c36c942a0c69",
+  "visible_px": 33706,
   "alpha_bbox": [
-   853,
-   800,
-   1050,
-   1057
+   843,
+   790,
+   1049,
+   1066
   ],
   "pivot_candidate": [
    980,
    850
   ],
   "pivot_reviewed": false,
-  "z_order": 5
+  "z_order": 5,
+  "pivot_status": "blocked",
+  "pivot_basis": "tail segment joint inferred",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "tail joint hidden overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 4271
+   }
+  ],
+  "closure_changed_px": 4271,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/tail-mid.png",
+  "zIndex": 5
  },
  "tail-base": {
   "file": "tail-base.png",
@@ -139,21 +211,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 108144,
-  "sha256": "f5a475550fe921233d9bb3031338ed30ea0885df45314ed963c2a044ea51d1ea",
-  "visible_px": 42321,
+  "bytes": 119783,
+  "sha256": "ec382d5c279e37946e87b745c2fecaf131f2f0d24da19fb23484adbe66c6a72a",
+  "visible_px": 48004,
   "alpha_bbox": [
-   795,
-   553,
-   1042,
-   851
+   785,
+   543,
+   1043,
+   860
   ],
   "pivot_candidate": [
    850,
    620
   ],
   "pivot_reviewed": false,
-  "z_order": 6
+  "z_order": 6,
+  "pivot_status": "blocked",
+  "pivot_basis": "tail root hidden behind skirt",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "tail joint hidden overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 5683
+   }
+  ],
+  "closure_changed_px": 5683,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/tail-base.png",
+  "zIndex": 6
  },
  "leg-left": {
   "file": "leg-left.png",
@@ -162,21 +248,51 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 17331,
-  "sha256": "b4bae196ee9bc2534a47273db0d15af5de9a2685f1b9aa05748a3467f91be110",
-  "visible_px": 6124,
+  "bytes": 37264,
+  "sha256": "e21662546e43222f5f57b469a917a33c5f091e5a7860f234a4058e315724ea1c",
+  "visible_px": 14576,
   "alpha_bbox": [
-   534,
-   645,
-   591,
-   836
+   531,
+   536,
+   594,
+   838
   ],
   "pivot_candidate": [
-   560,
-   680
+   565,
+   565
   ],
   "pivot_reviewed": false,
-  "z_order": 7
+  "z_order": 7,
+  "pivot_status": "blocked",
+  "pivot_basis": "hip hidden under skirt",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "hidden thigh under skirt to pelvis",
+    "method": "conservative capsule repaint, inferred not in master",
+    "added_px": 6226,
+    "segment": [
+     [
+      565,
+      565
+     ],
+     [
+      562,
+      690
+     ]
+    ],
+    "width": 52
+   },
+   {
+    "region": "knee joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2226
+   }
+  ],
+  "closure_changed_px": 8452,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/leg-left.png",
+  "zIndex": 7
  },
  "shin-left": {
   "file": "shin-left.png",
@@ -185,21 +301,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 18109,
-  "sha256": "b727b636f3e6a9d5309d43abfc97fec195bce463c8342fa14076f83222d8d727",
-  "visible_px": 4827,
+  "bytes": 23264,
+  "sha256": "3d9fcf6462799bf888484611a1d0c84ad91685623c6e3d5ecdf7762085413d9f",
+  "visible_px": 7440,
   "alpha_bbox": [
-   553,
-   827,
-   600,
-   1047
+   550,
+   824,
+   602,
+   1049
   ],
   "pivot_candidate": [
-   570,
-   850
+   575,
+   840
   ],
-  "pivot_reviewed": false,
-  "z_order": 8
+  "pivot_reviewed": true,
+  "z_order": 8,
+  "pivot_status": "reviewed",
+  "pivot_basis": "knee joint",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "knee joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2613
+   }
+  ],
+  "closure_changed_px": 2613,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/shin-left.png",
+  "zIndex": 8
  },
  "foot-left": {
   "file": "foot-left.png",
@@ -208,21 +338,46 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 31806,
-  "sha256": "59b0ae28203878c90be037cb4598578c6c4ba18e95225d810f8417d3af5851f5",
-  "visible_px": 10262,
+  "bytes": 35986,
+  "sha256": "496ea3ad571fc56e3a927c01a6d02b0961a784638e2588ced844c002aea43533",
+  "visible_px": 11705,
   "alpha_bbox": [
    505,
-   1032,
-   606,
-   1189
+   998,
+   605,
+   1188
   ],
   "pivot_candidate": [
    550,
-   1060
+   1045
   ],
-  "pivot_reviewed": false,
-  "z_order": 9
+  "pivot_reviewed": true,
+  "z_order": 9,
+  "pivot_status": "reviewed",
+  "pivot_basis": "ankle joint",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "hidden ankle/shoe top under shin/skirt",
+    "method": "conservative capsule repaint, inferred not in master",
+    "added_px": 1443,
+    "segment": [
+     [
+      550,
+      1015
+     ],
+     [
+      550,
+      1075
+     ]
+    ],
+    "width": 34
+   }
+  ],
+  "closure_changed_px": 1443,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/foot-left.png",
+  "zIndex": 9
  },
  "leg-right": {
   "file": "leg-right.png",
@@ -231,21 +386,51 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 34863,
-  "sha256": "83bd250fea38ea05b557a9fa573b54769e5df7d6aedeb7831e64c4771e13a781",
-  "visible_px": 11071,
+  "bytes": 52557,
+  "sha256": "25d240a60218e885f38393430c871dd492ae042fbd0f64194347e950946ccb7f",
+  "visible_px": 17872,
   "alpha_bbox": [
-   640,
-   495,
-   747,
-   695
+   637,
+   436,
+   749,
+   697
   ],
   "pivot_candidate": [
-   690,
-   540
+   688,
+   468
   ],
   "pivot_reviewed": false,
-  "z_order": 10
+  "z_order": 10,
+  "pivot_status": "blocked",
+  "pivot_basis": "hip hidden under skirt",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "hidden thigh under skirt to pelvis",
+    "method": "conservative capsule repaint, inferred not in master",
+    "added_px": 4265,
+    "segment": [
+     [
+      688,
+      468
+     ],
+     [
+      690,
+      580
+     ]
+    ],
+    "width": 58
+   },
+   {
+    "region": "knee joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2536
+   }
+  ],
+  "closure_changed_px": 6801,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/leg-right.png",
+  "zIndex": 10
  },
  "shin-right": {
   "file": "shin-right.png",
@@ -254,21 +439,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 28731,
-  "sha256": "8147d614c193927336143882cdf289a3799e952e64e7cdfdec4b6719c9145f0a",
-  "visible_px": 12174,
+  "bytes": 32696,
+  "sha256": "ea893e55f17e082650778cea5bfb657f6b79346dd31664036f26dc28ebe0504a",
+  "visible_px": 14218,
   "alpha_bbox": [
-   558,
-   823,
-   644,
-   1052
+   555,
+   820,
+   646,
+   1054
   ],
   "pivot_candidate": [
-   580,
-   845
+   600,
+   840
   ],
-  "pivot_reviewed": false,
-  "z_order": 11
+  "pivot_reviewed": true,
+  "z_order": 11,
+  "pivot_status": "reviewed",
+  "pivot_basis": "knee joint",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "knee joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2044
+   }
+  ],
+  "closure_changed_px": 2044,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/shin-right.png",
+  "zIndex": 11
  },
  "foot-right": {
   "file": "foot-right.png",
@@ -277,21 +476,46 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 40625,
-  "sha256": "9693c652bfcc8cd99f98c19650ac8ebdf570e58f9fe4fcd444d88a95ab03edcc",
-  "visible_px": 12986,
+  "bytes": 43439,
+  "sha256": "4dba99b50c3fe80b9f1bb6c71c154bc2370eb04f93c9847916fe5e6000db3359",
+  "visible_px": 14516,
   "alpha_bbox": [
    602,
-   1036,
-   721,
-   1253
+   998,
+   720,
+   1252
   ],
   "pivot_candidate": [
    660,
-   1060
+   1045
   ],
-  "pivot_reviewed": false,
-  "z_order": 12
+  "pivot_reviewed": true,
+  "z_order": 12,
+  "pivot_status": "reviewed",
+  "pivot_basis": "ankle joint",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "hidden ankle/shoe top under shin/skirt",
+    "method": "conservative capsule repaint, inferred not in master",
+    "added_px": 1530,
+    "segment": [
+     [
+      660,
+      1015
+     ],
+     [
+      660,
+      1075
+     ]
+    ],
+    "width": 34
+   }
+  ],
+  "closure_changed_px": 1530,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/foot-right.png",
+  "zIndex": 12
  },
  "skirt-left": {
   "file": "skirt-left.png",
@@ -300,21 +524,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 276291,
-  "sha256": "789374cc082f8144d3af0b7cef346cdfc2fc5a273938ee6120226b59e74ebbc9",
-  "visible_px": 132196,
+  "bytes": 276871,
+  "sha256": "32c371fdca46250675eb44a79b0c7707b7a8bfe88ae16cd6468fde6e92338e2b",
+  "visible_px": 132525,
   "alpha_bbox": [
    242,
    559,
-   582,
-   1191
+   581,
+   1190
   ],
   "pivot_candidate": [
    540,
    540
   ],
   "pivot_reviewed": false,
-  "z_order": 13
+  "z_order": 13,
+  "pivot_status": "blocked",
+  "pivot_basis": "waist attachment",
+  "pivot_alpha_distance_px": 23.6,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "center seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 329
+   }
+  ],
+  "closure_changed_px": 329,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/skirt-left.png",
+  "zIndex": 13
  },
  "skirt-right": {
   "file": "skirt-right.png",
@@ -323,21 +561,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 316549,
-  "sha256": "dfad32c1d7bce5713b6912fa0e9ef500d585d48a9c061e59f8b5bc98353b8c93",
-  "visible_px": 156247,
+  "bytes": 317101,
+  "sha256": "892ffe60f72bcd4ea761b045bfef41e40a400a564b513539e60d725011d1e5e5",
+  "visible_px": 156540,
   "alpha_bbox": [
-   559,
+   555,
    521,
-   1101,
-   1222
+   1100,
+   1221
   ],
   "pivot_candidate": [
    650,
    540
   ],
   "pivot_reviewed": false,
-  "z_order": 14
+  "z_order": 14,
+  "pivot_status": "blocked",
+  "pivot_basis": "waist attachment; pivot 63px from layer alpha, blocked",
+  "pivot_alpha_distance_px": 62.6,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "center seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 293
+   }
+  ],
+  "closure_changed_px": 293,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/skirt-right.png",
+  "zIndex": 14
  },
  "pelvis": {
   "file": "pelvis.png",
@@ -346,21 +598,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 66324,
-  "sha256": "16c91fa0b97cca1f70948636a512eecf9f7299a509b139de6f2f707eda6928ff",
-  "visible_px": 23761,
+  "bytes": 72582,
+  "sha256": "9c8f4745eb14dbf5f81dabe9afcdb4e55419bed3ad1aabd7d7d18ca7d09ef11b",
+  "visible_px": 26211,
   "alpha_bbox": [
-   515,
-   475,
-   770,
-   611
+   512,
+   472,
+   772,
+   613
   ],
   "pivot_candidate": [
    625,
    530
   ],
   "pivot_reviewed": false,
-  "z_order": 15
+  "z_order": 15,
+  "pivot_status": "blocked",
+  "pivot_basis": "hip center under waist chain",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "torso joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2450
+   }
+  ],
+  "closure_changed_px": 2450,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/pelvis.png",
+  "zIndex": 15
  },
  "spine": {
   "file": "spine.png",
@@ -369,21 +635,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 49178,
-  "sha256": "a7a2b2d5f143c4e712ea7fe77c42019302f637b0a0130a63671018e60b3e96f5",
-  "visible_px": 16909,
+  "bytes": 52782,
+  "sha256": "9ff56575ac1ab0f476e7038094a48923a6d2157c3ce152e0b29dbb9c6b51329c",
+  "visible_px": 18665,
   "alpha_bbox": [
-   533,
-   385,
-   676,
-   526
+   530,
+   382,
+   678,
+   528
   ],
   "pivot_candidate": [
    600,
    500
   ],
   "pivot_reviewed": false,
-  "z_order": 16
+  "z_order": 16,
+  "pivot_status": "blocked",
+  "pivot_basis": "waist center",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "torso joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1756
+   }
+  ],
+  "closure_changed_px": 1756,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/spine.png",
+  "zIndex": 16
  },
  "chest": {
   "file": "chest.png",
@@ -392,21 +672,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 46879,
-  "sha256": "fb3ffd0949b5916e69d99995af7e1ced49b4bd871aa066baabac03dc8fd8c469",
-  "visible_px": 17050,
+  "bytes": 53363,
+  "sha256": "712b19db0f36145ba1c74cdde2c75f1b71aa477740d1f56de6a2ecf28b10be69",
+  "visible_px": 19589,
   "alpha_bbox": [
-   528,
-   234,
-   677,
-   399
+   525,
+   231,
+   679,
+   401
   ],
   "pivot_candidate": [
    590,
    300
   ],
-  "pivot_reviewed": false,
-  "z_order": 17
+  "pivot_reviewed": true,
+  "z_order": 17,
+  "pivot_status": "reviewed",
+  "pivot_basis": "upper torso center below neck",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "torso joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2539
+   }
+  ],
+  "closure_changed_px": 2539,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/chest.png",
+  "zIndex": 17
  },
  "arm-left": {
   "file": "arm-left.png",
@@ -415,21 +709,46 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 9163,
-  "sha256": "ffbe19e47fde3bf9606e31bc3bcc479cf600cf6083fbf52dec43f1368d3a3e9b",
-  "visible_px": 1615,
+  "bytes": 24599,
+  "sha256": "520b6f08190ba058db19465d7494aa8c7b3b636805c15eea4c0ee5c14201010d",
+  "visible_px": 6988,
   "alpha_bbox": [
    472,
-   360,
-   522,
-   439
+   264,
+   556,
+   446
   ],
   "pivot_candidate": [
-   500,
-   395
+   538,
+   282
   ],
   "pivot_reviewed": false,
-  "z_order": 18
+  "z_order": 18,
+  "pivot_status": "blocked",
+  "pivot_basis": "shoulder hidden behind hair/chest",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "hidden upper arm shoulder-to-elbow",
+    "method": "conservative capsule repaint, inferred not in master",
+    "added_px": 5373,
+    "segment": [
+     [
+      538,
+      282
+     ],
+     [
+      502,
+      428
+     ]
+    ],
+    "width": 36
+   }
+  ],
+  "closure_changed_px": 5373,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/arm-left.png",
+  "zIndex": 18
  },
  "forearm-left": {
   "file": "forearm-left.png",
@@ -438,21 +757,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 19273,
-  "sha256": "af9d30bd4a0de949f043e84c979a5880296264019a6d42325bf4d3cd584f5a50",
-  "visible_px": 4353,
+  "bytes": 22399,
+  "sha256": "f9c35297d9df7277a4241e488f3d59e06baa722a179e6c977dc89302a61cd5ed",
+  "visible_px": 5464,
   "alpha_bbox": [
-   471,
-   307,
-   536,
-   406
+   468,
+   304,
+   538,
+   408
   ],
   "pivot_candidate": [
    505,
-   330
+   400
   ],
-  "pivot_reviewed": false,
-  "z_order": 19
+  "pivot_reviewed": true,
+  "z_order": 19,
+  "pivot_status": "reviewed",
+  "pivot_basis": "elbow joint visible fragment",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wrist/elbow joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1111
+   }
+  ],
+  "closure_changed_px": 1111,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/forearm-left.png",
+  "zIndex": 19
  },
  "hand-left": {
   "file": "hand-left.png",
@@ -461,21 +794,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 15802,
-  "sha256": "822f19060172befffe6544b9b3437d138471bcbef1033900200236cc134b4d8c",
-  "visible_px": 2812,
+  "bytes": 19207,
+  "sha256": "4777732e3bc2d5f1b2b5dd93c38d2b9cbb25bc051f30f2caf94a48852ed6a432",
+  "visible_px": 3913,
   "alpha_bbox": [
-   495,
-   252,
-   576,
-   326
+   493,
+   249,
+   578,
+   328
   ],
   "pivot_candidate": [
-   515,
-   300
+   520,
+   315
   ],
-  "pivot_reviewed": false,
-  "z_order": 20
+  "pivot_reviewed": true,
+  "z_order": 20,
+  "pivot_status": "reviewed",
+  "pivot_basis": "wrist at forearm end",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wrist/elbow joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1101
+   }
+  ],
+  "closure_changed_px": 1101,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hand-left.png",
+  "zIndex": 20
  },
  "arm-right": {
   "file": "arm-right.png",
@@ -484,21 +831,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 13920,
-  "sha256": "3b55f92116cd2f94baabcc24bec6c803464172509ffd0e1329046c254a8c9a40",
-  "visible_px": 3163,
+  "bytes": 16942,
+  "sha256": "f53e55c627d24486bd3c83b4671ee12e546bb4e9ef6ba1bb30a8c0d317c6fef0",
+  "visible_px": 4140,
   "alpha_bbox": [
-   662,
-   231,
-   719,
-   327
+   659,
+   228,
+   721,
+   329
   ],
   "pivot_candidate": [
    700,
    250
   ],
-  "pivot_reviewed": false,
-  "z_order": 21
+  "pivot_reviewed": true,
+  "z_order": 21,
+  "pivot_status": "reviewed",
+  "pivot_basis": "shoulder joint visible",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wrist/elbow joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 977
+   }
+  ],
+  "closure_changed_px": 977,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/arm-right.png",
+  "zIndex": 21
  },
  "forearm-right": {
   "file": "forearm-right.png",
@@ -507,21 +868,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 58533,
-  "sha256": "47a0fb940f013601cc1d8d9f3a211150d02631f51b9c10f72aa4635080a0af1d",
-  "visible_px": 19404,
+  "bytes": 67854,
+  "sha256": "ac9f1fbb0aed93302d2d0cf929a9c569a30c2cf240790ec1203beac32dcb6771",
+  "visible_px": 23265,
   "alpha_bbox": [
-   674,
-   294,
-   815,
-   561
+   671,
+   291,
+   817,
+   563
   ],
   "pivot_candidate": [
    730,
    350
   ],
   "pivot_reviewed": false,
-  "z_order": 22
+  "z_order": 22,
+  "pivot_status": "blocked",
+  "pivot_basis": "elbow under sleeve",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wrist/elbow joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 3861
+   }
+  ],
+  "closure_changed_px": 3861,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/forearm-right.png",
+  "zIndex": 22
  },
  "hand-right": {
   "file": "hand-right.png",
@@ -530,21 +905,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 21500,
-  "sha256": "b96990a31525f8ac238371fff6f6ee76d3a58a8ae8a5c2647343078e32bc8476",
-  "visible_px": 4251,
+  "bytes": 23311,
+  "sha256": "1d909ab1d0e268cee2525394ee301d07ccabd37a216870973a4cabac27b7005b",
+  "visible_px": 4774,
   "alpha_bbox": [
-   806,
-   235,
-   905,
-   351
+   803,
+   232,
+   904,
+   353
   ],
   "pivot_candidate": [
-   810,
-   300
+   815,
+   320
   ],
-  "pivot_reviewed": false,
-  "z_order": 23
+  "pivot_reviewed": true,
+  "z_order": 23,
+  "pivot_status": "reviewed",
+  "pivot_basis": "wrist visible",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "wrist/elbow joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 523
+   }
+  ],
+  "closure_changed_px": 523,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hand-right.png",
+  "zIndex": 23
  },
  "neck": {
   "file": "neck.png",
@@ -553,21 +942,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 12503,
-  "sha256": "530bf085a6821e1784ed4e254cb96271c8f54397772ca2dd98790bc64f887e0e",
-  "visible_px": 1907,
+  "bytes": 15003,
+  "sha256": "0f7e06ad3db76bcdd10636fe245645f5346b6153ed1f2fd40622de42b5a59868",
+  "visible_px": 2766,
   "alpha_bbox": [
-   568,
-   207,
-   652,
-   255
+   565,
+   204,
+   654,
+   257
   ],
   "pivot_candidate": [
    618,
    235
   ],
-  "pivot_reviewed": false,
-  "z_order": 24
+  "pivot_reviewed": true,
+  "z_order": 24,
+  "pivot_status": "reviewed",
+  "pivot_basis": "base of neck between head/chest",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "torso joint overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 859
+   }
+  ],
+  "closure_changed_px": 859,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/neck.png",
+  "zIndex": 24
  },
  "ear-left": {
   "file": "ear-left.png",
@@ -585,7 +988,15 @@
    160
   ],
   "pivot_reviewed": false,
-  "z_order": 25
+  "z_order": 25,
+  "pivot_status": "blocked",
+  "pivot_basis": "fully occluded in master",
+  "pivot_alpha_distance_px": null,
+  "status": "blocked",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/ear-left.png",
+  "zIndex": 25
  },
  "ear-right": {
   "file": "ear-right.png",
@@ -600,15 +1011,23 @@
   "alpha_bbox": [
    656,
    146,
-   764,
-   185
+   763,
+   184
   ],
   "pivot_candidate": [
    680,
    160
   ],
-  "pivot_reviewed": false,
-  "z_order": 26
+  "pivot_reviewed": true,
+  "z_order": 26,
+  "pivot_status": "reviewed",
+  "pivot_basis": "ear base at head side",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/ear-right.png",
+  "zIndex": 26
  },
  "horn-left": {
   "file": "horn-left.png",
@@ -617,21 +1036,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 19365,
-  "sha256": "17bf8fe03b885f6e7c241a2439dbedf26c09a16ed1e1085413f0fce4dfe8f240",
-  "visible_px": 3565,
+  "bytes": 21185,
+  "sha256": "ae12697e6537a0a58058f79d41de506edb4d786e3909eb1f0793e7761061a66e",
+  "visible_px": 4180,
   "alpha_bbox": [
    507,
    20,
-   552,
-   168
+   553,
+   170
   ],
   "pivot_candidate": [
    530,
    120
   ],
   "pivot_reviewed": false,
-  "z_order": 27
+  "z_order": 27,
+  "pivot_status": "blocked",
+  "pivot_basis": "horn base in hair",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 615
+   }
+  ],
+  "closure_changed_px": 615,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/horn-left.png",
+  "zIndex": 27
  },
  "horn-right": {
   "file": "horn-right.png",
@@ -640,21 +1073,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 30979,
-  "sha256": "e9cabc40f6b6469758ef81289f0e790597a27b27f45991c0d77c9a9253cc1e9a",
-  "visible_px": 8316,
+  "bytes": 33923,
+  "sha256": "d50978a9cea0217a77c3046abdf1956858815f39df5f4ce7a22e89c9c360a534",
+  "visible_px": 9393,
   "alpha_bbox": [
-   611,
+   608,
    0,
-   713,
-   173
+   712,
+   175
   ],
   "pivot_candidate": [
    660,
    120
   ],
   "pivot_reviewed": false,
-  "z_order": 28
+  "z_order": 28,
+  "pivot_status": "blocked",
+  "pivot_basis": "horn base in hair",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1077
+   }
+  ],
+  "closure_changed_px": 1077,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/horn-right.png",
+  "zIndex": 28
  },
  "head": {
   "file": "head.png",
@@ -669,15 +1116,23 @@
   "alpha_bbox": [
    515,
    116,
-   666,
-   234
+   665,
+   233
   ],
   "pivot_candidate": [
    585,
    230
   ],
-  "pivot_reviewed": false,
-  "z_order": 29
+  "pivot_reviewed": true,
+  "z_order": 29,
+  "pivot_status": "reviewed",
+  "pivot_basis": "neck joint at jaw bottom center",
+  "pivot_alpha_distance_px": 2.0,
+  "status": "candidate",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/head.png",
+  "zIndex": 29
  },
  "hair-side-left": {
   "file": "hair-side-left.png",
@@ -686,21 +1141,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 25270,
-  "sha256": "2dcf16536df70f279f28905f0919f76fff1bbc1aa56368f78b66888977dcc17d",
-  "visible_px": 5376,
+  "bytes": 28063,
+  "sha256": "182458e9791eb0d8a1eb5dc36aff5a37c41ec089296e4ca52ada850698b4230b",
+  "visible_px": 6572,
   "alpha_bbox": [
    491,
-   86,
-   562,
-   277
+   83,
+   564,
+   279
   ],
   "pivot_candidate": [
    500,
    100
   ],
-  "pivot_reviewed": false,
-  "z_order": 30
+  "pivot_reviewed": true,
+  "z_order": 30,
+  "pivot_status": "reviewed",
+  "pivot_basis": "side hair root at temple",
+  "pivot_alpha_distance_px": 7.3,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1196
+   }
+  ],
+  "closure_changed_px": 1196,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hair-side-left.png",
+  "zIndex": 30
  },
  "hair-side-right": {
   "file": "hair-side-right.png",
@@ -709,21 +1178,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 32086,
-  "sha256": "45cde8abe7c2a61cc08a3f0ef550a6b5c0ee3f5bcdd583377b536e4e32664132",
-  "visible_px": 7956,
+  "bytes": 38209,
+  "sha256": "0a7d472954e21a2156a5951cd5d105e90f140096e364f93ed8437fc4368d8f5a",
+  "visible_px": 10258,
   "alpha_bbox": [
-   625,
-   92,
-   737,
-   298
+   622,
+   89,
+   736,
+   300
   ],
   "pivot_candidate": [
    660,
    105
   ],
-  "pivot_reviewed": false,
-  "z_order": 31
+  "pivot_reviewed": true,
+  "z_order": 31,
+  "pivot_status": "reviewed",
+  "pivot_basis": "side hair root at temple",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 2302
+   }
+  ],
+  "closure_changed_px": 2302,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hair-side-right.png",
+  "zIndex": 31
  },
  "hair-bang-left": {
   "file": "hair-bang-left.png",
@@ -732,21 +1215,35 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 21317,
-  "sha256": "2a5bcb760d6c49e002a5d47a03f583eb8b0014b092b2174bc76778c8349c6dbc",
-  "visible_px": 4934,
+  "bytes": 24248,
+  "sha256": "2f524fe35880ce886b226e76fbab9ac7c4bda89584580ba0d48854b2c2e6506f",
+  "visible_px": 6051,
   "alpha_bbox": [
-   530,
-   57,
-   595,
-   171
+   527,
+   55,
+   597,
+   173
   ],
   "pivot_candidate": [
    560,
    80
   ],
   "pivot_reviewed": false,
-  "z_order": 32
+  "z_order": 32,
+  "pivot_status": "blocked",
+  "pivot_basis": "bang root at hairline",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1117
+   }
+  ],
+  "closure_changed_px": 1117,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hair-bang-left.png",
+  "zIndex": 32
  },
  "hair-bang-right": {
   "file": "hair-bang-right.png",
@@ -755,21 +1252,40 @@
    1254
   ],
   "mode": "RGBA",
-  "bytes": 32162,
-  "sha256": "933df51daf27a96f61965ceaf4a6da26d120be2e2938920528557835058d666f",
-  "visible_px": 9852,
+  "bytes": 36512,
+  "sha256": "8170a050c13f5889f2b46fb30caac15b1db1bbbe9f540532f422c041779b4b74",
+  "visible_px": 11419,
   "alpha_bbox": [
-   580,
+   577,
    17,
-   681,
-   172
+   683,
+   171
   ],
   "pivot_candidate": [
    620,
    80
   ],
   "pivot_reviewed": false,
-  "z_order": 33
+  "z_order": 33,
+  "pivot_status": "blocked",
+  "pivot_basis": "bang root at hairline",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate-inferred",
+  "inferred_regions": [
+   {
+    "region": "eye/face fragment zone y>168",
+    "method": "removed cross-layer contamination",
+    "removed_px": 67
+   },
+   {
+    "region": "root/seam overlap dilation",
+    "method": "edge dilation overlap, inferred",
+    "added_px": 1634
+   }
+  ],
+  "closure_changed_px": 1701,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/hair-bang-right.png",
+  "zIndex": 33
  },
  "companion": {
   "file": "companion.png",
@@ -784,14 +1300,22 @@
   "alpha_bbox": [
    835,
    129,
-   955,
-   243
+   954,
+   242
   ],
   "pivot_candidate": [
    909,
    172
   ],
-  "pivot_reviewed": false,
-  "z_order": 34
+  "pivot_reviewed": true,
+  "z_order": 34,
+  "pivot_status": "reviewed",
+  "pivot_basis": "cloud body center, visible",
+  "pivot_alpha_distance_px": 0.0,
+  "status": "candidate",
+  "inferred_regions": [],
+  "closure_changed_px": 0,
+  "manifest_candidate_path": "assets/portrait-layers/batch7-draft/companion.png",
+  "zIndex": 34
  }
 }
