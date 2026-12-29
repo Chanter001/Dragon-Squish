@@ -3,7 +3,7 @@ import { ROUND_SECONDS, POINTS_PER_TAP, createRound, applyRoundTap, getRoundSeco
 import { bindMultiTouchTap } from "./multi-touch.js";
 import { REWARDS, getUnlockedRewards, getNextReward, getProgress } from "./rewards.js";
 import { readTotalScore } from "./score-store.js";
-import { readCollection, COLLECTION_STORAGE_KEY } from "./collection-store.js";
+import { readCollection, toggleCollectionItem, COLLECTION_STORAGE_KEY } from "./collection-store.js";
 import { incrementStoredScore, toggleStoredCollection, SCORE_STORAGE_KEY } from "./storage-coordination.js";
 const STORAGE_KEY=SCORE_STORAGE_KEY;
 const $=id=>document.getElementById(id);
@@ -76,7 +76,7 @@ window.addEventListener("storage",event=>{
 });
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
 function startRound(){if(running)return;roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
-async function tapCharacter(){if(!running||secondsLeft<=0)return;if(Date.now()>=deadline){finishRound();return}const tap=applyRoundTap({score:roundScore,deadline},Date.now());if(!tap.accepted){finishRound();return}roundScore=tap.round.score;pendingTapCount++;try{const result=await incrementStoredScore({locks:storageLocks,storage,currentScore:()=>totalScore,points:POINTS_PER_TAP,key:STORAGE_KEY});totalScore=result.value;if(!result.persisted)showToast("浏览器无法完整保存进度，请勿清理网页数据");showTapPoints();animation.play("tap");if(navigator.vibrate)navigator.vibrate(12);const newly=getUnlockedRewards(totalScore).filter(item=>!lastUnlocked.has(item.id));newly.forEach(item=>lastUnlocked.add(item.id));if(newly.length){showToast(`达成 ${newly.map(x=>x.threshold).join(" / ")} 分！「${newly.map(x=>x.title).join("、")}」已解锁`);animation.play("win")}render()}finally{pendingTapCount--;if(pendingTapCount===0&&finishAfterPendingTaps)completeRound()}}
+async function tapCharacter(){if(!running||secondsLeft<=0)return;if(Date.now()>=deadline){finishRound();return}const tap=applyRoundTap({score:roundScore,deadline},Date.now());if(!tap.accepted){finishRound();return}roundScore=tap.round.score;pendingTapCount++;const previousTotalScore=totalScore;totalScore=Math.min(Number.MAX_SAFE_INTEGER,totalScore+POINTS_PER_TAP);render();try{const result=await incrementStoredScore({locks:storageLocks,storage,currentScore:()=>previousTotalScore,points:POINTS_PER_TAP,key:STORAGE_KEY});totalScore=result.value;if(!result.persisted)showToast("浏览器无法完整保存进度，请勿清理网页数据");showTapPoints();animation.play("tap");if(navigator.vibrate)navigator.vibrate(12);const newly=getUnlockedRewards(totalScore).filter(item=>!lastUnlocked.has(item.id));newly.forEach(item=>lastUnlocked.add(item.id));if(newly.length){showToast(`达成 ${newly.map(x=>x.threshold).join(" / ")} 分！「${newly.map(x=>x.title).join("、")}」已解锁`);animation.play("win")}render()}finally{pendingTapCount--;if(pendingTapCount===0&&finishAfterPendingTaps)completeRound()}}
 function finishRound(){if(!running)return;running=false;clearInterval(timerId);timerId=null;secondsLeft=0;ui.tap.disabled=true;if(pendingTapCount>0){finishAfterPendingTaps=true;ui.hint.textContent="正在保存本回合最后的点击…";return}completeRound()}
 function completeRound(){finishAfterPendingTaps=false;ui.tap.disabled=true;ui.start.disabled=false;ui.start.textContent="再来一局 · 30 秒";ui.hint.textContent="本回合结束，休息一下吧";animation.play("idle");showToast(`本回合获得 ${roundScore} 分，累计 ${totalScore} 分`);render()}
 ui.start.addEventListener("click",startRound);bindMultiTouchTap(ui.tap,tapCharacter);
@@ -86,7 +86,10 @@ ui.collectionAction.addEventListener("click",async()=>{
   const id=ui.collectionAction.dataset.rewardId;
   const reward=REWARDS.find(item=>item.id===id);
   if(!reward||totalScore<reward.threshold)return;
-  const result=await toggleStoredCollection({locks:storageLocks,storage,currentCollection:()=>collection,id});
+  const previousCollection=collection;
+  collection=toggleCollectionItem(collection,id);
+  ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
+  const result=await toggleStoredCollection({locks:storageLocks,storage,currentCollection:()=>previousCollection,id});
   collection=result.value;
   if(!result.persisted)showToast("收藏暂未能保存，请检查浏览器存储权限");
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
