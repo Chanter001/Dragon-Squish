@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseTotalScore, readTotalScore } from "../src/score-store.js";
+import { parseTotalScore, readTotalScore, saveTotalScore } from "../src/score-store.js";
 
 test("score parsing accepts only non-negative safe integers", () => {
   assert.equal(parseTotalScore("0"), 0);
@@ -14,4 +14,21 @@ test("score reading tolerates unavailable or throwing storage", () => {
   assert.equal(readTotalScore({ getItem: () => "42" }, "score"), 42);
   assert.equal(readTotalScore({ getItem: () => "bad" }, "score"), 0);
   assert.equal(readTotalScore({ getItem: () => { throw new Error("blocked"); } }, "score"), 0);
+});
+
+test("stale tab score writes never lower the persisted total", () => {
+  const data = new Map([["score", "120"]]);
+  const storage = {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value)
+  };
+  assert.deepEqual(saveTotalScore(storage, 80, "score"), { ok: true, score: 120 });
+  assert.equal(data.get("score"), "120");
+  assert.deepEqual(saveTotalScore(storage, 150, "score"), { ok: true, score: 150 });
+  assert.equal(data.get("score"), "150");
+});
+
+test("total score persistence rejects invalid values and tolerates blocked storage", () => {
+  assert.equal(saveTotalScore({ getItem: () => null, setItem() {} }, -1, "score").ok, false);
+  assert.equal(saveTotalScore({ getItem() { throw Error("blocked"); }, setItem() {} }, 20, "score").ok, false);
 });
