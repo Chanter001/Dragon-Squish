@@ -53,7 +53,10 @@ async function fixture(run) {
     await writeFile(join(root, "assets/portrait-layers.json"), JSON.stringify(manifest()));
     for (let index = 0; index < DRAGON_GIRL_SKELETON.length; index++) {
       const bone = DRAGON_GIRL_SKELETON[index];
-      const image = bone.name === "root"\n        ? png(1254, 1254, { visible: false })\n        : png(1254, 1254, { visibleX: index });\n      await writeFile(join(root, "assets/portrait-layers", bone.name + ".png"), image);
+      const image = bone.name === "root"
+        ? png(1254, 1254, { visible: false })
+        : png(1254, 1254, { visibleX: index });
+      await writeFile(join(root, "assets/portrait-layers", bone.name + ".png"), image);
     }
     await run(root);
   } finally {
