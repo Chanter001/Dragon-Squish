@@ -1499,61 +1499,200 @@ try{
   assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
   assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
-  // Stage 76: ZIP restore mask cleanup must finish before a reload reads the
-  // draft store, and must not delete a draft saved after the restore. A gated
-  // autosave keeps the cleanup delete uncreated while the bone is reloaded;
-  // the reload must not resurrect the pre-restore (blue) draft.
-  await page.reload({waitUntil:"networkidle"});
-  await page.locator("#layer-files").setInputFiles({name:"tail-tip.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="tail-tip",{timeout:10000});
-  await page.evaluate(async()=>{
-    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
-    const ctx=canvas.getContext("2d");ctx.fillStyle="#0000ff";ctx.fillRect(0,0,1254,1254);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
-    const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
-    await new Promise((resolve,reject)=>{const tx=db.transaction("drafts","readwrite");tx.objectStore("drafts").put({blob,savedAt:Date.now()},"tail-tip");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
-  });
-  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
-  await page.getByRole("button",{name:"tail-tip",exact:true}).click();
-  await page.locator("#load-mask-source").click();
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
-  assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"seeded blue tail-tip draft must load before the restore");
-  await page.evaluate(()=>{
-    window.__stage76OriginalToBlob=HTMLCanvasElement.prototype.toBlob;
-    window.__stage76SaveStarted=false;window.__stage76ReleaseSave=null;
-    const gate=new Promise(resolve=>{window.__stage76ReleaseSave=resolve;});
-    HTMLCanvasElement.prototype.toBlob=function(callback,...args){
-      if(!window.__stage76SaveStarted){window.__stage76SaveStarted=true;gate.then(()=>window.__stage76OriginalToBlob.call(this,callback,...args));return;}
-      return window.__stage76OriginalToBlob.call(this,callback,...args);
-    };
-  });
-  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
-  await page.waitForFunction(()=>window.__stage76SaveStarted===true,{timeout:10000});
-  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
-  await page.locator("#import-zip").setInputFiles({name:"stage76-restore.zip",mimeType:"application/zip",buffer:zip});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:10000});
-  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
-  await page.getByRole("button",{name:"tail-tip",exact:true}).click();
-  await page.locator("#load-mask-source").click();
-  // With cleanup serialized, this load cannot finish until the gated save is
-  // released below; without it, the stale blue draft loads immediately.
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:1500}).catch(()=>{});
-  await page.evaluate(()=>window.__stage76ReleaseSave());
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
-  assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"reload after ZIP restore must use the restored layer, not the pre-restore draft");
-  assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"reload after ZIP restore must not report a restored autosave");
-  // A draft saved after the restore must survive the cleanup delete.
-  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
-  await page.waitForFunction(async()=>{
-    const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
-    const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("tail-tip");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
-    if(!saved?.blob)return false;
-    const bitmap=await createImageBitmap(saved.blob);
-    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
-    const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
-    return [...ctx.getImageData(10,10,1,1).data].join() === "255,0,0,255";
-  },{timeout:10000});
-  await page.evaluate(()=>{HTMLCanvasElement.prototype.toBlob=window.__stage76OriginalToBlob;});
+  // Stage 76: deterministic mask-draft race gates. No fixed sleep or short
+  // timeout may infer that an operation is unfinished: each phase holds a
+  // specific toBlob encode behind a gate and observes IndexedDB operations
+  // for tail-tip in call order. Phase A gates saveMaskDraft's direct encode
+  // (before it ever reaches the per-bone queue), so a ZIP restore can
+  // invalidate, the restored layer can reload, and a new save can complete
+  // while the old save is still held; releasing the old encode afterwards
+  // must not revive the old draft or let cleanup delete the new one.
+  // Phase B gates persistMaskDraft's internal second encode (already queued),
+  // so the invalidation delete and the reload are both queued behind it and
+  // provably cannot touch IndexedDB until the gate is released.
+  const setupStage76BlueDraft=async()=>{
+    await page.reload({waitUntil:"networkidle"});
+    await page.locator("#layer-files").setInputFiles({name:"tail-tip.png",mimeType:"image/png",buffer:red});
+    await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="tail-tip",{timeout:10000});
+    await page.evaluate(async()=>{
+      const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+      const ctx=canvas.getContext("2d");ctx.fillStyle="#0000ff";ctx.fillRect(0,0,1254,1254);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+      await new Promise((resolve,reject)=>{const tx=db.transaction("drafts","readwrite");tx.objectStore("drafts").put({blob,savedAt:Date.now()},"tail-tip");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+    });
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+    await page.locator("#load-mask-source").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"seeded blue tail-tip draft must load before the restore");
+  };
+  const installStage76Gate=async gateCall=>{
+    await page.evaluate(gatedCall=>{
+      window.__stage76OriginalToBlob=HTMLCanvasElement.prototype.toBlob;
+      window.__stage76OriginalIdb={get:IDBObjectStore.prototype.get,put:IDBObjectStore.prototype.put,delete:IDBObjectStore.prototype.delete};
+      window.__stage76ToBlobCalls=0;window.__stage76ToBlobCompletions=[];window.__stage76Ops=[];
+      window.__stage76GatedStarted=false;window.__stage76GatedCallbackFired=false;window.__stage76ReleaseGate=null;
+      const gate=new Promise(resolve=>{window.__stage76ReleaseGate=resolve;});
+      HTMLCanvasElement.prototype.toBlob=function(callback,...args){
+        const call=++window.__stage76ToBlobCalls;
+        const wrapped=blob=>{
+          window.__stage76ToBlobCompletions.push(call);
+          if(call===gatedCall)window.__stage76GatedCallbackFired=true;
+          callback(blob);
+        };
+        if(call===gatedCall){
+          window.__stage76GatedStarted=true;
+          gate.then(()=>window.__stage76OriginalToBlob.call(this,wrapped,...args));
+          return;
+        }
+        return window.__stage76OriginalToBlob.call(this,wrapped,...args);
+      };
+      for(const method of ["get","put","delete"]){
+        IDBObjectStore.prototype[method]=function(...args){
+          const key=method==="put"?args[1]:args[0];
+          if(key==="tail-tip")window.__stage76Ops.push(method);
+          return window.__stage76OriginalIdb[method].apply(this,args);
+        };
+      }
+    },gateCall);
+  };
+  const restoreStage76Gate=async()=>{
+    await page.evaluate(()=>{
+      window.__stage76ReleaseGate?.();
+      if(window.__stage76OriginalToBlob)HTMLCanvasElement.prototype.toBlob=window.__stage76OriginalToBlob;
+      if(window.__stage76OriginalIdb)for(const method of ["get","put","delete"])IDBObjectStore.prototype[method]=window.__stage76OriginalIdb[method];
+    }).catch(()=>{});
+  };
+  const stage76Snapshot=()=>page.evaluate(()=>({
+    calls:window.__stage76ToBlobCalls,
+    completions:[...window.__stage76ToBlobCompletions],
+    ops:[...window.__stage76Ops],
+    gatedStarted:window.__stage76GatedStarted,
+    gatedCallbackFired:window.__stage76GatedCallbackFired
+  }));
+  const verifyStage76SavedDraft=async label=>{
+    const saved=await page.evaluate(async()=>{
+      const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+      const record=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("tail-tip");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+      if(!record?.blob)return null;
+      const bytes=new Uint8Array(await record.blob.arrayBuffer());
+      const bitmap=await createImageBitmap(record.blob);
+      const width=bitmap.width,height=bitmap.height;
+      const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+      const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
+      const pixel=[...ctx.getImageData(10,10,1,1).data];
+      const expectedCanvas=document.createElement("canvas");expectedCanvas.width=1254;expectedCanvas.height=1254;
+      const expectedCtx=expectedCanvas.getContext("2d");expectedCtx.fillStyle="#ff0000";expectedCtx.fillRect(0,0,1254,1254);
+      const expectedBlob=await new Promise(resolve=>expectedCanvas.toBlob(resolve,"image/png"));
+      const expectedBytes=new Uint8Array(await expectedBlob.arrayBuffer());
+      return{
+        pixel,width,height,type:record.blob.type,size:bytes.length,
+        signature:[...bytes.slice(0,8)],
+        equalsExpectedRed:bytes.length===expectedBytes.length&&bytes.every((value,index)=>value===expectedBytes[index])
+      };
+    });
+    assert.ok(saved,label+": IndexedDB must contain the new tail-tip draft");
+    assert.deepEqual(saved.pixel,[255,0,0,255],label+": decoded IndexedDB draft pixels must belong to the new red draft, not the old blue draft");
+    assert.equal(saved.width,1254,label+": decoded IndexedDB draft width");
+    assert.equal(saved.height,1254,label+": decoded IndexedDB draft height");
+    assert.equal(saved.type,"image/png",label+": IndexedDB draft blob type");
+    assert.deepEqual(saved.signature,[137,80,78,71,13,10,26,10],label+": IndexedDB draft bytes must be a PNG");
+    assert.equal(saved.equalsExpectedRed,true,label+": IndexedDB draft bytes must exactly match a fresh encode of the new red draft");
+  };
+  // Phase A: gate the direct encode in saveMaskDraft (toBlob call 1).
+  await setupStage76BlueDraft();
+  try{
+    await installStage76Gate(1);
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>window.__stage76GatedStarted===true&&window.__stage76ToBlobCalls===1,{timeout:10000});
+    assert.deepEqual((await stage76Snapshot()).ops,[],"held direct encode must not have reached IndexedDB before invalidation");
+    await page.locator("#import-zip").setInputFiles({name:"stage76-restore.zip",mimeType:"application/zip",buffer:zip});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:10000});
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+    await page.locator("#load-mask-source").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"reload after ZIP restore must use the restored layer, not the pre-restore draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"reload after ZIP restore must not report a restored autosave");
+    // Initiate and complete the new save while the old direct encode is held.
+    // Its direct and persist encodes are toBlob calls 2 and 3.
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 tail-tip 的透明 PNG"),{timeout:10000});
+    const beforeRelease=await stage76Snapshot();
+    assert.equal(beforeRelease.calls,3,"new save must run its direct and persist encodes while the old encode is held");
+    assert.deepEqual(beforeRelease.completions,[2,3],"only the new save encodes may complete before the old gate is released");
+    assert.equal(beforeRelease.gatedCallbackFired,false,"old direct encode callback must still be held");
+    assert.equal(beforeRelease.ops.filter(op=>op==="delete").length,1,"ZIP restore cleanup must delete the old tail-tip draft exactly once");
+    assert.equal(beforeRelease.ops.filter(op=>op==="put").length,1,"new save must persist exactly once before the old gate is released");
+    assert.ok(beforeRelease.ops.indexOf("delete")<beforeRelease.ops.indexOf("get"),"cleanup delete must be issued before the reload reads IndexedDB");
+    assert.ok(beforeRelease.ops.indexOf("delete")<beforeRelease.ops.indexOf("put"),"cleanup delete must be issued before the new save persists");
+    await page.evaluate(()=>window.__stage76ReleaseGate());
+    await page.waitForFunction(()=>window.__stage76GatedCallbackFired===true,{timeout:10000});
+    // The released callback resolves saveMaskDraft's encode promise; its
+    // continuation is a microtask, so a frame barrier proves it has run.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const afterRelease=await stage76Snapshot();
+    assert.deepEqual(afterRelease.completions,[2,3,1],"released old encode must finish after the new save encodes");
+    assert.deepEqual(afterRelease.ops,beforeRelease.ops,"released old save must not write or delete IndexedDB after invalidation");
+  }finally{
+    await restoreStage76Gate();
+  }
+  await verifyStage76SavedDraft("Stage 76 phase A");
+  // Phase B: gate persistMaskDraft's internal encode (toBlob call 2, after
+  // saveMaskDraft's direct encode call 1 has completed).
+  await setupStage76BlueDraft();
+  try{
+    await installStage76Gate(2);
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>window.__stage76GatedStarted===true&&window.__stage76ToBlobCalls===2,{timeout:10000});
+    const queued=await stage76Snapshot();
+    assert.deepEqual(queued.completions,[1],"direct encode must complete before the persist encode is gated");
+    assert.deepEqual(queued.ops,[],"gated persist encode must not have reached IndexedDB before invalidation");
+    await page.locator("#import-zip").setInputFiles({name:"stage76-restore.zip",mimeType:"application/zip",buffer:zip});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:10000});
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+    await page.locator("#load-mask-source").click();
+    // Synchronization barrier, not a sleep: drain microtasks/frames and an
+    // unrelated IndexedDB read. The delete and reload read are chained behind
+    // the gated queue entry, so neither can be issued until release; if the
+    // queue ordering regressed, the recorded ops below would show it.
+    await page.evaluate(async()=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+      await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("__stage76_barrier__");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+    });
+    const blocked=await stage76Snapshot();
+    assert.deepEqual(blocked.ops,[],"cleanup delete and reload read must stay queued behind the gated persist encode");
+    assert.equal(blocked.gatedCallbackFired,false,"persist encode callback must still be held during the blocked reload");
+    assert.equal(await page.locator("#selected-name").innerText(),"tail-tip","blocked reload must target the restored tail-tip layer");
+    assert.equal(await page.locator("#mask-save").isDisabled(),true,"blocked reload must not enable saving a stale draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("已载入 tail-tip 的遮罩草稿"),false,"reload must not complete while the old persist encode is gated");
+    await page.evaluate(()=>window.__stage76ReleaseGate());
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"reload after releasing the gated persist encode must use the restored layer, not the pre-restore draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"reload after releasing the gated persist encode must not report a restored autosave");
+    const reloaded=await stage76Snapshot();
+    assert.equal(reloaded.ops.filter(op=>op==="delete").length,1,"queued cleanup must delete the old tail-tip draft exactly once after release");
+    assert.equal(reloaded.ops.filter(op=>op==="put").length,0,"released old persist encode must not revive the old draft in IndexedDB");
+    assert.ok(reloaded.ops.indexOf("delete")<reloaded.ops.indexOf("get"),"queued cleanup delete must be issued before the reload reads IndexedDB");
+    // A draft saved after the queued cleanup must survive it.
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 tail-tip 的透明 PNG"),{timeout:10000});
+    const savedNew=await stage76Snapshot();
+    assert.equal(savedNew.calls,4,"new save must run its direct and persist encodes after the gated old save");
+    assert.deepEqual(savedNew.completions,[1,2,3,4],"old and new encodes must complete in gated order");
+    assert.equal(savedNew.ops.filter(op=>op==="put").length,1,"only the new save may persist after the queued cleanup");
+    assert.ok(savedNew.ops.indexOf("delete")<savedNew.ops.indexOf("put"),"queued cleanup delete must be issued before the new save persists");
+  }finally{
+    await restoreStage76Gate();
+  }
+  await verifyStage76SavedDraft("Stage 76 phase B");
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
