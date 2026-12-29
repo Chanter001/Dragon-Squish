@@ -119,6 +119,9 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
 
   const structural = validatePortraitLayerManifest(manifest);
   const errors = [...structural.errors];
+  if (manifest?.status === "incomplete-draft") {
+    errors.push("Portrait manifest is an incomplete draft, not an acceptance manifest.");
+  }
   const layers = Array.isArray(manifest?.layers) ? manifest.layers : [];
   for (const layer of layers) {
     if (!layer || typeof layer.src !== "string") continue;

@@ -135,3 +135,118 @@ test("asset validator reports malformed manifest layers without crashing", async
     await rm(root, { recursive: true, force: true });
   }
 });
+
+import { mkdir, symlink } from "node:fs/promises";
+import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
+
+function completeManifest(mutate) {
+  const manifest = {
+    status: "all-images-present-pivots-unverified",
+    layers: DRAGON_GIRL_SKELETON.map((bone, index) => ({
+      bone: bone.name,
+      src: `./assets/portrait-layers/${bone.name}.png`,
+      width: 1254, height: 1254, zIndex: index,
+      pivotX: 627, pivotY: 627, available: true, pivotReviewed: false
+    }))
+  };
+  mutate?.(manifest);
+  return manifest;
+}
+
+async function fixtureRoot(manifest, { writeAssets = true, assetBytes = pngFixture() } = {}) {
+  const root = await mkdtemp(join(tmpdir(), "dragon-portrait-"));
+  await mkdir(join(root, "assets/portrait-layers"), { recursive: true });
+  await writeFile(join(root, "assets/portrait-layers.json"), JSON.stringify(manifest));
+  if (writeAssets) {
+    for (const layer of manifest.layers) {
+      if (typeof layer.src === "string" && layer.src.startsWith("./assets/portrait-layers/")) {
+        await writeFile(join(root, layer.src.slice(2)), assetBytes);
+      }
+    }
+  }
+  return root;
+}
+
+test("PNG inspector rejects bad signature, missing IEND and IDAT before IHDR", () => {
+  const valid = pngFixture();
+  const badSig = Buffer.from(valid); badSig[0] = 0;
+  assert.equal(inspectPng(badSig), null);
+  assert.equal(inspectPng(valid.subarray(0, valid.length - 12)), null);
+  const ihdr = valid.subarray(8, 33);
+  const idatFirst = Buffer.concat([valid.subarray(0, 8), chunk("IDAT", Buffer.from([0])), ihdr, chunk("IEND", Buffer.alloc(0))]);
+  assert.equal(inspectPng(idatFirst), null);
+  assert.equal(inspectPng(null), null);
+  assert.equal(inspectPng("not bytes"), null);
+});
+
+test("asset validator accepts a complete 35-layer temp fixture", async () => {
+  const root = await fixtureRoot(completeManifest());
+  try {
+    const result = await validatePortraitAssets({ root });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.valid, true);
+    assert.equal(result.layerCount, 35);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("asset validator rejects missing layer file and dimension mismatch", async () => {
+  const root = await fixtureRoot(completeManifest(), { assetBytes: pngFixture(10, 10) });
+  try {
+    await rm(join(root, "assets/portrait-layers/root.png"));
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(e => e.includes("Missing image for bone root")));
+    assert.ok(result.errors.some(e => e.includes("PNG is 10x10")));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("asset validator rejects duplicate, unknown-status and false reviewed claims", async () => {
+  for (const mutate of [
+    m => { m.layers.push({ ...m.layers[0], zIndex: 99 }); },
+    m => { m.status = "production-approved"; },
+    m => { m.status = "all-images-present-pivots-reviewed"; },
+    m => { m.layers[0].pivotReviewed = "true"; },
+    m => { m.layers[0].available = false; },
+    m => { m.status = "incomplete-draft"; }
+  ]) {
+    const root = await fixtureRoot(completeManifest(mutate));
+    try {
+      const result = await validatePortraitAssets({ root });
+      assert.equal(result.valid, false, JSON.stringify(result.errors));
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }
+});
+
+test("asset validator rejects manifest and asset symlink escapes", async () => {
+  const outside = await mkdtemp(join(tmpdir(), "dragon-outside-"));
+  const root = await fixtureRoot(completeManifest());
+  try {
+    await writeFile(join(outside, "evil.png"), pngFixture());
+    await rm(join(root, "assets/portrait-layers/root.png"));
+    await symlink(join(outside, "evil.png"), join(root, "assets/portrait-layers/root.png"));
+    let result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(e => e.includes("escapes the project root")));
+    await writeFile(join(outside, "manifest.json"), JSON.stringify(completeManifest()));
+    result = await validatePortraitAssets({ root, manifestPath: join(outside, "manifest.json") });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(e => e.includes("escapes the project root")));
+    result = await validatePortraitAssets({ root, manifestPath: "../outside.json" });
+    assert.equal(result.valid, false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
+test("asset validator reports missing root and missing manifest clearly", async () => {
+  let result = await validatePortraitAssets({ root: join(tmpdir(), "dragon-no-such-root-xyz") });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors[0].includes("Cannot resolve project root"));
+  const root = await mkdtemp(join(tmpdir(), "dragon-portrait-"));
+  try {
+    result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors[0].includes("Cannot read portrait manifest"));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
