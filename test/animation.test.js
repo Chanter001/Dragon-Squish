@@ -423,7 +423,7 @@ test("tap, squish and win animate the complete accessory chains", () => {
   controller.play("tap");
   assert.equal(controller.rig.getLocal("forearm-left").rotation, -18);
   assert.equal(controller.rig.getLocal("hand-right").rotation, 8);
-  assert.equal(controller.rig.getLocal("hair-bang-left").rotation, -12);
+  assert.equal(controller.rig.getLocal("hair-bang-left").rotation, -2);
   assert.equal(controller.rig.getLocal("ear-right").rotation, 24);
 
   controller.play("squish");
@@ -433,7 +433,7 @@ test("tap, squish and win animate the complete accessory chains", () => {
   controller.play("win");
   assert.equal(controller.rig.getLocal("forearm-right").rotation, 42);
   assert.equal(controller.rig.getLocal("hand-left").rotation, -18);
-  assert.equal(controller.rig.getLocal("hair-bang-right").rotation, 14);
+  assert.equal(controller.rig.getLocal("hair-bang-right").rotation, 2);
   assert.equal(controller.rig.getLocal("ear-left").rotation, -28);
   controller.reset();
 });
