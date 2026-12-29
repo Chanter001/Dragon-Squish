@@ -1,0 +1,293 @@
+{
+ "task": "94628 provenance correction + new joint candidates (candidate-only)",
+ "generated_at": "2026-12-29T12:28:07.390620+00:00",
+ "script": "make_candidates_94628.py (in candidate dir, reproducible)",
+ "canonical_source": "a6393fc00e279b00958b6da09ad9766451f3d540 (restored in 3386374)",
+ "historical_94625_source": "bbc56468f6d0ba905b2ef54cd49b1a18023b29db post-split - historical research only, NOT current canonical",
+ "canonical_sha256_before": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "sheets": [
+  {
+   "file": "07-joint1-candidates-94628.jpg.b64",
+   "size": [
+    1900,
+    2350
+   ],
+   "bytes": 880146,
+   "sha256": "f904a22bc98b4654514d4cdc9681d6562089ded98f11f1501c893c56d0e93f1e"
+  },
+  {
+   "file": "07-joint2-candidates-94628.jpg.b64",
+   "size": [
+    1900,
+    2350
+   ],
+   "bytes": 799518,
+   "sha256": "4e1d7228379332902a19a4a5a073df404b189160a6536dcbf981d8bf754298bd"
+  },
+  {
+   "file": "08-fullbody-candidates-94628.jpg.b64",
+   "size": [
+    2090,
+    2160
+   ],
+   "bytes": 982665,
+   "sha256": "6948f95c51039beabf1220c72641a784ccefcc821c4fad866c4545a9497d9bda"
+  }
+ ],
+ "candidate_layers": [
+  {
+   "file": "cand94628-j1-c-tail-mid.png.b64",
+   "candidate": "J1-C narrow-transfer",
+   "layer": "tail-mid",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 123955,
+   "sha256": "1d1c5247ff09ddd894abdb462a80da41d8b93eb6779dccf62d2adb45b0fb10dc",
+   "alpha_px_gt10": 53067,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  },
+  {
+   "file": "cand94628-j1-d-tail-mid.png.b64",
+   "candidate": "J1-D tangent-18",
+   "layer": "tail-mid",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 121627,
+   "sha256": "600faa5b4312654ff97cff457fc433a09c63dd544f4576d3fd2978536e8bad92",
+   "alpha_px_gt10": 53067,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  },
+  {
+   "file": "cand94628-j2-d-tail-mid.png.b64",
+   "candidate": "J2-D bin-chroma",
+   "layer": "tail-mid",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 123781,
+   "sha256": "49e21e6a7dbe30e77bf6f5d2c85b40938aa53205275daad8e6c3d6c6600f1dd7",
+   "alpha_px_gt10": 53067,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  },
+  {
+   "file": "cand94628-j2-d-tail-tip.png.b64",
+   "candidate": "J2-D bin-chroma",
+   "layer": "tail-tip",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 90753,
+   "sha256": "5f3e4698409d9836c84ba345718c760ef423572cb084c016aa0b3af08f425315",
+   "alpha_px_gt10": 37319,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  },
+  {
+   "file": "cand94628-j2-e-tail-mid.png.b64",
+   "candidate": "J2-E tangent+18",
+   "layer": "tail-mid",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 123673,
+   "sha256": "6e13bda69baedbf43812b3751c07b371bb3e8671a504b1d7d7248d40546f3cda",
+   "alpha_px_gt10": 53067,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  },
+  {
+   "file": "cand94628-j2-e-tail-tip.png.b64",
+   "candidate": "J2-E tangent+18",
+   "layer": "tail-tip",
+   "size": [
+    1254,
+    1254
+   ],
+   "bytes": 90732,
+   "sha256": "36b723623410f6182a7764b1dfa0dc19199602a7838d2d90f84e55583d4631e9",
+   "alpha_px_gt10": 37319,
+   "source": "canonical a6393fc .png.b64 decode",
+   "status": "hypothetical/unapproved/inferred"
+  }
+ ],
+ "joint_candidates": {
+  "joint1": [
+   {
+    "name": "current",
+    "status": "canonical baseline",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.4,
+     216.5,
+     212.9,
+     209.7,
+     217.6,
+     204.7,
+     200.5,
+     198.2,
+     194.7,
+     193.7,
+     193.4,
+     192.4
+    ],
+    "max_step": 12.9
+   },
+   {
+    "name": "J1-C narrow-transfer",
+    "status": "hypothetical/unapproved/inferred",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.5,
+     217.6,
+     215.0,
+     217.8,
+     218.2,
+     215.6,
+     202.7,
+     198.2,
+     194.7,
+     193.7,
+     193.4,
+     192.4
+    ],
+    "max_step": 12.9
+   },
+   {
+    "name": "J1-D tangent-18",
+    "status": "hypothetical/unapproved/inferred",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.7,
+     217.6,
+     216.7,
+     213.6,
+     221.4,
+     208.0,
+     205.7,
+     202.3,
+     197.7,
+     194.0,
+     193.4,
+     192.4
+    ],
+    "max_step": 13.4
+   }
+  ],
+  "joint2": [
+   {
+    "name": "current",
+    "status": "canonical baseline",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.4,
+     216.5,
+     212.9,
+     209.7,
+     217.6,
+     204.7,
+     200.5,
+     198.2,
+     194.7,
+     193.7,
+     193.4,
+     192.4
+    ],
+    "max_step": 12.9
+   },
+   {
+    "name": "J2-D bin-chroma",
+    "status": "hypothetical/unapproved/inferred",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.4,
+     216.5,
+     212.9,
+     209.7,
+     217.6,
+     204.7,
+     200.5,
+     198.2,
+     194.7,
+     193.7,
+     193.4,
+     192.4
+    ],
+    "max_step": 12.9
+   },
+   {
+    "name": "J2-E tangent+18",
+    "status": "hypothetical/unapproved/inferred",
+    "lum_profile": [
+     227.7,
+     221.2,
+     220.4,
+     216.5,
+     212.9,
+     209.7,
+     217.6,
+     204.7,
+     200.5,
+     198.2,
+     194.7,
+     193.7,
+     193.4,
+     192.4
+    ],
+    "max_step": 12.9
+   }
+  ]
+ },
+ "pose_silhouette_holes_current": {
+  "neutral": {
+   "enclosed_hole_px": 17575
+  },
+  "alternating": {
+   "enclosed_hole_px": 7758
+  },
+  "large": {
+   "enclosed_hole_px": 12588
+  },
+  "Pose09": {
+   "enclosed_hole_px": 4267
+  },
+  "Pose10": {
+   "enclosed_hole_px": 21299
+  }
+ },
+ "cloth": {
+  "S1_assignment": "unresolved - not assigned to forearm/skirt",
+  "H2_H5": "black holes retained as failure evidence in 02-transform-hypotheses.jpg.b64 (historical bbc5646 source)",
+  "diagnosis": "occlusion-order only; no skirt/tail pixels invented"
+ },
+ "canonical_sha256_after": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "canonical_unchanged": true
+}
