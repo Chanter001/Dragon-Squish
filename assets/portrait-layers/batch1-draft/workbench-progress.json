@@ -1,198 +1,98 @@
 {
-  "project": "Dragon-Squish",
-  "stage": "batch1-draft",
-  "canvas": [
-    1254,
-    1254
-  ],
-  "coordinate_system": "original master coordinates, no crop, no scale",
-  "master": "assets/银白龙姬与云灵伙伴(2).png",
-  "status": "draft extraction for GPT review, NOT production, NOT 35 layers",
-  "composite_order": [
-    "hair-back",
-    "head",
-    "hair-side-left",
-    "hair-side-right",
-    "companion"
-  ],
-  "layers": [
-    {
-      "bone": "head",
+  "status": "batch1-draft-fix-pass",
+  "production": false,
+  "manifest_wired": false,
+  "layers": {
+    "head": {
       "file": "head.png",
+      "sha256": "8652a3494bdf47972b518bcd44785670447baeec5437299e6042f40a32179a5b",
+      "bytes": 28597,
+      "visible_px": 11935,
+      "bbox": [
+        520,
+        116,
+        661,
+        225
+      ],
       "pivot_candidate": [
         585,
         230
       ],
-      "extraction": "face/skin region, bangs strands removed by colour mask",
-      "repaint_needed": "forehead/cheek holes under bangs",
-      "unresolved": [
-        "bangs-covered face repaint"
-      ]
+      "pivot_reviewed": false
     },
-    {
-      "bone": "hair-back",
+    "hair-back": {
       "file": "hair-back.png",
+      "sha256": "58faefb03d6984deb344c5bec368d3aed07b9e4b6215e953efa7ce033217292e",
+      "bytes": 85628,
+      "visible_px": 25590,
+      "bbox": [
+        399,
+        51,
+        822,
+        445
+      ],
       "pivot_candidate": [
         585,
         95
       ],
-      "extraction": "rear hair mass",
-      "repaint_needed": "hair behind face/shoulders",
-      "unresolved": [
-        "right sleeve fragment",
-        "left mass below y~340 excluded (wing overlap)",
-        "centre edge cleanup"
-      ]
+      "pivot_reviewed": false
     },
-    {
-      "bone": "hair-side-left",
+    "hair-side-left": {
       "file": "hair-side-left.png",
+      "sha256": "802cdcd67d5182de015fcde1efd7cf851d9819e93a3a9616e42515229483ae68",
+      "bytes": 24662,
+      "visible_px": 5046,
+      "bbox": [
+        501,
+        86,
+        552,
+        304
+      ],
       "pivot_candidate": [
-        500,
+        520,
         100
       ],
-      "extraction": "screen-left side hair",
-      "repaint_needed": "hidden inner strands",
-      "unresolved": [
-        "highlight pinholes"
-      ]
+      "pivot_reviewed": false
     },
-    {
-      "bone": "hair-side-right",
+    "hair-side-right": {
       "file": "hair-side-right.png",
+      "sha256": "c525163accb43ef002da585f996d728603fb1df9a36ce91ed7eec0a0ef7cef6a",
+      "bytes": 29579,
+      "visible_px": 7078,
+      "bbox": [
+        625,
+        100,
+        731,
+        298
+      ],
       "pivot_candidate": [
-        660,
+        650,
         105
       ],
-      "extraction": "screen-right side hair incl. rose ornament",
-      "repaint_needed": "hidden inner strands",
-      "unresolved": [
-        "ear-right fragment included",
-        "eye fragment at inner edge",
-        "highlight pinholes"
-      ]
+      "pivot_reviewed": false
     },
-    {
-      "bone": "companion",
+    "companion": {
       "file": "companion.png",
-      "pivot_candidate": [
-        909,
-        172
-      ],
-      "extraction": "isolated alpha connected component (cloud companion)",
-      "repaint_needed": "none known",
-      "unresolved": []
-    }
-  ],
-  "files": {
-    "head.png": {
-      "sha256": "783a84b56c77babd044ec18e24ee6d5e6c9d5e83c4daa98da27485f01d8dbac6",
-      "bytes": 23944,
-      "size": [
-        1254,
-        1254
-      ],
-      "mode": "RGBA",
-      "visible_px": 5140,
-      "alpha_bbox": [
-        509,
-        122,
-        650,
-        224
-      ]
-    },
-    "hair-back.png": {
-      "sha256": "5f437d30891a7945941b59c43dd921386f03ae0a783c0d73e2cba8e0dddeb8af",
-      "bytes": 71378,
-      "size": [
-        1254,
-        1254
-      ],
-      "mode": "RGBA",
-      "visible_px": 18621,
-      "alpha_bbox": [
-        439,
-        48,
-        861,
-        468
-      ]
-    },
-    "hair-side-left.png": {
-      "sha256": "ef1caee5d1e4a01bf2e106474c6f3ee7d1a7be6d68ff47a808d35ba7e743c98b",
-      "bytes": 29647,
-      "size": [
-        1254,
-        1254
-      ],
-      "mode": "RGBA",
-      "visible_px": 5671,
-      "alpha_bbox": [
-        455,
-        82,
-        546,
-        336
-      ]
-    },
-    "hair-side-right.png": {
-      "sha256": "ac298a281dd7474efaae4bd45571b5f52e465996aba781e012bb7af1e98a1a78",
-      "bytes": 40709,
-      "size": [
-        1254,
-        1254
-      ],
-      "mode": "RGBA",
-      "visible_px": 9967,
-      "alpha_bbox": [
-        620,
-        82,
-        726,
-        366
-      ]
-    },
-    "companion.png": {
       "sha256": "c0dedf6be1815a3ffd8e8b3dbd0a385b8c3891ffb49cad73e410e7fe9afe6158",
       "bytes": 23224,
-      "size": [
-        1254,
-        1254
-      ],
-      "mode": "RGBA",
       "visible_px": 6191,
-      "alpha_bbox": [
+      "bbox": [
         863,
         129,
         955,
         215
-      ]
-    },
-    "previews/companion-transparent-preview.png": {
-      "sha256": "faa17dec296c2c76382c335858393d335b4ccd9a5db10992418ab32cf8156368",
-      "bytes": 7738
-    },
-    "previews/composite-5layer.png": {
-      "sha256": "a58c39ce419f4e92e52a4b8e069e81eb72a6ae3f0be792c11f57d354cf484c98",
-      "bytes": 148919
-    },
-    "previews/hair-back-transparent-preview.png": {
-      "sha256": "8b800ec19a640b535924480a6df5a7733d2c1c6c7954a12553799738aaa642fd",
-      "bytes": 20888
-    },
-    "previews/hair-side-left-transparent-preview.png": {
-      "sha256": "f4c937e543fc1123b5d90e3d87c9489f963612ecc4569e28a5cfaa512d1c0334",
-      "bytes": 9526
-    },
-    "previews/hair-side-right-transparent-preview.png": {
-      "sha256": "cd37428c0a8c72eb34a19543d99bdbee64ae121ae1d90cf2f6b96012f8460cdd",
-      "bytes": 13387
-    },
-    "previews/head-transparent-preview.png": {
-      "sha256": "f28c1b956ea2459d0aad4cd04f24f1ecaddbe48bbdb7dd86855b08832d27d23b",
-      "bytes": 8986
-    },
-    "previews/preview-grid.png": {
-      "sha256": "3a3da2f400d1169b93f1b6122237071f7f7a5bc462681e26aa61a0f78b065bbc",
-      "bytes": 245014
+      ],
+      "pivot_candidate": [
+        909,
+        172
+      ],
+      "pivot_reviewed": false
     }
   },
-  "materialize": "python3 assets/portrait-layers/batch1-draft/materialize-batch1.py  # decodes *.png.b64 to real PNGs and verifies sha256"
+  "unresolved": [
+    "brows under fringe not reconstructed",
+    "hair-back below y~445 wing/hair ownership",
+    "side-lock roots approximate",
+    "pivots unreviewed"
+  ]
 }

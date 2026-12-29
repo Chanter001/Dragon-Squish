@@ -1,48 +1,49 @@
-# Batch 1 layer extraction (draft, for GPT review)
+# Batch 1 layer extraction notes (draft, acceptance-fix pass)
 
-Status: first real extraction pass, NOT production layers. Files live in
-`assets/portrait-layers/batch1-draft/` until GPT accepts them; they are not
-referenced by any manifest and the master portrait remains the fallback.
+Real independent transparent layers from the approved 1254x1254 master at
+original coordinates. Not production layers, not 35 layers, not wired into
+any manifest or reward system. Pivots below are candidates only, unreviewed.
 
-Method: polygon regions from `docs/head-layer-extraction-map.md` intersected
-with hair/skin colour masks on the approved 1254x1254 master; companion is
-the isolated alpha connected component. Script:
-`assets/portrait-layers/batch1-draft/extract-batch1.py`. Every PNG is
-1254x1254 RGBA, original coordinates, no tight crop, transparent elsewhere.
+## Recovery (single path)
 
-| Layer | Visible px | Alpha bbox | Pivot candidate |
-|---|---:|---|---|
-| head | 5140 | 509,122-650,224 | 585,230 (neck joint) |
-| hair-back | 18621 | 439,48-861,468 | 585,95 (rear scalp) |
-| hair-side-left | 5671 | 455,82-546,336 | 500,100 (temple root) |
-| hair-side-right | 9967 | 620,82-726,366 | 660,105 (temple root, incl. rose ornament) |
-| companion | 6191 | 863,129-955,215 | 909,172 (centre) |
+Binary PNGs cannot be pushed through the GitHub connector (UTF-8 snapshot
+limit), so exact bytes are committed as `.png.b64`. Restore + verify:
 
-Preview: `assets/portrait-layers/batch1-draft/preview.png` (each layer plus
-5-layer composite; forehead gap is expected — bangs/horns/ears are later
-layers).
+```bash
+python3 assets/portrait-layers/batch1-draft/materialize-batch1.py
+```
 
-## Known defects / occlusion questions for GPT
+`extract-batch1.py` is also reproducible: it reads the committed master
+`assets/银白龙姬与云灵伙伴(2).png`, creates its output/preview directories,
+and regenerates the five layers (Pillow + numpy).
 
-1. head: bangs strands removed by colour mask leave holes in forehead/cheek;
-   face hidden under bangs needs repaint before hair sway exposes it.
-2. hair-side-right: includes part of ear-right and an eye fragment at the
-   inner edge; ear separation needs a cleaner boundary decision.
-3. hair-back: right flowing mass still contains a sleeve fragment; centre
-   dark fall borders the dress and needs manual edge cleanup; left flowing
-   mass below y~340 was excluded (wing overlap) — confirm ownership.
-4. Hair highlights (near-white) can drop out of the colour mask, leaving
-   pinholes; final pass needs hole filling against the silhouette.
-5. No hidden-region repaint yet (hair behind face/shoulders, face under
-   bangs). Do not promote to `assets/portrait-layers/` until repaint and
-   composite review at idle/tap/win poses.
+| Layer | Size | Bytes | Visible px | Alpha bbox | SHA-256 |
+|---|---|---:|---:|---|---|
+| head.png | 1254x1254 RGBA | 28597 | 11935 | [520, 116, 661, 225] | `8652a3494bdf47972b518bcd44785670447baeec5437299e6042f40a32179a5b` |
+| hair-back.png | 1254x1254 RGBA | 85628 | 25590 | [399, 51, 822, 445] | `58faefb03d6984deb344c5bec368d3aed07b9e4b6215e953efa7ce033217292e` |
+| hair-side-left.png | 1254x1254 RGBA | 24662 | 5046 | [501, 86, 552, 304] | `802cdcd67d5182de015fcde1efd7cf851d9819e93a3a9616e42515229483ae68` |
+| hair-side-right.png | 1254x1254 RGBA | 29579 | 7078 | [625, 100, 731, 298] | `c525163accb43ef002da585f996d728603fb1df9a36ce91ed7eec0a0ef7cef6a` |
+| companion.png | 1254x1254 RGBA | 23224 | 6191 | [863, 129, 955, 215] | `c0dedf6be1815a3ffd8e8b3dbd0a385b8c3891ffb49cad73e410e7fe9afe6158` |
 
-## Validation
+## Fix-pass changes vs first pass
 
-- PR #41 branch head b93882b: `npm test` exit 0, 144/144 (root-transparent
-  validator + corrected audit fixture verified).
-- Workbench `tools/portrait-layer-workbench.html` supports per-bone PNG
-  export and ZIP export of drawn layers at 1254x1254 (layerCanvas +
-  destination-in mask); extraction here was scripted for reproducibility.
-- Each draft PNG verified 1254x1254 RGBA with transparent surround and
-  distinct alpha silhouettes (no duplicated master image).
+- head: face polygon completed; fringe-hidden forehead/cheeks diffusion-
+  repainted from skin tones, no transparent holes; eyes/mouth kept verbatim.
+- hair-side-right: eye fragment and ear-right excluded by explicit guards;
+  rose ornament retained.
+- hair-back: sleeve fragment removed (polygon cut above sleeve); centre
+  fall edge cleaned; left-lower mass rechecked — it is wing membrane, not
+  hair, so it stays excluded.
+- side locks: enclosed near-white highlight pinholes filled.
+- companion: unchanged, byte-identical SHA-256 to first pass.
+
+## Still unresolved (not claimed done)
+
+- Head repaint is smooth skin-tone fill; brows under fringe are not
+  reconstructed and hairline edge needs artist review in the workbench.
+- Hair-back does not yet extend to calf level; lower flowing hair vs wing
+  ownership below y~445 needs GPT/artist decision.
+- Side-lock roots under fringe/horns are approximate; pivot candidates
+  (head 585,230; hair-back 585,95; side-left 520,100; side-right 650,105;
+  companion 909,172) are unreviewed estimates.
+- No hidden-region repaint behind shoulders; do not promote to production.
