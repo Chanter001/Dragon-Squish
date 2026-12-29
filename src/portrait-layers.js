@@ -72,8 +72,8 @@ export function validatePortraitLayerManifest(manifest) {
     errors.push(`Unknown portrait manifest status: ${String(manifest.status)}`);
   }
   if (typeof manifest.status === "string" && manifest.status.startsWith("all-images-present")) {
-    if (manifest.layers.some((layer) => layer?.available === false)) {
-      errors.push("Manifest claims all images are present but a layer is marked unavailable.");
+    if (manifest.layers.some((layer) => layer?.available !== true)) {
+      errors.push("Manifest claims all images are present but a layer is not explicitly marked available.");
     }
   }
   if (manifest.status === "all-images-present-pivots-reviewed" &&
