@@ -26,4 +26,26 @@ jobs:
         with:
           node-version: 22
       - name: Run automated tests
-        run: node --test
+        run: npm test
+      - name: Validate production portrait assets
+        run: npm run validate:portrait
+
+  mobile-smoke:
+    name: mobile browser smoke (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile browser smoke test
+        env:
+          PLAYWRIGHT_MODULE_PATH: ${{ github.workspace }}/node_modules/playwright
+        run: npm run smoke:mobile
