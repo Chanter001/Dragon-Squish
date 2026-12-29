@@ -89,16 +89,16 @@
     1254
    ],
    "mode": "RGBA",
-   "visible_px": 26961,
+   "visible_px": 26831,
    "alpha_bbox": [
     878,
     552,
     1029,
     860
    ],
-   "sha256": "ea2e14552e2be1b65550a1ce158fbe86f20488c7883cf3e77cff91897f4c3ae5",
-   "bytes": 76029,
-   "removed_contamination_px": 17604,
+   "sha256": "29c1022733d2458fceb505d27ed7db1a782c05f6cc6a3c29b156f77e8818213f",
+   "bytes": 75603,
+   "removed_contamination_px": 17734,
    "inferred_fill_px": 0,
    "inferred_regions": [
     {
@@ -117,7 +117,17 @@
    ],
    "status": "blocked",
    "basis": "root hidden behind skirt/wing; centerline start at visible emergence ~(905,600)",
-   "pivot_reviewed": false
+   "pivot_reviewed": false,
+   "stray_fragment_removed": {
+    "px": 130,
+    "bbox": [
+     914,
+     563,
+     926,
+     579
+    ],
+    "reason": "detached component found by corrected transparent-canvas metric"
+   }
   },
   "tail-mid": {
    "file": "tail-mid.png",

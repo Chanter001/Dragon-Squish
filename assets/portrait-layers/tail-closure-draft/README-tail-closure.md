@@ -21,3 +21,30 @@ materialize-tail.py restores PNGs from .b64 and verifies SHA-256/1254x1254/RGBA.
 Remaining blockers: root and joint2 pivots hidden (blocked, not reviewed); hidden span is
 inferred texture, needs art approval; dorsal spikes in hidden span not reconstructed.
 No production manifest/runtime/rewards touched. Not production-ready.
+
+## Metric correction (supersedes earlier connectivity claim)
+The previous ratio=1.0 was INVALID: tail-only analysis rendered onto an opaque
+dark canvas, so alpha covered the whole frame. tail_harness.py now renders
+tail-only layers on a fully transparent RGBA canvas (dark full-character
+renders are presentation-only), measures full-resolution 8-connected
+components + largest-component ratio, and checks both joints locally
+(220px window components, segment overlap px, gap px).
+Corrected metric immediately found a detached 130px stray fragment in
+tail-base (bbox x914-926 y563-579); removed, meta/b64/hash updated.
+
+Exact command:
+  python3 tail_harness.py --layers ../batch7-draft --tail-dir . --out previews
+Actual output: all 12 poses components=1, largest_ratio=1.0, j1/j2 gap=0.0,
+overlaps 7902-14862px, PASS. Before (batch7 tail+pivots, same metric):
+09-alternating components=3 ratio=0.775083; 10-large-bend components=3
+ratio=0.773386. After: components=1 ratio=1.0 both.
+Negative control: joint2 severed by erased r=100 disc in 09-alternating ->
+components=2, largest_ratio=0.702446, sizes [60992,25836], detected=True PASS.
+(A mere +170px tip translation was absorbed by the large hidden overlap and
+stayed connected, so the control cuts instead.)
+Evidence: previews/joint1-closeups.png, joint2-closeups.png (rest, mid/tip
+bends, alternating, large, Pose09, Pose10; red cross = joint pivot in pose
+space), before-after-tail-only.png, negative-control.png, pose-results.json.
+Pivots unchanged: tail-base (905,600) blocked, tail-mid (968,855) tested,
+tail-tip (630,1028) blocked; none reviewed. Hidden-span texture remains
+inferred/synthesized, not source-authentic.
