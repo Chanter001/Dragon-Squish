@@ -238,7 +238,7 @@ try {
   assert.match(fullArtwork.alt, /华丽版龙姬奖励插画/);
   assert.ok(fullArtwork.width > 300 && fullArtwork.height > 400,
     "1,000-point reward artwork must render at usable resolution");
-  assert.match(fullArtwork.src, /^data:image\\/webp;base64,/);
+  assert.ok(fullArtwork.src.startsWith("data:image/webp;base64,"));
   assert.deepEqual(pageErrors, [], "browser reported uncaught page errors");
 
   // Verify the real 30-second deadline path without waiting half a minute:
