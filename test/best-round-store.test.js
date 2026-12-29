@@ -39,3 +39,12 @@ test("best round score handles unavailable storage and invalid writes", () => {
   assert.equal(saveBestRoundScore(blocked, 10), false);
   assert.equal(saveBestRoundScore(memoryStorage(), -1), false);
 });
+
+
+test("best round score reports failed writes without claiming persistence", () => {
+  const storage = {
+    getItem: () => "18",
+    setItem() { throw new Error("quota exceeded"); }
+  };
+  assert.equal(saveBestRoundScore(storage, 22), false);
+});
