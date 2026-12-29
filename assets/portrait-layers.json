@@ -32,8 +32,8 @@
       "pivotStatus": "blocked",
       "provisionalPivot": true,
       "placeholder": false,
-      "sha256": "5945932a7a8420cc21fde40d1a495e1a4826d483f4bb9b29ee9a38466eab52ab",
-      "visiblePixels": 21762
+      "sha256": "5dfeade5abee61b8a159d7cafa6e2923a7b4dedca6fb36d5d877eba17f7d84d1",
+      "visiblePixels": 27400
     },
     {
       "bone": "wing-left",
@@ -88,8 +88,8 @@
       "pivotStatus": "blocked",
       "provisionalPivot": true,
       "placeholder": false,
-      "sha256": "bfca611eb6320933fec9b52b2cda4c431d5d10a99ec62383f048c36c942a0c69",
-      "visiblePixels": 33706
+      "sha256": "d8776b73d206ee948bf180d2486cc8554498c14246706eb54558c6280125b1ed",
+      "visiblePixels": 90486
     },
     {
       "bone": "tail-base",
@@ -102,8 +102,8 @@
       "pivotStatus": "blocked",
       "provisionalPivot": true,
       "placeholder": false,
-      "sha256": "ec382d5c279e37946e87b745c2fecaf131f2f0d24da19fb23484adbe66c6a72a",
-      "visiblePixels": 48004
+      "sha256": "346027b218bf0505b324c596b84b1aea0af5f52d4bf62264d822a8ec0e055db4",
+      "visiblePixels": 59446
     },
     {
       "bone": "leg-left",
