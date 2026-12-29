@@ -19,7 +19,7 @@ This brief is deliberately additive. It does not overwrite Muse's active task or
 1. All left/right suffixes mean **screen-left / screen-right in the approved master image**. The rig's negative X is screen-left in its current convention. Do not reinterpret suffixes as the character's anatomical left/right.
 2. Keep every layer on the exact 1254 × 1254 master canvas, same origin, no trim, no rescale, no per-layer repositioning.
 3. Filenames and manifest `bone` values must match the 35 rig names exactly, including hyphens.
-4. `root.png` is a fully transparent anchor layer. It must not contain a flattened portrait or duplicate artwork.
+4. `root.png` is a fully transparent anchor layer. It must not contain a flattened portrait or duplicate artwork. The asset validator explicitly exempts only `root` from the visible-pixel requirement; all 34 drawable layers must contain both transparent and visible pixels.
 5. Pivots in the manifest are integer pixel coordinates in the full master canvas. Never copy the rig's illustrative local offsets into the manifest. Measure each pivot from the approved artwork and confirm it against the renderer's coordinate convention.
 
 ## Ownership decisions
@@ -104,8 +104,8 @@ For any region whose shape cannot be inferred safely, mark it `BLOCKED — needs
 For each bone, track: `not-started / extracting / hidden-fill / pivot-measure / preview-review / accepted`. Also record artist, source revision, notes and file path.
 
 Before calling a layer accepted:
-- PNG is RGBA, exactly 1254 × 1254, with real transparency.
-- It contains only its assigned part plus required hidden continuation.
+- PNG is exactly 1254 × 1254 with real transparency. The 34 drawable layers must contain visible pixels; `root.png` must be fully transparent.
+- Each drawable layer contains only its assigned part plus required hidden continuation.
 - It is not a full-image duplicate, opaque flattened crop, or resized image.
 - Neutral-pose composite aligns with the master without seams, halos or double-painted edges.
 - Solo/toggle review confirms only the intended part disappears.
