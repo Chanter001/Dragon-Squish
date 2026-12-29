@@ -102,7 +102,7 @@ function renderRewards(){const unlocked=new Set(getUnlockedRewards(totalScore).m
 function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");ui.timer.innerHTML=`${secondsLeft}<span>s</span>`;const best=$("best-round-score");if(best)best.textContent=bestRoundScore.toLocaleString();renderRewards();renderCollection()}
 // Keep progress consistent when the same game is open in another tab.
 window.addEventListener("storage",event=>{
-  if(event.key===STORAGE_KEY||event.key===null){totalScore=Math.max(totalScore,parseTotalScore(event.newValue));lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
+  if(event.key===STORAGE_KEY||event.key===null){totalScore=event.key===null?0:Math.max(totalScore,parseTotalScore(event.newValue));lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);render();}
   if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });
