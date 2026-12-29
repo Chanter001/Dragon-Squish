@@ -1361,6 +1361,66 @@ try{
   assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
   assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
+  // Stage 70: two failed ZIP attempts must not make the next valid PNG import silently skip.
+  for(let attempt=0;attempt<2;attempt++){
+    await page.locator("#import-zip").setInputFiles({name:"bad-"+attempt+".zip",mimeType:"application/zip",buffer:Buffer.from("not a zip")});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败"),{timeout:10000});
+    await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
+  }
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const afterFailedZipsPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  assert.deepEqual(await readFile(await (await afterFailedZipsPromise).path()),blue,"valid PNG after two failed ZIP attempts must import, not be silently skipped");
+  // Stage 71: overlapping direct PNG first, then ZIP — newer ZIP wins, stale PNG must not overwrite.
+  await page.evaluate(()=>{
+    window.__stage71OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage71Started=false;window.__stage71Release=null;
+    window.__stage71Gate=new Promise(resolve=>{window.__stage71Release=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(!window.__stage71Started){window.__stage71Started=true;await window.__stage71Gate;}
+      return window.__stage71OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>window.__stage71Started===true,{timeout:10000});
+  await page.locator("#import-zip").setInputFiles({name:"overlap.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:15000});
+  await page.evaluate(()=>{window.__stage71Release();window.createImageBitmap=window.__stage71OriginalCreateImageBitmap;});
+  await page.waitForTimeout(200);
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const overlapPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  assert.deepEqual(await readFile(await (await overlapPromise).path()),red,"stale direct PNG finishing after a newer ZIP must not overwrite ZIP state");
+  // Stage 72: a newer malformed ZIP still invalidates an older in-flight PNG,
+  // and its failure must not leave the editor stuck for the next valid PNG.
+  await page.evaluate(()=>{
+    window.__stage72OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage72Started=false;window.__stage72Release=null;
+    window.__stage72Gate=new Promise(resolve=>{window.__stage72Release=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(!window.__stage72Started){window.__stage72Started=true;await window.__stage72Gate;}
+      return window.__stage72OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>window.__stage72Started===true,{timeout:10000});
+  await page.locator("#import-zip").setInputFiles({name:"malformed.zip",mimeType:"application/zip",buffer:Buffer.from("not a zip")});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败"),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
+  await page.evaluate(()=>{window.__stage72Release();window.createImageBitmap=window.__stage72OriginalCreateImageBitmap;});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 0 层"),{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const failedZipPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  assert.deepEqual(await readFile(await (await failedZipPromise).path()),red,"stale direct PNG finishing after a newer failed ZIP must not overwrite the pre-existing layer");
+  await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.getByRole("button",{name:"root",exact:true}).click();
+  const freshAfterFailedZipPromise=page.waitForEvent("download");
+  await page.locator("#export-selected-layer").click();
+  assert.deepEqual(await readFile(await (await freshAfterFailedZipPromise).path()),blue,"fresh valid PNG after a failed ZIP invalidation must still import");
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
