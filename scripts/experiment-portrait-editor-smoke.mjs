@@ -1369,6 +1369,9 @@ try{
   stage75Page.on("pageerror",e=>errors.push(e.message));
   await stage75Page.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
   await stage75Page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  // Commit signal is the preview pixel, not the notice: a later import leaves
+  // the same "成功导入 1 层" text behind, so notice text alone can match stale.
+  await stage75Page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},null,{timeout:10000});
   await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
   await stage75Page.evaluate(()=>{
     window.__stage75OriginalCreateImageBitmap=window.createImageBitmap;
@@ -1390,6 +1393,9 @@ try{
   assert.equal(stage75OldExport.suggestedFilename(),"root.png","export during in-flight same-bone decode must keep the selected bone filename");
   assert.deepEqual(await readFile(await stage75OldExport.path()),red,"export during in-flight same-bone decode must snapshot the old committed PNG bytes");
   await stage75Page.evaluate(()=>window.__stage75ReleaseDecode());
+  // The notice still shows the red import's "成功导入 1 层", so wait for the
+  // preview pixel to actually turn blue before exporting the new bytes.
+  await stage75Page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},null,{timeout:10000});
   await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
   await stage75Page.evaluate(()=>{window.createImageBitmap=window.__stage75OriginalCreateImageBitmap;});
   const stage75NewExportPromise=stage75Page.waitForEvent("download");
