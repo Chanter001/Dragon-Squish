@@ -31,11 +31,14 @@ async function seededHandler() {
 // Probe whether each dirty fallback survived: a surviving score fallback
 // accumulates 2 -> 4, an invalidated one restarts 0 -> 2; a surviving
 // collection fallback toggles to ["full", "standard"], an invalidated one
-// restarts to ["full"].
+// restarts to ["full"]. currentScore/currentCollection model an empty UI
+// state and are only consulted when the storage read itself fails; here
+// reads succeed (absent raw value), so an invalidated fallback bases the
+// transaction on the parsed absent value (0 / []), never on these.
 async function probe(storage) {
-  const score = await incrementStoredScore({ locks: null, storage, currentScore: 2, points: 2 });
+  const score = await incrementStoredScore({ locks: null, storage, currentScore: 0, points: 2 });
   const collection = await toggleStoredCollection({
-    locks: null, storage, currentCollection: ["standard"], id: "full"
+    locks: null, storage, currentCollection: [], id: "full"
   });
   return { score: score.value, collection: [...collection.value].sort() };
 }
@@ -157,7 +160,7 @@ test("sequence: remove one dirty key, then clear drops the other too", async () 
   assert.deepEqual(await probe(storage), { score: 2, collection: ["full"] });
 });
 
-test("storage access unavailable: null-storage fallback accumulates, clear event invalidates it", async () => {
+test("storage access unavailable: null-storage fallback accumulates, area-less clear invalidates it", async () => {
   // Unique keys isolate the shared no-storage fallback bucket from other tests.
   const scoreKey = "audit-null-storage-score";
   const collectionKey = "audit-null-storage-collection";
@@ -171,8 +174,40 @@ test("storage access unavailable: null-storage fallback accumulates, clear event
     onScore() { refreshes.score += 1; },
     onCollection() { refreshes.collection += 1; }
   });
-  handler({ key: null, newValue: null, storageArea: { getItem: () => null, setItem() {} } });
+  // No storageArea to verify against: the clear still applies.
+  handler({ key: null, newValue: null });
   assert.deepEqual(refreshes, { score: 1, collection: 1 });
   const restarted = await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
   assert.equal(restarted.value, 2);
+});
+
+test("null storage: events carrying any storageArea are ignored entirely", async () => {
+  // With storage access failed (storage === null) the handler cannot
+  // establish that an event's storageArea is the area this page meant to
+  // observe, so clear/removal/write events from an unverifiable area must
+  // neither invalidate the no-storage fallback nor fire refresh callbacks
+  // (which would re-read unavailable storage and display defaults).
+  const scoreKey = "audit-null-storage-foreign-score";
+  const collectionKey = "audit-null-storage-foreign-collection";
+  await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
+  await toggleStoredCollection({ locks: null, storage: null, currentCollection: [], id: "standard", key: collectionKey });
+  const refreshes = { score: 0, collection: 0 };
+  const handler = createStorageEventHandler({
+    storage: null, scoreKey, collectionKey,
+    onScore() { refreshes.score += 1; },
+    onCollection() { refreshes.collection += 1; }
+  });
+  const foreignArea = { getItem: () => null, setItem() {} };
+  handler({ key: null, newValue: null, storageArea: foreignArea });
+  handler({ key: scoreKey, newValue: null, storageArea: foreignArea });
+  handler({ key: collectionKey, newValue: null, storageArea: foreignArea });
+  handler({ key: scoreKey, newValue: "10", storageArea: foreignArea });
+  assert.deepEqual(refreshes, { score: 0, collection: 0 });
+  // Fallbacks survived: score accumulates 2 -> 4, collection keeps standard.
+  const score = await incrementStoredScore({ locks: null, storage: null, currentScore: 0, points: 2, key: scoreKey });
+  assert.equal(score.value, 4);
+  const collection = await toggleStoredCollection({ locks: null, storage: null, currentCollection: [], id: "full", key: collectionKey });
+  assert.deepEqual([...collection.value].sort(), ["full", "standard"]);
+  // Clean the shared no-storage bucket for other tests.
+  handler({ key: null, newValue: null });
 });
