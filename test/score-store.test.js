@@ -30,7 +30,9 @@ test("stale tab score writes never lower the persisted total", () => {
 
 test("total score persistence rejects invalid values and tolerates blocked storage", () => {
   assert.equal(saveTotalScore({ getItem: () => null, setItem() {} }, -1, "score").ok, false);
-  assert.equal(saveTotalScore({ getItem() { throw Error("blocked"); }, setItem() {} }, 20, "score").ok, false);
+  let writes = 0;
+  assert.deepEqual(saveTotalScore({ getItem() { throw Error("blocked"); }, setItem() { writes++; } }, 20, "score"), { ok: false, score: 20 });
+  assert.equal(writes, 0, "a failed read must not be followed by a write");
 });
 
 test("failed score writes report the attempted session score without claiming persistence", () => {
