@@ -29,7 +29,7 @@ let roundScore=0,totalScore=loadTotalScore(),bestRoundScore=readBestRoundScore(s
 let lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
 let collection=readCollection(storage);
 function storageReadable(key){if(!storage)return false;try{storage.getItem(key);return true}catch{return false}}
-let scorePersistenceAvailable=storageReadable(STORAGE_KEY),bestRoundPersistenceAvailable=storageReadable(BEST_ROUND_STORAGE_KEY);
+let scorePersistenceAvailable=storageReadable(STORAGE_KEY),bestRoundPersistenceAvailable=storageReadable(BEST_ROUND_STORAGE_KEY),collectionPersistenceAvailable=storageReadable(COLLECTION_STORAGE_KEY);
 function loadTotalScore(){return readTotalScore(storage,STORAGE_KEY)}
 function saveTotalScore(){const result=persistTotalScore(storage,totalScore,STORAGE_KEY);if(!result.ok){scorePersistenceAvailable=false;return false;}totalScore=result.score;scorePersistenceAvailable=true;return true;}
 function showToast(message){ui.toast.textContent=message;ui.toast.classList.add("show");clearTimeout(toastId);toastId=setTimeout(()=>ui.toast.classList.remove("show"),2400)}
@@ -40,7 +40,7 @@ function openRewardDetails(id){
   const isMessageReward=id==="encourage";
   ui.dialogTitle.textContent=reward.title;
   ui.dialogDescription.textContent=reward.detail;
-  ui.collectionAction.hidden=!(unlocked&&scorePersistenceAvailable);
+  ui.collectionAction.hidden=!(unlocked&&collectionPersistenceAvailable);
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
   ui.collectionAction.dataset.rewardId=id;
   ui.dialogStatus.textContent=unlocked?(scorePersistenceAvailable?"已解锁资格":"本次达成 · 进度未保存") : "尚未解锁 · 需要 "+reward.threshold.toLocaleString()+" 分";
@@ -106,7 +106,7 @@ function render(){ui.roundScore.textContent=String(roundScore).padStart(3,"0");u
 window.addEventListener("storage",event=>{
   if(event.key===STORAGE_KEY||event.key===null){totalScore=event.key===null?0:Math.max(totalScore,parseTotalScore(event.newValue));scorePersistenceAvailable=storageReadable(STORAGE_KEY);lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));render();showToast("积分进度已同步");}
   if(event.key===BEST_ROUND_STORAGE_KEY||event.key===null){bestRoundScore=readBestRoundScore(storage);bestRoundPersistenceAvailable=storageReadable(BEST_ROUND_STORAGE_KEY);render();}
-  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
+  if(event.key===COLLECTION_STORAGE_KEY||event.key===null){collection=readCollection(storage);collectionPersistenceAvailable=storageReadable(COLLECTION_STORAGE_KEY);renderCollection();if(ui.dialog.open&&!ui.collectionAction.hidden){const id=ui.collectionAction.dataset.rewardId;ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";}}
 });
 function updateClock(){if(!running)return;secondsLeft=getRoundSecondsLeft(deadline,Date.now());render();if(secondsLeft<=0)finishRound()}
 function startRound(){if(running)return;resetCombo();roundScore=0;const round=createRound(Date.now());deadline=round.deadline;secondsLeft=ROUND_SECONDS;running=true;ui.tap.disabled=false;ui.start.disabled=true;ui.start.textContent="挑战进行中…";ui.hint.textContent="捏一下 +2 分！";animation.reset();animation.startIdleLoop();render();clearInterval(timerId);timerId=setInterval(updateClock,200)}
@@ -119,10 +119,11 @@ ui.rewardList.querySelectorAll("[data-reward]").forEach(card=>{card.tabIndex=0;c
 ui.collectionAction.addEventListener("click",()=>{
   const id=ui.collectionAction.dataset.rewardId;
   const reward=REWARDS.find(item=>item.id===id);
-  if(!reward||totalScore<reward.threshold||!scorePersistenceAvailable)return;
+  if(!reward||totalScore<reward.threshold||!collectionPersistenceAvailable)return;
   const previousCollection=collection;
   collection=toggleCollectionItem(collection,id);
-  if(!saveCollection(storage,collection)){showToast("收藏保存失败，请检查浏览器存储权限");const actual=tryReadCollection(storage);collection=actual.ok?actual.collection:previousCollection;renderCollection();ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";return;}
+  if(!saveCollection(storage,collection)){collectionPersistenceAvailable=false;showToast("收藏保存失败，请检查浏览器存储权限");const actual=tryReadCollection(storage);collection=actual.ok?actual.collection:previousCollection;renderCollection();ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";return;}
+  collectionPersistenceAvailable=true;
   ui.collectionAction.textContent=collection.includes(id)?"♥ 已收藏奖励资格":"♡ 收藏奖励资格";
   renderCollection();
   showToast(collection.includes(id)?"已加入本机收藏":"已取消收藏");
@@ -148,8 +149,8 @@ importSaveInput.addEventListener("change",async()=>{
     if(!storage)throw new Error("当前浏览器不允许访问本机存储。");
     const restored=restoreSaveData(storage,merged,{totalScore:STORAGE_KEY,bestRoundScore:BEST_ROUND_STORAGE_KEY,collection:COLLECTION_STORAGE_KEY});
     if(restored.state){totalScore=restored.state.totalScore;bestRoundScore=restored.state.bestRoundScore;collection=restored.state.collection;lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));}
-    if(!restored.ok){scorePersistenceAvailable=false;bestRoundPersistenceAvailable=false;render();throw new Error(restored.error);}
-    scorePersistenceAvailable=true;bestRoundPersistenceAvailable=true;
+    if(restored.persistence){if(restored.persistence.totalScore!==null)scorePersistenceAvailable=restored.persistence.totalScore;if(restored.persistence.bestRoundScore!==null)bestRoundPersistenceAvailable=restored.persistence.bestRoundScore;if(restored.persistence.collection!==null)collectionPersistenceAvailable=restored.persistence.collection;}
+    if(!restored.ok){render();throw new Error(restored.error);}
     lastUnlocked=new Set(getUnlockedRewards(totalScore).map(item=>item.id));
     render();showToast("备份恢复成功，较高分数和收藏已保留");
   }catch(error){showToast(error.message||"备份导入失败");}

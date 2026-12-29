@@ -56,11 +56,21 @@ export function restoreSaveData(storage, merged, keys = {}) {
     keys.bestRoundScore ?? "dragon-squish-best-round-v1",
     keys.collection ?? "dragon-squish-collection-v1"
   ];
+  const fields = ["totalScore", "bestRoundScore", "collection"];
+  // Per-key persistence evidence: each of the three states is reported
+  // separately, never as one blanket flag. A key is only "available" when
+  // its own write was read back verbatim; a key that was never attempted
+  // keeps null (unknown), not a guessed true/false.
+  const persistence = { totalScore: null, bestRoundScore: null, collection: null };
   let snapshot;
   try {
     snapshot = keyList.map(key => [key, storage.getItem(key)]);
   } catch {
-    return { ok: false, attempted: false, rollbackSucceeded: false, state: null, error: "无法读取当前存档，未执行导入。" };
+    keyList.forEach((key, index) => {
+      try { storage.getItem(key); persistence[fields[index]] = true; }
+      catch { persistence[fields[index]] = false; }
+    });
+    return { ok: false, attempted: false, rollbackSucceeded: false, state: null, persistence, error: "无法读取当前存档，未执行导入。" };
   }
   const persisted = stateFromSnapshot(snapshot);
   const effective = mergeSaveBackup(persisted, {
@@ -74,11 +84,17 @@ export function restoreSaveData(storage, merged, keys = {}) {
     [keyList[2], JSON.stringify(effective.collection)]
   ];
   try {
-    for (const [key, value] of entries) storage.setItem(key, value);
-    const readBack = entries.map(([key]) => storage.getItem(key));
-    if (readBack.some((value, index) => value !== entries[index][1]))
-      throw new Error("read-back mismatch");
-    return { ok: true, attempted: true, rollbackSucceeded: true, state: effective };
+    entries.forEach(([key, value], index) => {
+      try {
+        storage.setItem(key, value);
+        if (storage.getItem(key) !== value) throw new Error("read-back mismatch");
+        persistence[fields[index]] = true;
+      } catch (error) {
+        persistence[fields[index]] = false;
+        throw error;
+      }
+    });
+    return { ok: true, attempted: true, rollbackSucceeded: true, state: effective, persistence };
   } catch {
     let rollbackSucceeded = true;
     for (const [key, value] of [...snapshot].reverse()) {
@@ -102,6 +118,7 @@ export function restoreSaveData(storage, merged, keys = {}) {
       attempted: true,
       rollbackSucceeded,
       state: readActualState(storage, entries),
+      persistence,
       error: rollbackSucceeded
         ? "存档写入失败，已恢复导入前的数据。"
         : "存档写入失败，且浏览器拒绝回滚；界面已按实际存储刷新，请勿关闭页面，检查存储权限后重试。"
