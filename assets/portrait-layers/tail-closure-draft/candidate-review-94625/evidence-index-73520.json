@@ -1,0 +1,114 @@
+{
+ "task": "73520",
+ "canonical_source": "a6393fc00e279b00958b6da09ad9766451f3d540",
+ "historical_94625_source": "bbc5646 post-split, historical only, NOT regenerated from restored canonical",
+ "canonical_sha256": {
+  "tail-base.png.b64": "ad17b9f1c33f475b479389da09eea9516741efaeada99e9dc8baf6c48eabb0ba",
+  "tail-mid.png.b64": "d0adedc8543bfbf84a22c1054c654e2ccd8074958cb886192d28d65d8f3e239f",
+  "tail-tip.png.b64": "ad90e9f12153643307afec6bea8ec7cd9c8a8f653936b1bd36329fb54c47d611",
+  "occlusion-backfill-tailbase.png.b64": "084899775d1bc2f4e3ecc9625adaf1f8ea5ae4953abe709b1716f0058c0e0101",
+  "occlusion-backfill-static.png.b64": "c878b7ddb5f873597f13acb46dbb9181e37850c75911124bda63d02eaae1a37e",
+  "tail-meta.json": "74ed288b90bccdc12ea88e6c5bbc88dd739da89a14ce8b2760b077adcdb4aabf"
+ },
+ "sheets": [
+  {
+   "file": "01-backfill-components-static.jpg.b64",
+   "sha256": "02325ba0dc7c06c3b03ef1c7e05fef4fbdb7982909ed9ac01a8d876224c503fa",
+   "source_commit": "bbc5646 (historical 94625)",
+   "generator": "unknown",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "01-backfill-components-tailbase.jpg.b64",
+   "sha256": "2a2ae20734e089772edd0048d1c803e427ec21e4346ddb0da015a079ac5ae037",
+   "source_commit": "bbc5646 (historical 94625)",
+   "generator": "unknown",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "02-transform-hypotheses.jpg.b64",
+   "sha256": "6f0e3d2a4c41217509ccbde24456529718811781f445ce259f3278096028c840",
+   "source_commit": "bbc5646 (historical 94625)",
+   "generator": "unknown",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "03-joint1-candidates.jpg.b64",
+   "sha256": "4ebdab608ac41a1330ccaee7f6f61b234b1bc694fa2f94fa6aa0afd0edf7751a",
+   "source_commit": "bbc5646 (historical 94625)",
+   "generator": "unknown",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "03-joint2-candidates.jpg.b64",
+   "sha256": "897624d1cdfc4c57fd651c1d657fadd1379717a5809089809b94d67f2d26b3fe",
+   "source_commit": "bbc5646 (historical 94625)",
+   "generator": "unknown",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "04-joint1-candidates-94627.jpg.b64",
+   "sha256": "87afceb414b559979f7516836dadb9a04f2231b7367d280c50560a9c94c06f06",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_joint_candidates_94627.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "04-joint2-candidates-94627.jpg.b64",
+   "sha256": "e68d23b7f94edd22c14cea6157b86a865aba18b0fbef8eb6b8f22adfcabe19bc",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_joint_candidates_94627.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "05-fullbody-candidates-94627.jpg.b64",
+   "sha256": "1ab22d5b957bd62cfd6f43b3c64e110cdbe8c77a07d8f30e6c48525b1eb5a835",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_joint_candidates_94627.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "06-large-skirt-gap-diagnostic.jpg.b64",
+   "sha256": "eb25cea7849f83d0bac3505550c91edaff69fc2977ff07be8678b298ad601d27",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_candidates_94628.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "07-joint1-candidates-94628.jpg.b64",
+   "sha256": "78d7c357b8c90faa0b6d57fe3dbc6db4ab1b31cc21b123886612ceb7b138a34e",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_candidates_94628.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "07-joint2-candidates-94628.jpg.b64",
+   "sha256": "a53833956ee03e83a92e494cac74bd01e482bbc45150d26ec77421d54fa1ee2c",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_candidates_94628.py",
+   "command": "unknown-exact-argv-not-recorded"
+  },
+  {
+   "file": "08-fullbody-candidates-94628.jpg.b64",
+   "sha256": "ef5f9a50e31f967a4714af792f9e183ef2a25c2e84f7240efeb4a55eef0fbe0e",
+   "source_commit": "a6393fc canonical restored (94627/94628 regenerated)",
+   "generator": "make_candidates_94628.py",
+   "command": "unknown-exact-argv-not-recorded"
+  }
+ ],
+ "blockers": [
+  "joint1 seam",
+  "joint2 unresolved",
+  "fabric/hem ownership unresolved",
+  "root/tip pivot blocked",
+  "mid pivot tested-only"
+ ],
+ "verified": [
+  "canonical hashes computed locally",
+  "94627/94628 provenance README"
+ ],
+ "missing": [
+  "exact generator argv for historical sheets: unknown",
+  "visual acceptance: not granted"
+ ]
+}
