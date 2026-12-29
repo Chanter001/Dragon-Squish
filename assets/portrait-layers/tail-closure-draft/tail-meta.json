@@ -1,0 +1,197 @@
+{
+ "joints": {
+  "base_mid": [
+   968,
+   855
+  ],
+  "mid_tip_hidden": [
+   630,
+   1028
+  ]
+ },
+ "centerline": [
+  [
+   905,
+   600,
+   52
+  ],
+  [
+   935,
+   680,
+   58
+  ],
+  [
+   965,
+   770,
+   56
+  ],
+  [
+   968,
+   855,
+   52
+  ],
+  [
+   955,
+   940,
+   48
+  ],
+  [
+   905,
+   1010,
+   44
+  ],
+  [
+   800,
+   1042,
+   40
+  ],
+  [
+   630,
+   1028,
+   36
+  ],
+  [
+   460,
+   1002,
+   32
+  ],
+  [
+   360,
+   958,
+   28
+  ],
+  [
+   275,
+   972,
+   24
+  ],
+  [
+   222,
+   1035,
+   18
+  ],
+  [
+   245,
+   1095,
+   12
+  ],
+  [
+   315,
+   1112,
+   5
+  ]
+ ],
+ "layers": {
+  "tail-base": {
+   "file": "tail-base.png",
+   "size": [
+    1254,
+    1254
+   ],
+   "mode": "RGBA",
+   "visible_px": 26961,
+   "alpha_bbox": [
+    878,
+    552,
+    1029,
+    860
+   ],
+   "sha256": "ea2e14552e2be1b65550a1ce158fbe86f20488c7883cf3e77cff91897f4c3ae5",
+   "bytes": 76029,
+   "removed_contamination_px": 17604,
+   "inferred_fill_px": 0,
+   "inferred_regions": [
+    {
+     "region": "hidden joint overlap / occluded span tube fill",
+     "method": "centerline tube, synthesized scale texture, inferred not source",
+     "added_px": 0
+    }
+   ],
+   "pivot": [
+    905,
+    600
+   ],
+   "old": [
+    850,
+    620
+   ],
+   "status": "blocked",
+   "basis": "root hidden behind skirt/wing; centerline start at visible emergence ~(905,600)",
+   "pivot_reviewed": false
+  },
+  "tail-mid": {
+   "file": "tail-mid.png",
+   "size": [
+    1254,
+    1254
+   ],
+   "mode": "RGBA",
+   "visible_px": 56459,
+   "alpha_bbox": [
+    517,
+    745,
+    1029,
+    1078
+   ],
+   "sha256": "728eca1a595e683127482bc7f451b2131ed9dc0f12e3917d99e85db86d73ef82",
+   "bytes": 102114,
+   "removed_contamination_px": 3888,
+   "inferred_fill_px": 26641,
+   "inferred_regions": [
+    {
+     "region": "hidden joint overlap / occluded span tube fill",
+     "method": "centerline tube, synthesized scale texture, inferred not source",
+     "added_px": 26641
+    }
+   ],
+   "pivot": [
+    968,
+    855
+   ],
+   "old": [
+    980,
+    850
+   ],
+   "status": "tested",
+   "basis": "visual joint center on centerline where base/mid arc ranges cross, width 104px",
+   "pivot_reviewed": false
+  },
+  "tail-tip": {
+   "file": "tail-tip.png",
+   "size": [
+    1254,
+    1254
+   ],
+   "mode": "RGBA",
+   "visible_px": 38591,
+   "alpha_bbox": [
+    195,
+    928,
+    742,
+    1119
+   ],
+   "sha256": "a8abd5d26ea3d99abff46cc84d519fd3412de87fbbb3c3fb18d9556472d551e6",
+   "bytes": 67217,
+   "removed_contamination_px": 6320,
+   "inferred_fill_px": 26902,
+   "inferred_regions": [
+    {
+     "region": "hidden joint overlap / occluded span tube fill",
+     "method": "centerline tube, synthesized scale texture, inferred not source",
+     "added_px": 26902
+    }
+   ],
+   "pivot": [
+    630,
+    1028
+   ],
+   "old": [
+    340,
+    980
+   ],
+   "status": "blocked",
+   "basis": "joint hidden behind skirt train; centerline midpoint of occluded span, pose-tested but not source-visible",
+   "pivot_reviewed": false
+  }
+ }
+}

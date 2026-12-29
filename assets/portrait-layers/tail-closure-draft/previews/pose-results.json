@@ -1,0 +1,107 @@
+{
+ "01-rest": {
+  "pose": {},
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "02-base+15": {
+  "pose": {
+   "tail-base": 15
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "03-base-15": {
+  "pose": {
+   "tail-base": -15
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "04-mid+20": {
+  "pose": {
+   "tail-mid": 20
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "05-mid-20": {
+  "pose": {
+   "tail-mid": -20
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "06-tip+25": {
+  "pose": {
+   "tail-tip": 25
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "07-tip-25": {
+  "pose": {
+   "tail-tip": -25
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "08-same-dir": {
+  "pose": {
+   "tail-base": 12,
+   "tail-mid": 18,
+   "tail-tip": 22
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "09-alternating": {
+  "pose": {
+   "tail-base": 15,
+   "tail-mid": -20,
+   "tail-tip": 25
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "10-large-bend": {
+  "pose": {
+   "tail-base": 20,
+   "tail-mid": 30,
+   "tail-tip": 35
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "11-pose09-regression": {
+  "pose": {
+   "tail-base": 18,
+   "tail-mid": 28,
+   "tail-tip": 32
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ },
+ "12-pose10-combined": {
+  "pose": {
+   "head": 8,
+   "arm-left": -40,
+   "forearm-left": -35,
+   "arm-right": 30,
+   "forearm-right": 45,
+   "wing-left": -20,
+   "wing-right": 20,
+   "tail-base": 12,
+   "tail-mid": 20,
+   "tail-tip": 18,
+   "skirt-left": -8,
+   "skirt-right": 8,
+   "leg-left": -10,
+   "shin-left": 14,
+   "spine": 5,
+   "chest": 4
+  },
+  "tail_union_px": 1572516,
+  "largest_component_ratio": 1.0
+ }
+}

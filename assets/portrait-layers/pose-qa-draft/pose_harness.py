@@ -1,7 +1,11 @@
 import json, math, os
 from PIL import Image, ImageDraw
-SRC="/home/hatch/workspace/goals/dragon-squish-gpt/files/batch7-draft"
-OUT="/home/hatch/workspace/goals/dragon-squish-gpt/files/pose-qa-draft"
+import argparse
+from pathlib import Path
+_HERE=Path(__file__).resolve().parent; _REPO=_HERE.parents[2]
+_ap=argparse.ArgumentParser(); _ap.add_argument("--layers",default=str(_REPO/"assets/portrait-layers/batch7-draft"))
+_ap.add_argument("--out",default=str(_HERE/"previews")); _a=_ap.parse_args()
+SRC=_a.layers; OUT=str(Path(_a.out).parent)
 meta=json.load(open(f"{SRC}/batch7-meta.json"))
 parent={"root":None,"pelvis":"root","spine":"pelvis","chest":"spine","neck":"chest","head":"neck",
 "ear-left":"head","ear-right":"head","horn-left":"head","horn-right":"head","hair-back":"head",
