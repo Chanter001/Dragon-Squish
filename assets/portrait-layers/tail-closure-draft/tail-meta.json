@@ -143,14 +143,14 @@
     1029,
     1078
    ],
-   "sha256": "728eca1a595e683127482bc7f451b2131ed9dc0f12e3917d99e85db86d73ef82",
-   "bytes": 102114,
+   "sha256": "1f6b4c7eb27cc58b6a18ea27133c59576c3a71768fd4e64fcece42af02d076b0",
+   "bytes": 122393,
    "removed_contamination_px": 3888,
    "inferred_fill_px": 26641,
    "inferred_regions": [
     {
      "region": "hidden joint overlap / occluded span tube fill",
-     "method": "centerline tube, synthesized scale texture, inferred not source",
+     "method": "source-derived clone: original visible tail texture mirror-folded in centerline (s,u) coords into arc [260,500], seam-feathered, outline edge; geometry inferred, texture from approved master, not source-authentic anatomy",
      "added_px": 26641
     }
    ],
@@ -164,7 +164,8 @@
    ],
    "status": "tested",
    "basis": "visual joint center on centerline where base/mid arc ranges cross, width 104px",
-   "pivot_reviewed": false
+   "pivot_reviewed": false,
+   "texture_repair": "texture_repair.py (grey synthesized grid removed)"
   },
   "tail-tip": {
    "file": "tail-tip.png",
@@ -180,14 +181,14 @@
     742,
     1119
    ],
-   "sha256": "a8abd5d26ea3d99abff46cc84d519fd3412de87fbbb3c3fb18d9556472d551e6",
-   "bytes": 67217,
+   "sha256": "b24190de2c7d9e032b92557c51597f38fc92db9280d0b7ae0aa51461815bcfe4",
+   "bytes": 90701,
    "removed_contamination_px": 6320,
    "inferred_fill_px": 26902,
    "inferred_regions": [
     {
      "region": "hidden joint overlap / occluded span tube fill",
-     "method": "centerline tube, synthesized scale texture, inferred not source",
+     "method": "source-derived clone: original visible tail texture mirror-folded in centerline (s,u) coords into arc [260,500], seam-feathered, outline edge; geometry inferred, texture from approved master, not source-authentic anatomy",
      "added_px": 26902
     }
    ],
@@ -201,7 +202,8 @@
    ],
    "status": "blocked",
    "basis": "joint hidden behind skirt train; centerline midpoint of occluded span, pose-tested but not source-visible",
-   "pivot_reviewed": false
+   "pivot_reviewed": false,
+   "texture_repair": "texture_repair.py (grey synthesized grid removed)"
   }
  }
 }

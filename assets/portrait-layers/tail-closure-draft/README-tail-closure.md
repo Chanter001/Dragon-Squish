@@ -48,3 +48,32 @@ space), before-after-tail-only.png, negative-control.png, pose-results.json.
 Pivots unchanged: tail-base (905,600) blocked, tail-mid (968,855) tested,
 tail-tip (630,1028) blocked; none reviewed. Hidden-span texture remains
 inferred/synthesized, not source-authentic.
+
+## Texture fusion pass (source-derived clone)
+Root cause of grey grid/crosshatch: hidden-span fill used a synthesized
+large-diamond grey texture, not the original fine purple scales; segment
+cut edges were hard polygons. texture_repair.py keeps closure alpha
+geometry and recolors only inferred px (mid 26641, tip 26902) by cloning
+original visible tail texture in centerline (s,u) coordinates, mirror-folded
+into visible arc [260,500] (shared mapping for mid+tip so overlap agrees;
+tip's own arc holds skirt fabric/lace + fin-stretched scales, excluded as
+source; dark lace lum<115 excluded). Seams and mirror-fold lines feathered
+26/14px, silhouette edge outline-darkened + alpha-feathered. Geometry and
+inferred anatomy remain inferred, not source-authentic; texture is
+source-derived from the approved master. Idempotent/reproducible:
+  python3 texture_repair.py --layers ../batch7-draft --tail-dir .
+  python3 tail_harness.py --layers ../batch7-draft --tail-dir . --out previews
+Actual: 12/12 poses components=1 ratio=1.0 j1/j2 gap=0 PASS; negative
+control joint2 cut r=100 components=2 ratio=0.702541 detected=True PASS;
+materialize-tail.py ALL OK (mid sha 1f6b4c7eb27c, tip b24190de2c7d).
+Evidence: previews/overlay-neutral-master.jpg, overlay-09-alternating.jpg,
+overlay-10-large-bend.jpg, overlay-11-pose09-regression.jpg,
+overlay-12-pose10-combined.jpg, joint1/2-closeups.png (checkerboard),
+joint1/2-closeups-dark.png, before-after-texture.jpg (before = ccf66fa),
+before-after-tail-only.png, pose-results.json.
+Remaining blockers (not production-ready): root/joint2 pivots blocked,
+mid pivot tested only, none reviewed; mirror-fold scale repetition is
+visible on close inspection; straight segment-cut edges show when bent
+far; skirt-fabric patches retained inside clean mid/tip pixels (pre-existing,
+mostly skirt-covered in full character); dorsal spikes in hidden span not
+reconstructed; ear-left and other batch blockers unchanged.

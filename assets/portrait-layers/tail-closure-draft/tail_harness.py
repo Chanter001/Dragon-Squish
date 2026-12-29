@@ -126,6 +126,7 @@ def main():
     ap.add_argument("--layers", default=str(REPO/"assets/portrait-layers/batch7-draft"))
     ap.add_argument("--tail-dir", default=str(HERE))
     ap.add_argument("--out", default=str(HERE/"previews"))
+    ap.add_argument("--master", default=str(REPO/"assets/银白龙姬与云灵伙伴(2).png"))
     a = ap.parse_args(); layers_dir, tail_dir, out = Path(a.layers), Path(a.tail_dir), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     meta = json.loads((layers_dir/"batch7-meta.json").read_text())
@@ -213,12 +214,46 @@ def main():
     for i, t in enumerate(thumbs): sheet.paste(t, ((i % 4)*418, (i//4)*418))
     sheet.save(out/"contact-sheet-tail-poses.png")
 
-    # joint close-ups: tail-only on checkerboard, pivot cross marked
+    # full-character overlays + neutral composite over approved master
+    def full_render(pose, bg_rgba):
+        W = transforms(pose, pivots)
+        pres = Image.new("RGBA", (1254, 1254), bg_rgba)
+        for k in order:
+            if meta[k]["visible_px"] == 0: continue
+            pres.alpha_composite(warp(imgs[k], W[k]))
+        return pres
+    for name in ["09-alternating", "10-large-bend", "11-pose09-regression", "12-pose10-combined"]:
+        full_render(POSES[name], (32, 32, 44, 255)).convert("RGB").save(
+            out/f"overlay-{name}.jpg", quality=88)
+    master_path = Path(a.master)
+    if master_path.exists():
+        master = Image.open(master_path).convert("RGBA")
+        neutral = full_render({}, (0, 0, 0, 0))
+        over = master.copy()
+        ghost = neutral.copy(); ghost.putalpha(ghost.getchannel("A").point(lambda v: v // 2))
+        over.alpha_composite(ghost)
+        side = Image.new("RGB", (627 * 3, 627), (255, 255, 255))
+        for i, im in enumerate([master, neutral, over]):
+            cell = Image.new("RGBA", (1254, 1254), (32, 32, 44, 255))
+            cell.alpha_composite(im)
+            cell = cell.resize((627, 627)).convert("RGB")
+            d = ImageDraw.Draw(cell); d.rectangle([0, 0, 420, 26], fill=(0, 0, 0))
+            d.text((6, 6), ["approved master", "neutral 35-layer composite",
+                            "composite 50% over master"][i], fill=(255, 255, 255))
+            side.paste(cell, (i * 627, 0))
+        side.save(out/"overlay-neutral-master.jpg", quality=88)
+        print("overlay-neutral-master.jpg + overlay-{09,10,11,12}.jpg written")
+    else:
+        print(f"master not found at {master_path}; neutral overlay skipped")
+
+    # joint close-ups: tail-only on checkerboard AND dark background
     for ji, jname in [(0, "joint1"), (1, "joint2")]:
+      for bg_name, make_bg in [("", lambda: checker((1254, 1254))),
+                               ("-dark", lambda: Image.new("RGBA", (1254, 1254), (32, 32, 44, 255)))]:
         cells = []
         for name in CROP_POSES:
             _, tail_rgba, joints_xy = tail_analysis(POSES[name])
-            bg = checker((1254, 1254)); bg.alpha_composite(tail_rgba)
+            bg = make_bg(); bg.alpha_composite(tail_rgba)
             jx, jy = joints_xy[ji]; half = 170
             crop = bg.crop((int(jx)-half, int(jy)-half, int(jx)+half, int(jy)+half)).convert("RGB")
             d = ImageDraw.Draw(crop)
@@ -229,8 +264,8 @@ def main():
             cells.append(crop)
         cs = Image.new("RGB", (340*4, 340*2), (255, 255, 255))
         for i, c in enumerate(cells): cs.paste(c, ((i % 4)*340, (i//4)*340))
-        cs.save(out/f"{jname}-closeups.png")
-        print(f"{jname}-closeups.png poses={CROP_POSES}")
+        cs.save(out/f"{jname}-closeups{bg_name}.png")
+        print(f"{jname}-closeups{bg_name}.png poses={CROP_POSES}")
 
     # before/after: batch7 old tail+pivots vs closure tail, tail-only on checkerboard
     ba_cells = []
