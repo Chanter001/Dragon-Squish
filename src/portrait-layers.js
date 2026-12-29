@@ -24,6 +24,9 @@ export function validatePortraitLayerManifest(manifest) {
       continue;
     }
     const { bone, src, width, height, zIndex, pivotX, pivotY } = layer;
+    if (layer.placeholder === true && !["root", "ear-left"].includes(bone)) {
+      errors.push(`Bone ${String(bone)} is not allowed to be a transparent placeholder.`);
+    }
     if (!expected.has(bone)) errors.push(`Unknown bone layer: ${String(bone)}`);
     if (seen.has(bone)) errors.push(`Duplicate layer for bone: ${bone}`);
     seen.add(bone);
