@@ -26,3 +26,10 @@ jobs:
           node-version: "22"
       - name: Run test suite
         run: npm test
+      - name: Validate portrait exports when present
+        run: |
+          if [ -f assets/portrait-layers.json ]; then
+            npm run validate:portrait
+          else
+            echo "Portrait layers are not exported yet; asset validation will run automatically when the manifest is committed."
+          fi

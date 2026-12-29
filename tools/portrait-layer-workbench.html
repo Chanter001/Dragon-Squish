@@ -34,7 +34,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <button id="export">导出当前骨骼 PNG</button>
 <button class="primary" id="exportAll">打包导出已绘制图层 ZIP</button>
 <button id="project">导出工作进度 JSON</button>
-<button id="manifest">导出正式 Manifest JSON</button>
+<button id="manifest">导出候选清单 JSON</button>
 <label for="import">导入工作进度 JSON</label><input id="import" type="file" accept="application/json">
 <p class="hint">操作：点击逐点描边；“结束当前多边形”闭合。可为同一骨骼画多个区域。切换骨骼会自动保存当前输入。拖动/缩放浏览器页面可放大细节。</p>
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
@@ -464,11 +464,11 @@ $("exportAll").onclick=async()=>{
   const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
   let manifestIncluded=false;
-  if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
-  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers combine polygon selections and ordered brush/eraser mask strokes copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Manifest included.":"Manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
+  if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.draft.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
+  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers combine polygon selections and ordered brush/eraser mask strokes copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Draft candidate manifest included; not approved for runtime.":"Draft candidate manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
   entries.push({name:"README-layer-review.txt",data:new TextEncoder().encode(readme)});
   download(zipStore(entries),"dragon-squish-portrait-layers.zip");
-  $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含正式 Manifest。":"未包含 Manifest（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
+  $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含候选清单（尚未通过美术验收，不可接入运行时）。":"未包含候选清单（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
  }catch(err){$("status").textContent="打包失败："+err.message}
  finally{$("exportAll").disabled=false}
 };
@@ -479,13 +479,13 @@ $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:
 $("manifest").onclick=()=>{
  saveFields();
  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
- if(missing.length){$("status").textContent="尚不能生成正式 Manifest：以下骨骼没有选区："+missing.join(", ");return}
+ if(missing.length){$("status").textContent="尚不能生成候选清单：以下骨骼没有选区："+missing.join(", ");return}
  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
  const z=layers.map(x=>x.zIndex);
  if(new Set(z).size!==z.length){$("status").textContent="尚不能生成 Manifest：Z 顺序必须全部唯一";return}
  if(layers.some(x=>!Number.isInteger(x.pivotX)||!Number.isInteger(x.pivotY)||x.pivotX<0||x.pivotX>=W||x.pivotY<0||x.pivotY>=H||!Number.isInteger(x.zIndex))){$("status").textContent="尚不能生成 Manifest：请检查支点和图层顺序";return}
- download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.json");
- $("status").textContent="Manifest 已导出。请将35张PNG放入 assets/portrait-layers/ 后运行 npm run validate:portrait；本工具不会替代图像验收。";
+ download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.draft.json");
+ $("status").textContent="候选清单已导出为 portrait-layers.draft.json。完成隐藏区域补绘和人工视觉验收后，才可由负责人改名为 portrait-layers.json 并运行 npm run validate:portrait；本工具不会自动批准或接入素材。";
 };
 $("import").onchange=async e=>{try{
  const file=e.target.files?.[0];if(!file)throw Error("没有选择文件");
