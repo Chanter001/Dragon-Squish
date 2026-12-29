@@ -37,23 +37,31 @@ try{
   await page.evaluate(()=>{
     window.__stage36OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage36FirstImportStarted=false;
+    window.__stage36FirstDecodeFinished=false;
+    window.__stage36GatedSource=null;
     window.__stage36ReleaseFirstImport=null;
     window.__stage36FirstImportGate=new Promise(resolve=>{window.__stage36ReleaseFirstImport=resolve;});
     window.createImageBitmap=async function(source,...args){
       if(source?.name==="ear-right.png"&&!window.__stage36FirstImportStarted){
         window.__stage36FirstImportStarted=true;
+        window.__stage36GatedSource=source;
         await window.__stage36FirstImportGate;
       }
-      return window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+      const bitmap=await window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+      if(source===window.__stage36GatedSource)window.__stage36FirstDecodeFinished=true;
+      return bitmap;
     };
   });
   await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>window.__stage36FirstImportStarted===true,{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
-  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.evaluate(()=>window.__stage36ReleaseFirstImport());
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入"),{timeout:10000});
+  // Wait for the older gated decode itself to finish. Its stale result must
+  // be discarded; waiting for a success notice here is invalid because the
+  // newer import's notice was already emitted before the gate was released.
+  await page.waitForFunction(()=>window.__stage36FirstDecodeFinished===true,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
