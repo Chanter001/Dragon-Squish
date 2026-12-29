@@ -152,3 +152,63 @@ Evidence: previews/overlay-{neutral-master,09-alternating,10-large-bend,
 11-pose09-regression,12-pose10-combined}.jpg, joint1/2-closeups{,-dark}.png,
 before-after-final-integration.jpg, before-after-tail-only.png,
 negative-control.png, pose-results.json (committed as .b64 where binary).
+
+## Joint-local QA precision fix (2026-12-29, no pixel change)
+
+Measurement defects fixed in tail_harness.py (GPT review B1/B2):
+- Old min_gap() sampled every 7th pixel over the WHOLE frame, overlap_px
+  was whole-frame, and the local window unioned all three segments -- a
+  break at one joint could be masked by overlap/connectivity elsewhere
+  (including via the third segment), and sparse sampling could miss a
+  small gap.
+- Now joint1 measures ONLY tail-base vs tail-mid and joint2 ONLY
+  tail-mid vs tail-tip; gap, overlap and connected components are all
+  restricted to that joint's own 220x220px window around the joint pivot
+  in pose space. Gap is exact at full resolution (no sampling): 0 iff
+  the two masks overlap/touch (8-neighbourhood) in the window, else the
+  exact Euclidean distance between the closest pair of pixel squares,
+  computed over all boundary pixels of both masks (closest pair of two
+  disjoint sets is attained at boundary pixels, so this is exact).
+  A joint passes only with local overlap > 0 (mere touching fails),
+  local gap 0, and one component in the two-segment local union.
+- Synthetic measurement self-tests run every invocation: known 5px gap,
+  diagonal touch/gap, 1px separation, overlap-outside-window does not
+  mask separation-inside-window, empty segment fails. All PASS.
+- Pose matrix expanded 12 -> 19: rest; base/mid/tip each +/-15 and
+  +/-25; same-direction; alternating; combined-large (20/30/35);
+  combined-alternating (-15/25/-25); Pose09 regression (18/28/32);
+  Pose10 combined (full body). Transparent-canvas analysis retained.
+- Negative controls now sever EACH joint in turn (erased r=100 disc,
+  15-alternating): the severed joint must fail locally (local union
+  components >= 2) while the other joint still passes locally.
+
+Actual run (head d38f984 baseline, exit 0):
+  python3 materialize-tail.py -> ALL OK (base 0ff7dc23256b,
+    mid 6e13bda69bae, tip 36b723623410, backfill c0f7a174ae09/3b0863408217)
+  python3 tail_harness.py --layers ../batch7-draft --tail-dir . \
+      --out previews --master <approved master>
+  6/6 measurement self-tests PASS. 19/19 poses components=1,
+  largest_ratio=1.0, joint-local gap=0.0 both joints, local overlap
+  joint1 5235-5909px, joint2 7393-12232px, local union components=1.
+  Negative control joint1 cut: local_gap=159.6152, local_overlap=0,
+  local_comp=2, other joint passes, detected PASS.
+  Negative control joint2 cut: local_gap=0.0, local_overlap=3px
+  (residual sliver near window corner), local_comp=3, other joint
+  passes, detected PASS -- overlap alone would have missed this;
+  the local components check catches it.
+  Before (batch7 tail+pivots, same poses): 15-alternating comp=3
+  ratio=0.775083; 16-combined-large comp=3 ratio=0.773386. After: 1/1.0.
+Evidence: previews/pose-results.json (joint-local fields incl. window,
+per-segment local stats), joint1/2-closeups{,-dark}.png (8 poses, labels
+carry local overlap/gap), contact-sheet-tail-poses.png (19 poses),
+overlay-{15-alternating,16-combined-large,18-pose09-regression,
+19-pose10-combined}.jpg, negative-control{,-joint1,-joint2}.png
+(committed as .b64 where binary; superseded overlay-09..12 .b64 from
+the old pose numbering remain in tree, snapshot push cannot delete).
+
+Boundaries unchanged, NOT production acceptance: root pivot (905,600)
+blocked, tail-mid (968,855) tested only, tail-tip (630,1028) blocked,
+none reviewed; inferred geometry / source-derived texture / unresolved
+occlusion-backfill ownership as above; no hidden dorsal spikes
+fabricated; joint1 faint seam + joint2 feather halo remain known
+blockers. Connectivity passing does not make these production assets.

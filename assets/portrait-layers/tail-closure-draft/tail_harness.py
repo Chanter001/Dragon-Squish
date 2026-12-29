@@ -1,10 +1,27 @@
 #!/usr/bin/env python3
-"""Tail pose QA harness (corrected connectivity metric).
+"""Tail pose QA harness (joint-local exact measurement).
 
 Analysis renders: tail-only layers on a FULLY TRANSPARENT RGBA canvas;
 connected components are measured on that alpha at full resolution.
 Presentation renders (dark background, full character) are separate and
 are never used for alpha analysis.
+
+Joint measurement is LOCAL and pairwise: joint1 measures only
+tail-base vs tail-mid, joint2 only tail-mid vs tail-tip, and gap /
+overlap / connected components are all restricted to that joint's own
+220x220px window around the joint pivot in pose space. Overlap or
+connectivity elsewhere in the frame (including via the third segment)
+cannot mask a break at the joint. The gap is exact at full resolution
+(no sparse sampling): 0 iff the two segment masks overlap or touch
+(8-neighbourhood) inside the window, else the exact Euclidean distance
+between the closest pair of pixel squares in the window, computed over
+all boundary pixels of both masks (the closest pair of two disjoint
+sets is always attained at boundary pixels, so this is exact, not an
+approximation). A joint passes only with local overlap > 0 px (mere
+touching is reported as a failure: it is not bend-safe), local gap 0,
+and a single connected component in the two-segment local union.
+Synthetic self-tests (known gaps; overlap outside the window masking a
+separation inside it) run on every invocation and must pass.
 
 Run from a clean checkout (after materializing batch7 + tail PNGs):
   python3 assets/portrait-layers/tail-closure-draft/tail_harness.py
@@ -28,18 +45,23 @@ PARENT = {"root": None, "pelvis": "root", "spine": "pelvis", "chest": "spine", "
 "skirt-left": "pelvis", "skirt-right": "pelvis", "companion": "root"}
 POSES = {"01-rest": {},
 "02-base+15": {"tail-base": 15}, "03-base-15": {"tail-base": -15},
-"04-mid+20": {"tail-mid": 20}, "05-mid-20": {"tail-mid": -20},
-"06-tip+25": {"tail-tip": 25}, "07-tip-25": {"tail-tip": -25},
-"08-same-dir": {"tail-base": 12, "tail-mid": 18, "tail-tip": 22},
-"09-alternating": {"tail-base": 15, "tail-mid": -20, "tail-tip": 25},
-"10-large-bend": {"tail-base": 20, "tail-mid": 30, "tail-tip": 35},
-"11-pose09-regression": {"tail-base": 18, "tail-mid": 28, "tail-tip": 32},
-"12-pose10-combined": {"head": 8, "arm-left": -40, "forearm-left": -35, "arm-right": 30, "forearm-right": 45,
+"04-base+25": {"tail-base": 25}, "05-base-25": {"tail-base": -25},
+"06-mid+15": {"tail-mid": 15}, "07-mid-15": {"tail-mid": -15},
+"08-mid+25": {"tail-mid": 25}, "09-mid-25": {"tail-mid": -25},
+"10-tip+15": {"tail-tip": 15}, "11-tip-15": {"tail-tip": -15},
+"12-tip+25": {"tail-tip": 25}, "13-tip-25": {"tail-tip": -25},
+"14-same-dir": {"tail-base": 12, "tail-mid": 18, "tail-tip": 22},
+"15-alternating": {"tail-base": 15, "tail-mid": -20, "tail-tip": 25},
+"16-combined-large": {"tail-base": 20, "tail-mid": 30, "tail-tip": 35},
+"17-combined-alternating": {"tail-base": -15, "tail-mid": 25, "tail-tip": -25},
+"18-pose09-regression": {"tail-base": 18, "tail-mid": 28, "tail-tip": 32},
+"19-pose10-combined": {"head": 8, "arm-left": -40, "forearm-left": -35, "arm-right": 30, "forearm-right": 45,
 "wing-left": -20, "wing-right": 20, "tail-base": 12, "tail-mid": 20, "tail-tip": 18,
 "skirt-left": -8, "skirt-right": 8, "leg-left": -10, "shin-left": 14, "spine": 5, "chest": 4}}
 TAIL = ["tail-base", "tail-mid", "tail-tip"]
-CROP_POSES = ["01-rest", "04-mid+20", "06-tip+25", "09-alternating", "10-large-bend",
-              "11-pose09-regression", "12-pose10-combined"]
+CROP_POSES = ["01-rest", "04-base+25", "08-mid+25", "12-tip+25",
+              "15-alternating", "16-combined-large",
+              "18-pose09-regression", "19-pose10-combined"]
 
 def compose(m2, m1):
     a2, b2, c2, d2, e2, f2 = m2; a1, b1, c1, d1, e1, f1 = m1
@@ -100,21 +122,98 @@ def analyze(mask):
             "largest_component_ratio": round(sizes[0]/total, 6) if total else 0.0,
             "component_sizes_top5": sizes[:5]}
 
-def min_gap(mask_a, mask_b):
-    """0 if masks overlap or touch (8-neighbourhood); else approx min distance px."""
-    if (mask_a & mask_b).any(): return 0.0
-    dil = np.zeros_like(mask_a); dil[1:, :] |= mask_a[:-1, :]; dil[:-1, :] |= mask_a[1:, :]
-    dil[:, 1:] |= mask_a[:, :-1]; dil[:, :-1] |= mask_a[:, 1:]
-    dil[1:, 1:] |= mask_a[:-1, :-1]; dil[:-1, :-1] |= mask_a[1:, 1:]
-    dil[1:, :-1] |= mask_a[:-1, 1:]; dil[:-1, 1:] |= mask_a[1:, :-1]
-    if (dil & mask_b).any(): return 0.0
-    ya, xa = np.where(mask_a); yb, xb = np.where(mask_b)
-    pa = np.c_[xa, ya][::7].astype(float); pb = np.c_[xb, yb][::7].astype(float)
-    best = 1e18
-    for i in range(0, len(pa), 512):
-        d = ((pa[i:i+512, None, :] - pb[None, :, :])**2).sum(-1)
-        best = min(best, float(d.min()))
-    return round(math.sqrt(best), 2)
+def _boundary(mask):
+    """Pixels of mask with at least one 8-neighbour outside mask (or frame edge)."""
+    pad = np.pad(mask, 1)
+    interior = np.ones_like(mask)
+    for dy in range(3):
+        for dx in range(3):
+            interior &= pad[dy:dy+mask.shape[0], dx:dx+mask.shape[1]]
+    return mask & ~interior
+
+def exact_gap(mask_a, mask_b):
+    """Exact full-resolution gap between two masks (already window-cropped).
+
+    Returns (gap_px, min_center_dist_px): gap_px is 0.0 iff the masks
+    overlap or touch (8-neighbourhood); otherwise it is the exact
+    Euclidean distance between the closest pair of pixel squares.
+    Computed over ALL boundary pixels of both masks (no sampling); the
+    closest pair of two disjoint pixel sets is attained at boundary
+    pixels, so the result is exact. (None, None) if either mask is empty.
+    """
+    if not mask_a.any() or not mask_b.any():
+        return None, None
+    if (mask_a & mask_b).any():
+        return 0.0, 0.0
+    ya, xa = np.where(_boundary(mask_a)); yb, xb = np.where(_boundary(mask_b))
+    pa = np.c_[xa, ya].astype(float); pb = np.c_[xb, yb].astype(float)
+    best_sq = None; best_center_sq = None
+    for i in range(0, len(pa), 256):
+        d = np.abs(pa[i:i+256, None, :] - pb[None, :, :])          # |dx|, |dy|
+        sq = (np.maximum(d - 1.0, 0.0) ** 2).sum(-1)               # pixel-square distance^2
+        center_sq = (d ** 2).sum(-1)
+        m = float(sq.min()); mc = float(center_sq.min())
+        best_sq = m if best_sq is None else min(best_sq, m)
+        best_center_sq = mc if best_center_sq is None else min(best_center_sq, mc)
+    return round(math.sqrt(best_sq), 4), round(math.sqrt(best_center_sq), 4)
+
+def joint_measure(mask_a, mask_b, jx, jy, half=110):
+    """Pairwise joint metrics restricted to the joint's local window.
+
+    Only the two segments of THIS joint are inputs; every quantity
+    (overlap, gap, components) is computed inside the window only, so
+    overlap/connectivity elsewhere -- including via the third segment --
+    cannot mask a local break.
+    """
+    H, W = mask_a.shape
+    x0, x1 = max(0, int(round(jx)) - half), min(W, int(round(jx)) + half)
+    y0, y1 = max(0, int(round(jy)) - half), min(H, int(round(jy)) + half)
+    a = mask_a[y0:y1, x0:x1]; b = mask_b[y0:y1, x0:x1]
+    gap, center = exact_gap(a, b)
+    overlap = int((a & b).sum())
+    local_union = analyze(a | b)
+    return {"pose_xy": [round(jx, 1), round(jy, 1)],
+            "window_xyxy": [x0, y0, x1, y1],
+            "segments": "pairwise, this joint only",
+            "local_overlap_px": overlap, "overlap_px": overlap,
+            "local_gap_px": gap, "gap_px": gap,
+            "min_center_dist_px": center,
+            "segment_a_local": analyze(a), "segment_b_local": analyze(b),
+            "local_union_220px": local_union, "local_220px": local_union,
+            "pass": bool(overlap > 0 and gap == 0.0
+                         and local_union["components"] == 1)}
+
+def measurement_self_tests():
+    """Synthetic controls for the measurement itself; must all pass."""
+    checks = []
+    # known exact gap: single pixels 6px apart in x -> square gap 5.0
+    a = np.zeros((40, 40), bool); b = np.zeros((40, 40), bool)
+    a[20, 10] = True; b[20, 16] = True
+    g, c = exact_gap(a, b); checks.append(("known-gap-5px", g == 5.0 and c == 6.0))
+    # diagonal touch -> gap 0; one empty diagonal step -> gap sqrt(2)
+    b[:] = False; b[21, 11] = True
+    g, _ = exact_gap(a, b); checks.append(("diagonal-touch-0", g == 0.0))
+    b[:] = False; b[22, 12] = True
+    g, _ = exact_gap(a, b); checks.append(("diagonal-gap-sqrt2", abs(g - math.sqrt(2)) < 1e-3))
+    # small 1px separation a sparse sampler could miss: gap exactly 1.0
+    a[:] = False; b[:] = False; a[10:30, 10] = True; b[10:30, 12] = True
+    g, _ = exact_gap(a, b); checks.append(("one-px-separation", g == 1.0))
+    # masking control: segments overlap OUTSIDE the window but are
+    # separated INSIDE it -> local measurement must still report a gap
+    a = np.zeros((400, 400), bool); b = np.zeros((400, 400), bool)
+    a[180:220, 180:200] = True; b[180:220, 210:230] = True   # inside window, 10px apart
+    a[10:60, 10:60] = True; b[10:60, 10:60] = True           # overlap far outside
+    assert (a & b).any()  # global overlap exists
+    m = joint_measure(a, b, 205, 200, half=110)
+    checks.append(("outside-overlap-does-not-mask",
+                   m["local_overlap_px"] == 0 and m["local_gap_px"] == 10.0
+                   and not m["pass"]))
+    # empty segment in window -> gap None, fail
+    m = joint_measure(a, np.zeros_like(b), 205, 200, half=110)
+    checks.append(("empty-segment-fails", m["local_gap_px"] is None and not m["pass"]))
+    for name, ok in checks:
+        print(f"self-test {name}: {'PASS' if ok else 'FAIL'}")
+    return all(ok for _, ok in checks)
 
 def checker(size, cell=16):
     yy, xx = np.mgrid[0:size[1], 0:size[0]]
@@ -164,12 +263,14 @@ def main():
         W = transforms(pose, pivot_map)
         return {k: warp(source[k], W[k]) for k in TAIL}, W
 
-    def tail_analysis(pose, source=imgs, pivot_map=pivots, cut_joint2_r=0):
+    def tail_analysis(pose, source=imgs, pivot_map=pivots, cut_joint=None, cut_r=0):
         segs, W = tail_segments(pose, source, pivot_map)
-        if cut_joint2_r:  # negative control: erase a disc across joint2, severing mid/tip
-            jx, jy = apply_pt(W["tail-mid"], *pivot_map["tail-tip"])
+        if cut_r:  # negative control: erase a disc across the named joint, severing it
+            parent, child = (("tail-base", "tail-mid") if cut_joint == "joint1"
+                             else ("tail-mid", "tail-tip"))
+            jx, jy = apply_pt(W[parent], *pivot_map[child])
             yy, xx = np.mgrid[0:1254, 0:1254]
-            disc = (xx-jx)**2 + (yy-jy)**2 <= cut_joint2_r**2
+            disc = (xx-jx)**2 + (yy-jy)**2 <= cut_r**2
             for k in TAIL:
                 arr = np.array(segs[k]); arr[disc] = 0; segs[k] = Image.fromarray(arr, "RGBA")
         canvas = Image.new("RGBA", (1254, 1254), (0, 0, 0, 0))  # fully transparent
@@ -181,19 +282,15 @@ def main():
         res = analyze(union)
         j1 = apply_pt(W["tail-base"], *pivot_map["tail-mid"])   # base->mid joint in pose space
         j2 = apply_pt(W["tail-mid"], *pivot_map["tail-tip"])    # mid->tip joint in pose space
-        joints = {}
-        for name, (jx, jy), ka, kb in [("joint1_base_mid", j1, "tail-base", "tail-mid"),
-                                       ("joint2_mid_tip", j2, "tail-mid", "tail-tip")]:
-            x0, x1 = max(0, int(jx)-110), min(1254, int(jx)+110)
-            y0, y1 = max(0, int(jy)-110), min(1254, int(jy)+110)
-            local = analyze(union[y0:y1, x0:x1])
-            joints[name] = {"pose_xy": [round(jx, 1), round(jy, 1)],
-                            "overlap_px": int((masks[ka] & masks[kb]).sum()),
-                            "gap_px": min_gap(masks[ka], masks[kb]),
-                            "local_220px": local}
+        # Joint-local pairwise measurement: joint1 = base vs mid only,
+        # joint2 = mid vs tip only; all metrics inside each joint window.
+        joints = {"joint1_base_mid": joint_measure(masks["tail-base"], masks["tail-mid"], *j1),
+                  "joint2_mid_tip": joint_measure(masks["tail-mid"], masks["tail-tip"], *j2)}
         res["joints"] = joints
         return res, canvas, (j1, j2)
 
+    if not measurement_self_tests():
+        print("RESULT: FAIL measurement self-tests"); sys.exit(1)
     results, failures, thumbs = {}, [], []
     for name, pose in POSES.items():
         res, tail_rgba, _ = tail_analysis(pose)
@@ -208,8 +305,7 @@ def main():
                     pres.alpha_composite(warp(bf_img, W[bone]) if bone else bf_img)
         pres.convert("RGB").save(out/f"pose-{name}.jpg", quality=85)
         ok = (res["components"] == 1 and res["largest_component_ratio"] >= 0.999
-              and all(j["gap_px"] == 0.0 and j["local_220px"]["components"] == 1
-                      for j in res["joints"].values()))
+              and all(j["pass"] for j in res["joints"].values()))
         res["pose"] = pose; res["pass"] = ok; results[name] = res
         if not ok: failures.append(name)
         t = pres.resize((418, 418)).convert("RGB"); d = ImageDraw.Draw(t)
@@ -218,11 +314,12 @@ def main():
         thumbs.append(t)
         print(f"{name}: alpha_px={res['alpha_px']} components={res['components']} "
               f"largest_ratio={res['largest_component_ratio']} "
-              f"j1_gap={res['joints']['joint1_base_mid']['gap_px']} j1_overlap={res['joints']['joint1_base_mid']['overlap_px']} "
-              f"j2_gap={res['joints']['joint2_mid_tip']['gap_px']} j2_overlap={res['joints']['joint2_mid_tip']['overlap_px']} "
+              f"j1_local_gap={res['joints']['joint1_base_mid']['local_gap_px']} j1_local_overlap={res['joints']['joint1_base_mid']['local_overlap_px']} j1_local_comp={res['joints']['joint1_base_mid']['local_union_220px']['components']} "
+              f"j2_local_gap={res['joints']['joint2_mid_tip']['local_gap_px']} j2_local_overlap={res['joints']['joint2_mid_tip']['local_overlap_px']} j2_local_comp={res['joints']['joint2_mid_tip']['local_union_220px']['components']} "
               f"{'PASS' if ok else 'FAIL'}")
-    sheet = Image.new("RGB", (418*4, 418*3), (255, 255, 255))
-    for i, t in enumerate(thumbs): sheet.paste(t, ((i % 4)*418, (i//4)*418))
+    cols = 5; rows = math.ceil(len(thumbs) / cols)
+    sheet = Image.new("RGB", (418*cols, 418*rows), (255, 255, 255))
+    for i, t in enumerate(thumbs): sheet.paste(t, ((i % cols)*418, (i//cols)*418))
     sheet.save(out/"contact-sheet-tail-poses.png")
 
     # full-character overlays + neutral composite over approved master
@@ -236,7 +333,7 @@ def main():
                 for bf_img, bone in backfills.values():
                     pres.alpha_composite(warp(bf_img, W[bone]) if bone else bf_img)
         return pres
-    for name in ["09-alternating", "10-large-bend", "11-pose09-regression", "12-pose10-combined"]:
+    for name in ["15-alternating", "16-combined-large", "18-pose09-regression", "19-pose10-combined"]:
         full_render(POSES[name], (32, 32, 44, 255)).convert("RGB").save(
             out/f"overlay-{name}.jpg", quality=88)
     master_path = Path(a.master)
@@ -256,7 +353,7 @@ def main():
                             "composite 50% over master"][i], fill=(255, 255, 255))
             side.paste(cell, (i * 627, 0))
         side.save(out/"overlay-neutral-master.jpg", quality=88)
-        print("overlay-neutral-master.jpg + overlay-{09,10,11,12}.jpg written")
+        print("overlay-neutral-master.jpg + overlay-{15,16,18,19}.jpg written")
     else:
         print(f"master not found at {master_path}; neutral overlay skipped")
 
@@ -266,7 +363,8 @@ def main():
                                ("-dark", lambda: Image.new("RGBA", (1254, 1254), (32, 32, 44, 255)))]:
         cells = []
         for name in CROP_POSES:
-            _, tail_rgba, joints_xy = tail_analysis(POSES[name])
+            cres, tail_rgba, joints_xy = tail_analysis(POSES[name])
+            jm = cres["joints"]["joint1_base_mid" if ji == 0 else "joint2_mid_tip"]
             bg = make_bg(); bg.alpha_composite(tail_rgba)
             jx, jy = joints_xy[ji]; half = 170
             crop = bg.crop((int(jx)-half, int(jy)-half, int(jx)+half, int(jy)+half)).convert("RGB")
@@ -274,16 +372,16 @@ def main():
             d.line([half-18, half, half+18, half], fill=(255, 0, 0), width=3)
             d.line([half, half-18, half, half+18], fill=(255, 0, 0), width=3)
             d.rectangle([0, 0, 340, 24], fill=(0, 0, 0))
-            d.text((6, 5), f"{jname} {name} pivot_pose=({jx:.0f},{jy:.0f})", fill=(255, 255, 255))
+            d.text((6, 5), f"{jname} {name} ({jx:.0f},{jy:.0f}) local_ov={jm['local_overlap_px']} gap={jm['local_gap_px']}", fill=(255, 255, 255))
             cells.append(crop)
-        cs = Image.new("RGB", (340*4, 340*2), (255, 255, 255))
+        cs = Image.new("RGB", (340*4, 340*math.ceil(len(cells)/4)), (255, 255, 255))
         for i, c in enumerate(cells): cs.paste(c, ((i % 4)*340, (i//4)*340))
         cs.save(out/f"{jname}-closeups{bg_name}.png")
         print(f"{jname}-closeups{bg_name}.png poses={CROP_POSES}")
 
     # before/after: batch7 old tail+pivots vs closure tail, tail-only on checkerboard
     ba_cells = []
-    for name in ["09-alternating", "10-large-bend"]:
+    for name in ["15-alternating", "16-combined-large"]:
         for label, source, pmap in [("BEFORE batch7", old_imgs, {**{k: meta[k]['pivot_candidate'] for k in meta}, **old_pivots}),
                                     ("AFTER closure", imgs, pivots)]:
             res, tail_rgba, _ = tail_analysis(POSES[name], source=source, pivot_map=pmap)
@@ -297,26 +395,55 @@ def main():
     for i, c in enumerate(ba_cells): ba.paste(c, ((i % 2)*627, (i//2)*627))
     ba.save(out/"before-after-tail-only.png")
 
-    # negative control: deliberately sever joint2 with an erased r=100 disc; metric MUST detect it
-    # (a mere tip translation is absorbed by the large hidden joint overlap, so cut instead)
-    nc, nc_rgba, _ = tail_analysis(POSES["09-alternating"], cut_joint2_r=100)
-    detected = nc["components"] >= 2 and nc["largest_component_ratio"] < 0.99
-    bg = checker((1254, 1254)); bg.alpha_composite(nc_rgba)
-    cell = bg.resize((627, 627)).convert("RGB"); d = ImageDraw.Draw(cell)
-    d.rectangle([0, 0, 627, 26], fill=(0, 0, 0))
-    d.text((6, 6), f"NEGATIVE CONTROL joint2 cut r=100 comp={nc['components']} ratio={nc['largest_component_ratio']} detected={detected}", fill=(255, 255, 255))
-    cell.save(out/"negative-control.png")
-    print(f"negative-control (joint2 severed, erased r=100 disc): alpha_px={nc['alpha_px']} components={nc['components']} "
-          f"largest_ratio={nc['largest_component_ratio']} sizes_top5={nc['component_sizes_top5']} "
-          f"j2_gap={nc['joints']['joint2_mid_tip']['gap_px']} detected={detected} "
-          f"{'PASS (break detected)' if detected else 'FAIL (metric blind)'}")
-    results["_negative_control"] = {**nc, "cut_joint2_radius_px": 100, "detected": detected}
+    # negative controls: deliberately sever each joint in turn (erased
+    # r=100 disc at the joint, 15-alternating). The severed joint's LOCAL
+    # measurement must detect it (joint local pass = False and local
+    # two-segment union components >= 2), and the OTHER joint must still
+    # pass -- proving locality (no whole-frame masking either way).
+    # (A mere tip translation is absorbed by the large hidden joint
+    # overlap, so cut instead.)
+    nc_all = {}
+    nc_detected = {}
+    for cut_joint, jkey, other_key in [
+            ("joint1", "joint1_base_mid", "joint2_mid_tip"),
+            ("joint2", "joint2_mid_tip", "joint1_base_mid")]:
+        nc, nc_rgba, _ = tail_analysis(POSES["15-alternating"],
+                                       cut_joint=cut_joint, cut_r=100)
+        jm, om = nc["joints"][jkey], nc["joints"][other_key]
+        # Detected = the severed joint FAILS its local pass AND its local
+        # two-segment union is disconnected. (Overlap alone is not the
+        # criterion: a cut can leave a few residual overlap px near the
+        # window corner -- joint2 r=100 leaves 3px -- which the local
+        # components check still catches.)
+        detected = (not jm["pass"]
+                    and jm["local_union_220px"]["components"] >= 2)
+        nc_detected[cut_joint] = bool(detected and om["pass"])
+        bg = checker((1254, 1254)); bg.alpha_composite(nc_rgba)
+        cell = bg.resize((627, 627)).convert("RGB"); d = ImageDraw.Draw(cell)
+        d.rectangle([0, 0, 627, 26], fill=(0, 0, 0))
+        d.text((6, 6), f"NEGATIVE CONTROL {cut_joint} cut r=100 local_gap={jm['local_gap_px']} local_ov={jm['local_overlap_px']} local_comp={jm['local_union_220px']['components']} other_joint_pass={om['pass']} detected={detected}", fill=(255, 255, 255))
+        cell.save(out/f"negative-control-{cut_joint}.png")
+        if cut_joint == "joint2":
+            cell.save(out/"negative-control.png")  # legacy filename
+        print(f"negative-control-{cut_joint} (severed, erased r=100 disc): alpha_px={nc['alpha_px']} components={nc['components']} "
+              f"largest_ratio={nc['largest_component_ratio']} sizes_top5={nc['component_sizes_top5']} "
+              f"{cut_joint}_local_gap={jm['local_gap_px']} {cut_joint}_local_overlap={jm['local_overlap_px']} "
+              f"{cut_joint}_local_comp={jm['local_union_220px']['components']} other_joint_pass={om['pass']} "
+              f"detected={detected} {'PASS (break detected locally)' if nc_detected[cut_joint] else 'FAIL (metric blind or not local)'}")
+        nc_all[cut_joint] = {**nc, "cut_joint": cut_joint, "cut_radius_px": 100,
+                             "detected_locally": bool(detected),
+                             "other_joint_still_passes": bool(om["pass"])}
+    detected = all(nc_detected.values())
+    results["_negative_controls"] = nc_all
+    results["_negative_control"] = nc_all["joint2"]  # legacy key
     (out/"pose-results.json").write_text(json.dumps(results, indent=1))
     print(f"pivots: tail-base={pivots['tail-base']} blocked, tail-mid={pivots['tail-mid']} tested, "
-          f"tail-tip={pivots['tail-tip']} blocked (none reviewed; hidden span texture is inferred, not source-authentic)")
+          f"tail-tip={pivots['tail-tip']} blocked (none reviewed; inferred geometry, source-derived texture, "
+          f"occlusion-backfill ownership unresolved; connectivity is not production acceptance)")
     if failures or not detected:
-        print(f"RESULT: FAIL poses={failures} negative_control_detected={detected}"); sys.exit(1)
-    print("RESULT: PASS all 12 poses connected, joint gaps 0, negative control detected")
+        print(f"RESULT: FAIL poses={failures} negative_controls_detected={nc_detected}"); sys.exit(1)
+    print(f"RESULT: PASS all {len(POSES)} poses connected, joint-local gaps 0 with local overlap > 0, "
+          f"both negative controls detected locally")
 
 if __name__ == "__main__":
     main()
