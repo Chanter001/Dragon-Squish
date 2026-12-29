@@ -59,6 +59,13 @@ try {
   await page.evaluate(() => localStorage.setItem("dragon-squish-total-v1", "498"));
   await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
+  await page.waitForFunction(() => {
+    const character = document.querySelector("#character");
+    return character?.classList.contains("has-layered-portrait") &&
+      character.querySelectorAll(".portrait-bone-layer").length === 35;
+  }, { timeout: 15000 });
+  assert.equal(await page.locator("#character .portrait-bone-layer").count(), 35,
+    "production portrait must mount all 35 independent image layers");
 
   // Check common narrow phones and landscape orientation for horizontal overflow
   // and keep the primary touch controls comfortably reachable.
