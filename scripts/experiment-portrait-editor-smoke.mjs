@@ -79,18 +79,23 @@ try{
   // and a later valid PNG must still import; both commits preserve exact bytes.
   // Policy: the rejected candidate advances layerImportRequests but not
   // layerImportVersions, so isLatestImport still passes for the decoding valid file.
-  // A repeat import leaves the same "成功导入 1 层" notice text, so waiting on
-  // that text can match the previous import. Arm a MutationObserver before
-  // submitting and wait for the notice node to actually be rewritten; the
-  // runtime renders the committed layer before rewriting the notice.
-  const armStage73FreshImportNotice=()=>page.evaluate(()=>{
-    window.__stage73FreshImportNotice=false;
-    window.__stage73NoticeObserver?.disconnect();
-    window.__stage73NoticeObserver=new MutationObserver(()=>{
-      if(document.querySelector("#notice")?.textContent.includes("成功导入 1 层"))window.__stage73FreshImportNotice=true;
-    });
-    window.__stage73NoticeObserver.observe(document.querySelector("#notice"),{childList:true,characterData:true,subtree:true});
-  });
+  // Isolate the target layer in the composite: notice mutations can happen
+  // independently of the target PNG commit, while its rendered pixel cannot.
+  const stage73Visibility=await page.locator('[aria-label$=" 可见"]').evaluateAll(nodes=>nodes.map(node=>({label:node.getAttribute("aria-label"),checked:node.checked})));
+  const stage73ShowOnly=async bone=>{
+    for(const item of stage73Visibility){
+      const toggle=page.locator('[aria-label="'+item.label+'"]');
+      if(item.label===bone+" 可见")await toggle.check();else await toggle.uncheck();
+    }
+  };
+  const stage73RestoreVisibility=async()=>{
+    for(const item of stage73Visibility){
+      const toggle=page.locator('[aria-label="'+item.label+'"]');
+      if(item.checked)await toggle.check();else await toggle.uncheck();
+    }
+  };
+  await stage73ShowOnly("root");
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
   await page.evaluate(()=>{
     window.__stage73OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage73Started=false;window.__stage73Release=null;window.__stage73DecodeCount=0;
@@ -109,7 +114,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("尺寸 16×16"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage73DecodeCount),1,"the invalid same-bone PNG must be rejected before decoding while the valid decode stays gated");
   await page.evaluate(()=>window.__stage73Release());
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层")&&document.querySelector("#canvas-count")?.textContent==="6 / 35 层",{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255&&document.querySelector("#canvas-count")?.textContent==="6 / 35 层";},{timeout:10000});
   await page.evaluate(()=>{window.createImageBitmap=window.__stage73OriginalCreateImageBitmap;});
   const {readFile:readStage73File}=await import("node:fs/promises");
   assert.equal(await page.locator("#selected-name").innerText(),"ear-left","the earlier valid PNG must commit after the invalid candidate");
@@ -118,21 +123,30 @@ try{
   const stage73FirstExport=await stage73FirstExportPromise;
   assert.equal(stage73FirstExport.suggestedFilename(),"ear-left.png");
   assert.deepEqual(await readStage73File(await stage73FirstExport.path()),blue,"invalid candidate must not cancel or alter the valid in-flight PNG bytes");
-  await armStage73FreshImportNotice();
   await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>window.__stage73FreshImportNotice===true,{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
   const stage73SecondExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
   const stage73SecondExport=await stage73SecondExportPromise;
   assert.equal(stage73SecondExport.suggestedFilename(),"ear-left.png");
   assert.deepEqual(await readStage73File(await stage73SecondExport.path()),red,"a valid PNG submitted after the rejected candidate must still import with exact bytes");
+  await stage73RestoreVisibility();
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
-  // Same stale-notice hazard on this cleanup re-import: wait for a fresh notice.
-  await armStage73FreshImportNotice();
+  // The cleanup re-import also replaces root, so isolate it and wait for its red commit.
+  const stage73CleanupVisibility=await page.locator('[aria-label$=" 可见"]').evaluateAll(nodes=>nodes.map(node=>({label:node.getAttribute("aria-label"),checked:node.checked})));
+  for(const item of stage73CleanupVisibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.label==="root 可见")await toggle.check();else await toggle.uncheck();
+  }
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>window.__stage73FreshImportNotice===true,{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
+  for(const item of stage73CleanupVisibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.checked)await toggle.check();else await toggle.uncheck();
+  }
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="4 / 35 层");
