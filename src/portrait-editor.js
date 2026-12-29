@@ -254,7 +254,8 @@ async function saveMaskDraft(){
   const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
   if(!isCurrent()){bitmap.close?.();return;}
   const old=layers.get(bone);
-  const url=URL.createObjectURL(blob);
+  let url;
+  try{url=URL.createObjectURL(blob);}catch(error){bitmap.close?.();throw error;}
   revoke(old);old?.bitmap.close?.();
   layers.set(bone,{bone,blob,bitmap,url,visible:old?.visible??true,opacity:old?.opacity??1,pivotX:old?.pivotX??627,pivotY:old?.pivotY??627,pivotReviewed:false});
   render();

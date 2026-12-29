@@ -368,6 +368,41 @@ try{
   await page.locator("#layer-files").setInputFiles({name:"spine.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
+  // Stage 69: saveMaskDraft must close the just-decoded bitmap when object-URL allocation throws,
+  // preserving the old layer (hidden, pivot, review state) untouched.
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  await page.evaluate(()=>{
+    window.__stage69Audit={decoded:0,closed:0,revoked:[]};
+    window.__stage69OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage69OriginalCreate=URL.createObjectURL;window.__stage69OriginalRevoke=URL.revokeObjectURL;
+    window.createImageBitmap=async function(source,...args){
+      const bitmap=await window.__stage69OriginalCreateImageBitmap.call(this,source,...args);
+      if(source instanceof Blob){
+        window.__stage69Audit.decoded++;
+        const close=bitmap.close.bind(bitmap);
+        bitmap.close=()=>{window.__stage69Audit.closed++;close();};
+      }
+      return bitmap;
+    };
+    URL.createObjectURL=function(){throw new Error("Stage69 injected object URL allocation failure");};
+    URL.revokeObjectURL=function(url){window.__stage69Audit.revoked.push(url);return window.__stage69OriginalRevoke.call(this,url);};
+  });
+  await page.locator("#mask-save").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("遮罩保存失败"),{timeout:10000});
+  const stage69Audit=await page.evaluate(()=>{
+    window.createImageBitmap=window.__stage69OriginalCreateImageBitmap;
+    URL.createObjectURL=window.__stage69OriginalCreate;URL.revokeObjectURL=window.__stage69OriginalRevoke;
+    return window.__stage69Audit;
+  });
+  assert.equal(stage69Audit.decoded,1,"saveMaskDraft must decode exactly one bitmap before allocation");
+  assert.equal(stage69Audit.closed,1,"saveMaskDraft allocation failure must close the just-decoded bitmap");
+  assert.equal(stage69Audit.revoked.length,0,"saveMaskDraft allocation failure must not revoke the preserved old layer URL");
+  assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","saveMaskDraft allocation failure must preserve all 35 layers");
+  assert.equal(await page.locator('[aria-label="root 可见"]').isChecked(),false,"saveMaskDraft allocation failure must preserve hidden root visibility");
+  assert.equal(await page.locator("#pivot-x").inputValue(),"123","saveMaskDraft allocation failure must preserve root pivot X");
+  assert.equal(await page.locator("#pivot-y").inputValue(),"456","saveMaskDraft allocation failure must preserve root pivot Y");
+  assert.equal(await page.locator("#pivot-reviewed").isChecked(),true,"saveMaskDraft allocation failure must preserve root pivot review state");
   const zipPromise=page.waitForEvent("download");
   await page.locator("#export-zip").click();
   const zipDownload=await zipPromise,zipPath=await zipDownload.path();
