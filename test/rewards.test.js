@@ -57,6 +57,7 @@ test("progress never falls outside the visible range", () => {
 });
 
 test("1000/1500 rewards ship finished illustration assets that decode to WebP", async () => {
+  const version = "20261229-reward-refresh";
   const expected = { standard: "standard-1000", full: "full-1500" };
   for (const [id, name] of Object.entries(expected)) {
     const reward = REWARDS.find(item => item.id === id);
