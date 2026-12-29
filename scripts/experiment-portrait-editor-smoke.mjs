@@ -421,6 +421,8 @@ try{
   await page.waitForFunction(()=>window.__stage38ExportReadStarted===true,{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
+  // The import handler writes this notice only after the decoded layer is committed and render() completes.
+  await page.locator("#notice").evaluate(node=>{node.textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.evaluate(()=>window.__stage38ReleaseExportRead());
