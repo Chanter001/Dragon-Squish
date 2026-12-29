@@ -60,33 +60,22 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.title(), /龙娘捏捏/);
 
-  // V1 production rig: the game must actually mount all 35 portrait layers,
-  // hide the master only after that mount, and keep the character tappable.
+  // Until all pivots and placeholder artwork are approved, production must
+  // retain the complete master portrait and must not mount any loose fragments.
   await page.waitForFunction(() => {
     const layers = document.querySelectorAll("#character .portrait-bone-layer");
     const master = document.querySelector("#character .dragon-portrait");
-    return layers.length === 35 && master?.hidden === true &&
-      document.querySelector("#character")?.classList.contains("has-layered-portrait");
+    return layers.length === 0 && master?.hidden === false;
   }, { timeout: 15000 });
-  const rigState = await page.evaluate(() => {
-    const layers = [...document.querySelectorAll("#character .portrait-bone-layer")];
-    return {
-      count: layers.length,
-      bones: layers.map(el => el.dataset.bone),
-      placeholders: layers.filter(el => el.dataset.placeholder === "v1").map(el => el.dataset.bone),
-      allDecoded1254: layers.every(el => el.naturalWidth === 1254 && el.naturalHeight === 1254),
-      allVisible: layers.every(el => el.style.visibility === "visible"),
-      masterHidden: document.querySelector("#character .dragon-portrait")?.hidden === true
-    };
-  });
-  assert.equal(rigState.count, 35, "35-layer portrait must mount");
-  assert.equal(new Set(rigState.bones).size, 35, "35 distinct bones must register in the DOM");
-  assert.deepEqual(rigState.placeholders.sort(), ["ear-left", "root"],
-    "only root and ear-left are explicit v1 placeholders");
-  assert.equal(rigState.allDecoded1254, true, "every layer must decode at 1254x1254");
-  assert.equal(rigState.allVisible, true, "mounted layers must be visible");
-  assert.equal(rigState.masterHidden, true, "master portrait hides only after full rig mount");
-  console.log("PASS: 35-layer v1 portrait mounted (root+ear-left placeholders), master hidden after mount");
+  const rigState = await page.evaluate(() => ({
+    count: document.querySelectorAll("#character .portrait-bone-layer").length,
+    masterHidden: document.querySelector("#character .dragon-portrait")?.hidden === true,
+    hasLayeredClass: document.querySelector("#character")?.classList.contains("has-layered-portrait")
+  }));
+  assert.equal(rigState.count, 0, "unreviewed 35-layer rig must not mount");
+  assert.equal(rigState.masterHidden, false, "complete master portrait remains visible");
+  assert.equal(rigState.hasLayeredClass, false, "fallback must not claim layered portrait mode");
+  console.log("PASS: safe master portrait fallback active; unreviewed rig withheld");
 
   // Check common narrow phones and landscape orientation for horizontal overflow
   // and keep the primary touch controls comfortably reachable.
