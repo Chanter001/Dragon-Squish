@@ -11,7 +11,7 @@ inferred (source-derived clone / tone match), not source-authentic.
 Run: python3 make_candidates.py [--layers ../batch7-draft] [--tail-dir ..]
 Requires Pillow + numpy + scipy (same as ownership_split.py).
 """
-import argparse, base64, datetime, hashlib, io, json, math, platform, shlex, sys
+import argparse, base64, datetime, hashlib, io, json, math, platform, re, shlex, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -97,6 +97,51 @@ def canonical_hashes(tail_dir):
         except OSError as e:
             raise SystemExit(f"FAIL: required canonical file unreadable: {fp}: {e}")
     return out
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+def validate_input_schema(consumed, fallbacks):
+    # 73527: actual consumed inputs and optional missing fallbacks are
+    # separate records. A missing optional file must never appear in the
+    # consumed hash map (previously as "unknown"), and every fallback
+    # entry must name the file that was actually used instead, with the
+    # same real SHA-256 as its consumed_inputs entry. Fail closed.
+    if not isinstance(consumed, dict) or not consumed:
+        raise SystemExit("FAIL: input schema: consumed_inputs missing/empty")
+    for path, digest in consumed.items():
+        if not isinstance(digest, str) or not SHA256_RE.match(digest):
+            raise SystemExit(f"FAIL: input schema: consumed input without real SHA-256: {path}={digest!r}")
+    if not isinstance(fallbacks, list):
+        raise SystemExit("FAIL: input schema: optional_missing_fallbacks is not a list")
+    seen = set()
+    for entry in fallbacks:
+        if not isinstance(entry, dict):
+            raise SystemExit(f"FAIL: input schema: fallback entry not an object: {entry!r}")
+        attempted = entry.get("attempted_path")
+        fallback = entry.get("fallback_path")
+        if entry.get("status") != "missing" or not attempted or not fallback:
+            raise SystemExit(f"FAIL: input schema: fallback entry lacks missing status/paths: {entry!r}")
+        if attempted in seen:
+            raise SystemExit(f"FAIL: input schema: duplicate fallback entry: {attempted}")
+        seen.add(attempted)
+        if attempted in consumed:
+            raise SystemExit(f"FAIL: input schema: missing file also listed as consumed: {attempted}")
+        if fallback not in consumed:
+            raise SystemExit(f"FAIL: input schema: fallback file not in consumed_inputs: {fallback}")
+        if entry.get("fallback_sha256") != consumed[fallback]:
+            raise SystemExit(f"FAIL: input schema: fallback SHA-256 mismatch: {fallback}")
+    return {"consumed_inputs": len(consumed),
+            "optional_missing_fallbacks": len(fallbacks), "unknown": 0}
+def validate_manifest_file(path):
+    manifest = json.loads(Path(path).read_text())
+    if "input_sha256" in manifest:
+        bad = [p for p, d in manifest["input_sha256"].items()
+               if not isinstance(d, str) or not SHA256_RE.match(d)]
+        raise SystemExit("FAIL: input schema: legacy input_sha256 present"
+                         + (f" with non-SHA-256 entries: {bad}" if bad else ""))
+    counts = validate_input_schema(manifest.get("consumed_inputs"),
+                                   manifest.get("optional_missing_fallbacks"))
+    print(f"input schema validation: PASS consumed_inputs={counts['consumed_inputs']} "
+          f"optional_missing_fallbacks={counts['optional_missing_fallbacks']} unknown=0")
+    return counts
 def environment_info():
     import PIL, numpy, scipy
     font_path = Path(FONT)
@@ -144,7 +189,12 @@ def main():
     ap.add_argument("--run-id", default=None, help="independent run id; default UTC timestamp")
     ap.add_argument("--out-dir", default=None,
         help="output dir inside candidate-review; default runs/<run-id> (never overwrites historical records)")
+    ap.add_argument("--validate-manifest", default=None,
+        help="only validate a manifest's consumed_inputs/optional_missing_fallbacks schema, then exit")
     a = ap.parse_args()
+    if a.validate_manifest:
+        validate_manifest_file(a.validate_manifest)
+        return
     layers_dir, tail_dir = Path(a.layers), Path(a.tail_dir)
     run_id = a.run_id or datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     global OUT_DIR
@@ -153,27 +203,52 @@ def main():
         raise SystemExit(f"out-dir must be inside candidate-review dir: {OUT_DIR}")
     canonical_before = canonical_hashes(tail_dir)  # fail before creating output
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    input_files = {}
-    def record_input(path):
+    consumed_inputs = {}
+    optional_missing_fallbacks = []
+    def record_consumed(path):
+        # Only files actually read and used in generation belong here,
+        # always with a real SHA-256; a missing required input fails.
         path = Path(path)
-        input_files[str(path)] = sha256_file(path) if path.exists() else "unknown"
-    record_input(layers_dir / "batch7-meta.json"); record_input(tail_dir / "tail-meta.json")
-    record_input(HERE.parent / "texture_repair.py")
+        if not path.is_file():
+            raise SystemExit(f"FAIL: required input missing: {path}")
+        consumed_inputs[str(path)] = sha256_file(path)
+    def record_optional_missing(attempted, fallback):
+        # Attempted-but-absent optional file: record the missing status
+        # and the actual fallback file used instead (never "unknown").
+        attempted, fallback = Path(attempted), Path(fallback)
+        if any(e["attempted_path"] == str(attempted) for e in optional_missing_fallbacks):
+            return
+        optional_missing_fallbacks.append({
+            "attempted_path": str(attempted), "status": "missing",
+            "fallback_path": str(fallback),
+            "fallback_sha256": sha256_file(fallback)})
+    record_consumed(layers_dir / "batch7-meta.json"); record_consumed(tail_dir / "tail-meta.json")
+    record_consumed(HERE.parent / "texture_repair.py")
+    record_consumed(Path(__file__).resolve())
     meta = json.loads((layers_dir / "batch7-meta.json").read_text())
     tmeta = json.loads((tail_dir / "tail-meta.json").read_text())
     pivots = {k: tuple(v["pivot"]) for k, v in tmeta["layers"].items()}
     for k, v in pivots.items(): meta[k]["pivot_candidate"] = list(v)
     order = sorted(meta, key=lambda k: meta[k]["z_order"])
-    def load_layer(directory, name):
+    def load_layer(directory, name, probe_optional_png=False):
         # 73525: committed .png.b64 is the canonical source; a stray local
         # .png may be a different (post-split) version and must not win.
+        # 73527: the file actually decoded is a consumed input; an absent
+        # optional .png (probed for the batch7 tail originals) or an
+        # absent .png.b64 is an optional_missing_fallbacks entry naming
+        # the fallback actually used. Neither present fails closed.
         b64 = directory / f"{name}.png.b64"
-        if b64.is_file():
-            record_input(b64)
-            return Image.open(io.BytesIO(base64.b64decode(b64.read_bytes()))).convert("RGBA")
         p = directory / f"{name}.png"
-        record_input(p)
-        return Image.open(p).convert("RGBA")
+        if b64.is_file():
+            record_consumed(b64)
+            if probe_optional_png and not p.is_file():
+                record_optional_missing(p, b64)
+            return Image.open(io.BytesIO(base64.b64decode(b64.read_bytes()))).convert("RGBA")
+        if p.is_file():
+            record_consumed(p)
+            record_optional_missing(b64, p)
+            return Image.open(p).convert("RGBA")
+        raise SystemExit(f"FAIL: required layer missing (neither .png.b64 nor .png): {b64} / {p}")
     imgs = {}
     for k in order:
         imgs[k] = load_layer(tail_dir if k in TAIL else layers_dir, k)
@@ -233,7 +308,8 @@ def main():
                 "command": shlex.join([sys.executable] + sys.argv),
                 "environment": environment_info(),
                 "parameters": vars(a),
-                "input_sha256": input_files,
+                "consumed_inputs": consumed_inputs,
+                "optional_missing_fallbacks": optional_missing_fallbacks,
                 "canonical_sha256_before": canonical_before,
                 "formal_layers_modified": False, "pivots_modified": False,
                 "poses_diagnostic_assumptions": POSES, "components": {}, "sheets": []}
@@ -349,8 +425,10 @@ def main():
     arr = {k: np.array(imgs[k]).astype(np.float32) for k in TAIL}
     clean, inferred = {}, {}
     for k in TAIL:
-        record_input(layers_dir / f"{k}.png")
-        orig = np.array(load_layer(layers_dir, k))  # batch7 original, b64-first
+        # batch7 original, b64-first; the optional batch7 tail .png is
+        # absent in a clean checkout, so it is recorded as a missing
+        # fallback (actual source: the .png.b64), not as a consumed hash.
+        orig = np.array(load_layer(layers_dir, k, probe_optional_png=True))
         ma, mb = orig[:,:,3] > 10, arr[k][:,:,3] > 10
         same = np.abs(orig[:,:,:3].astype(int) - arr[k][:,:,:3].astype(int)).max(2) <= 2
         clean[k] = ma & mb & same; inferred[k] = mb & ~clean[k]
@@ -541,10 +619,14 @@ def main():
         "b64_file": sh["b64"],
         "sha256_b64_text_bytes": sh["sha256_b64_text_bytes"],
         "b64_text_bytes": sh["b64_text_bytes"]} for sh in manifest["sheets"]}
+    counts = validate_input_schema(manifest["consumed_inputs"],
+                                   manifest["optional_missing_fallbacks"])
     mpath = OUT_DIR / f"candidate-manifest-{run_id}.json"
     if mpath.exists():
         raise SystemExit(f"refusing to overwrite existing manifest: {mpath}")
     mpath.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+    print(f"input schema validation: PASS consumed_inputs={counts['consumed_inputs']} "
+          f"optional_missing_fallbacks={counts['optional_missing_fallbacks']} unknown=0")
     print(f"manifest written: {mpath}")
     print("canonical unchanged:", manifest["canonical_unchanged"])
     if not manifest["canonical_unchanged"]:
