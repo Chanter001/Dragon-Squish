@@ -186,3 +186,11 @@ test("brush strokes are owned by one pointer and ignore unrelated multi-touch ev
   assert.match(implementation, /function finishStroke\(e\)/);
   assert.match(implementation, /canvas\.addEventListener\("lostpointercapture",finishStroke\)/);
 });
+
+
+test("workbench rejects negative and out-of-range Z order on import and export", () => {
+  assert.match(html, /function hasValidZOrder\\(layers\\)/);
+  assert.match(html, /layer\\.zIndex>=0&&layer\\.zIndex<bones\\.length/);
+  assert.match(html, /Z 顺序超出 0–34 范围/);
+  assert.match(html, /0–34 范围内的唯一整数/);
+});
