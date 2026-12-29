@@ -91,3 +91,10 @@ The editor provides both selected-layer pixel inspection and a batch scan of eve
 Repository inspection confirms that the approved master portrait exists, but the production export is still absent: there is no `assets/portrait-layers.json` and no 35 per-bone PNG set. The editor, rig, manifest validator, and PNG audit are tooling only; they do not separate the flattened master image or invent concealed joint pixels. Do not create placeholder copies of the master image to satisfy the manifest.
 
 **Next production action:** create genuinely independent artwork layers from the approved master using a layered source document or careful manual/assisted masking, then paint hidden overlap regions and measure each joint pivot. Import and inspect these exports in the portrait editor before generating the production manifest. The master portrait remains the only enabled in-game character image until the composite and motion gates pass.
+
+## Approved decisions (2026-12-29, GPT)
+
+- Left/right are defined by **screen direction**: `*-left` is screen-left, `*-right` is screen-right.
+- Master is the 1254×1254 silver-white version only; the earlier pink-haired / 1024×1536 specification is deprecated and must not be used.
+- Accessory ownership: hanging sleeves → `forearm-left/right`; rose hair ornament → `hair-side-right`; waist chain → `pelvis`; leg ring → `leg-right`.
+- Production status, repaint list and acceptance flow: `docs/portrait-layer-production-status.md`.

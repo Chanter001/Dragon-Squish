@@ -77,3 +77,10 @@ Values below are illustrative only; measure pivots and choose zIndex from the ac
 
 ## Implementation status
 The 35-bone rig, manifest validation, safe loader and asset audit are code infrastructure. The 35 exported PNGs, measured pivots and production manifest are not yet present. Until all assets validate, the game must keep showing the approved master portrait.
+
+## Approved decisions (2026-12-29, GPT)
+
+- Left/right are defined by **screen direction**: `*-left` is screen-left, `*-right` is screen-right.
+- Master is the 1254×1254 silver-white version only; the earlier pink-haired / 1024×1536 specification is deprecated and must not be used.
+- Accessory ownership: hanging sleeves → `forearm-left/right`; rose hair ornament → `hair-side-right`; waist chain → `pelvis`; leg ring → `leg-right`.
+- Production status, repaint list and acceptance flow: `docs/portrait-layer-production-status.md`.

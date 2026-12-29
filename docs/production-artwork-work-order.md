@@ -60,7 +60,7 @@ Use only `assets/银白龙姬与云灵伙伴(2).png` as the approved master. It 
 
 ## Extraction order
 
-Work back-to-front to preserve overlap: rear hair and wing/tail silhouettes; body foundation; neck/head/ears/horns; side hair and bangs; arms and hands; legs and feet; skirt panels; companion. Confirm actual left/right assignment against the character's on-canvas orientation before naming exports. Do not infer z-order from the table number; derive it from actual occlusion.
+Work back-to-front to preserve overlap: rear hair and wing/tail silhouettes; body foundation; neck/head/ears/horns; side hair and bangs; arms and hands; legs and feet; skirt panels; companion. Left/right are screen direction (approved 2026-12-29); accessory ownership and status table are in `docs/portrait-layer-production-status.md`. Do not infer z-order from the table number; derive it from actual occlusion.
 
 ## Head-specific caution
 
