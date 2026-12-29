@@ -1477,6 +1477,61 @@ try{
   await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("请先选择已导入或已保存的骨骼图层"),null,{timeout:10000});
   assert.equal(await stage75NoDownload,false,"export with no selected layer must not trigger a download");
   await stage75Page.close();
+  // Stage 76: ZIP restore mask cleanup must finish before a reload reads the
+  // draft store, and must not delete a draft saved after the restore. A gated
+  // autosave keeps the cleanup delete uncreated while the bone is reloaded;
+  // the reload must not resurrect the pre-restore (blue) draft.
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#layer-files").setInputFiles({name:"tail-tip.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="tail-tip",{timeout:10000});
+  await page.evaluate(async()=>{
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#0000ff";ctx.fillRect(0,0,1254,1254);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+    await new Promise((resolve,reject)=>{const tx=db.transaction("drafts","readwrite");tx.objectStore("drafts").put({blob,savedAt:Date.now()},"tail-tip");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+  });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+  await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+  assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"seeded blue tail-tip draft must load before the restore");
+  await page.evaluate(()=>{
+    window.__stage76OriginalToBlob=HTMLCanvasElement.prototype.toBlob;
+    window.__stage76SaveStarted=false;window.__stage76ReleaseSave=null;
+    const gate=new Promise(resolve=>{window.__stage76ReleaseSave=resolve;});
+    HTMLCanvasElement.prototype.toBlob=function(callback,...args){
+      if(!window.__stage76SaveStarted){window.__stage76SaveStarted=true;gate.then(()=>window.__stage76OriginalToBlob.call(this,callback,...args));return;}
+      return window.__stage76OriginalToBlob.call(this,callback,...args);
+    };
+  });
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+  await page.waitForFunction(()=>window.__stage76SaveStarted===true,{timeout:10000});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+  await page.locator("#import-zip").setInputFiles({name:"stage76-restore.zip",mimeType:"application/zip",buffer:zip});
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:10000});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+  await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  // With cleanup serialized, this load cannot finish until the gated save is
+  // released below; without it, the stale blue draft loads immediately.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:1500}).catch(()=>{});
+  await page.evaluate(()=>window.__stage76ReleaseSave());
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+  assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"reload after ZIP restore must use the restored layer, not the pre-restore draft");
+  assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"reload after ZIP restore must not report a restored autosave");
+  // A draft saved after the restore must survive the cleanup delete.
+  await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+  await page.waitForFunction(async()=>{
+    const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+    const saved=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get("tail-tip");get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+    if(!saved?.blob)return false;
+    const bitmap=await createImageBitmap(saved.blob);
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close();
+    return [...ctx.getImageData(10,10,1,1).data].join() === "255,0,0,255";
+  },{timeout:10000});
+  await page.evaluate(()=>{HTMLCanvasElement.prototype.toBlob=window.__stage76OriginalToBlob;});
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();

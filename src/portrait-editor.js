@@ -40,6 +40,7 @@ function persistMaskDraft(bone,draft){
     if((maskDraftEpochs.get(bone)||0)!==saveEpoch)return;
     if(!blob)throw new Error("草稿 PNG 编码失败");
     const db=await openMaskDraftDb();
+    if((maskDraftEpochs.get(bone)||0)!==saveEpoch)return;
     return new Promise((resolve,reject)=>{
       const tx=db.transaction("drafts","readwrite");
       tx.objectStore("drafts").put({blob,savedAt:Date.now()},bone);
@@ -181,13 +182,18 @@ async function importFiles(files){
 }
 
 async function loadMaskForSelected(){
-  const bone=selected,loadVersion=++maskLoadVersion;
+  const bone=selected,loadVersion=++maskLoadVersion,draftEpoch=maskDraftEpochs.get(bone)||0;
   if(!bone){note("请先在骨骼列表中选择一个部位。",true);return;}
-  const isCurrent=()=>loadVersion===maskLoadVersion&&selected===bone;
+  const isCurrent=()=>loadVersion===maskLoadVersion&&selected===bone&&(maskDraftEpochs.get(bone)||0)===draftEpoch;
   try{
     await ensureMasterLoaded();
     if(!isCurrent())return;
     if(!maskDrafts.has(bone)){
+      // Wait out any queued save/cleanup for this bone so the read cannot
+      // resurrect a draft that invalidation is about to delete.
+      const pending=maskSaveQueues.get(bone);
+      if(pending)await pending.catch(()=>{});
+      if(!isCurrent())return;
       const draft=document.createElement("canvas");draft.width=WIDTH;draft.height=HEIGHT;
       const draftCtx=draft.getContext("2d",{alpha:true});
       const saved=await readSavedMaskDraft(bone);
