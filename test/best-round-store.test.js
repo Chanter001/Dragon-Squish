@@ -32,6 +32,10 @@ test("best round score persists improvements but never overwrites a record with 
 test("best round score handles unavailable storage and invalid writes", () => {
   const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   assert.equal(readBestRoundScore(blocked), 0);
+  let writes = 0;
+  const readBlocked = { getItem() { throw new Error("blocked"); }, setItem() { writes++; } };
+  assert.equal(saveBestRoundScore(readBlocked, 10), false);
+  assert.equal(writes, 0, "a failed read must not be followed by a write");
   assert.equal(saveBestRoundScore(blocked, 10), false);
   assert.equal(saveBestRoundScore(memoryStorage(), -1), false);
 });
