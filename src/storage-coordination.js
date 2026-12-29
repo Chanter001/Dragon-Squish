@@ -79,6 +79,28 @@ export function invalidateAllStoredFallbacks(storage) {
   return cleared;
 }
 
+// Cross-tab storage-event handling, extracted from game.js so the exact
+// listener logic is behaviorally testable. Behavior is unchanged:
+// - events from a different storageArea are ignored entirely;
+// - a full clear (key === null) invalidates every fallback and refreshes
+//   both score and collection;
+// - removal (newValue === null) of the score/collection key invalidates
+//   only that key's fallback and refreshes only that side;
+// - a normal write to either key refreshes that side without invalidating;
+// - unrelated keys neither invalidate nor refresh.
+export function createStorageEventHandler({ storage, scoreKey = SCORE_STORAGE_KEY, collectionKey = COLLECTION_STORAGE_KEY, onScore, onCollection }) {
+  return function handleStorageEvent(event) {
+    if (!event) return;
+    if (event.storageArea && storage && event.storageArea !== storage) return;
+    if (event.key === null) invalidateAllStoredFallbacks(storage);
+    else if (event.newValue === null && (event.key === scoreKey || event.key === collectionKey)) {
+      invalidateStoredFallback(storage, event.key);
+    }
+    if (event.key === scoreKey || event.key === null) onScore?.();
+    if (event.key === collectionKey || event.key === null) onCollection?.();
+  };
+}
+
 function transact({ locks, storage, key, fallback, parse, apply, serialize }) {
   return withStorageLock(locks, () => {
     const bucket = fallbackBucket(storage);

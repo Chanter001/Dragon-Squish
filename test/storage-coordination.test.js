@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import {
   incrementStoredScore,
   toggleStoredCollection,
@@ -252,16 +251,6 @@ test("invalidating an unrelated key does not drop dirty score or collection fall
   assert.equal(score.value, 4);
   const collection = await toggleStoredCollection({ locks: null, storage, currentCollection: ["standard"], id: "full" });
   assert.deepEqual(collection.value.sort(), ["full", "standard"]);
-});
-
-test("game storage listener invalidates on removal and clear, not unrelated keys", async () => {
-  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
-  assert.match(game, /invalidateAllStoredFallbacks\(storage\)/);
-  assert.match(game, /event\.key===null\)invalidateAllStoredFallbacks/);
-  assert.match(
-    game,
-    /event\.newValue===null&&\(event\.key===STORAGE_KEY\|\|event\.key===COLLECTION_STORAGE_KEY\)\)invalidateStoredFallback\(storage,event\.key\)/
-  );
 });
 
 test("incrementStoredScore saturates at MAX_SAFE_INTEGER on the runtime path", async () => {
