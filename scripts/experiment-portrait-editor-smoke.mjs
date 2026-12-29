@@ -37,14 +37,19 @@ try{
   await page.evaluate(()=>{
     window.__stage36OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage36FirstImportStarted=false;
+    window.__stage36FirstDecodeFinished=false;
+    window.__stage36GatedSource=null;
     window.__stage36ReleaseFirstImport=null;
     window.__stage36FirstImportGate=new Promise(resolve=>{window.__stage36ReleaseFirstImport=resolve;});
     window.createImageBitmap=async function(source,...args){
       if(source?.name==="ear-right.png"&&!window.__stage36FirstImportStarted){
         window.__stage36FirstImportStarted=true;
+        window.__stage36GatedSource=source;
         await window.__stage36FirstImportGate;
       }
-      return window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+      const bitmap=await window.__stage36OriginalCreateImageBitmap.call(this,source,...args);
+      if(source===window.__stage36GatedSource)window.__stage36FirstDecodeFinished=true;
+      return bitmap;
     };
   });
   await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:red});
@@ -52,9 +57,22 @@ try{
   await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
   await page.evaluate(()=>window.__stage36ReleaseFirstImport());
-  await page.waitForTimeout(100);
+  // Wait for the older gated decode itself to finish. Its stale result must
+  // be discarded; waiting for a success notice here is invalid because the
+  // newer import's notice was already emitted before the gate was released.
+  await page.waitForFunction(()=>window.__stage36FirstDecodeFinished===true,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
+  // The composite pixel alone cannot prove ear-right committed (pelvis below is
+  // also blue); export the selected layer and compare its exact bytes.
+  assert.equal(await page.locator("#selected-name").innerText(),"ear-right");
+  const stage36ExportPromise=page.waitForEvent("download",{timeout:15000});
+  await page.locator("#export-selected-layer").click();
+  const stage36Export=await stage36ExportPromise;
+  assert.equal(stage36Export.suggestedFilename(),"ear-right.png");
+  const {readFile:readStage36File}=await import("node:fs/promises");
+  assert.deepEqual(await readStage36File(await stage36Export.path()),blue,"ear-right bytes must be the newer blue PNG after the stale red decode finishes");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
   // Stage 40: a rejected same-bone file must not cancel an already-valid import still decoding.
   await page.evaluate(()=>{
@@ -74,7 +92,17 @@ try{
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
+  // Blue pelvis/ear-right cover root in the composite, so prove root itself
+  // committed by exporting the selected layer's exact bytes.
+  assert.equal(await page.locator("#selected-name").innerText(),"root");
+  const stage40ExportPromise=page.waitForEvent("download",{timeout:15000});
+  await page.locator("#export-selected-layer").click();
+  const stage40Export=await stage40ExportPromise;
+  assert.equal(stage40Export.suggestedFilename(),"root.png");
+  const {readFile:readStage40File}=await import("node:fs/promises");
+  assert.deepEqual(await readStage40File(await stage40Export.path()),blue,"root bytes must be the valid blue PNG after the rejected candidate");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
@@ -149,8 +177,9 @@ try{
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage41MasterFetchCount),1,"concurrent mask loads must share one master artwork fetch");
   await page.evaluate(()=>{window.fetch=window.__stage41OriginalFetch;});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#load-mask-source").click();
-  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 neck 的遮罩草稿"),{timeout:10000});
   const previewCanvasBefore=await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png"));
   await page.locator("button[data-mask-background=light]").click();
   assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"light","light preview background should be selected");
@@ -210,6 +239,7 @@ try{
   assert.equal(await page.locator("#selected-name").innerText(),"尚未选择图层","unimported bone selection remains independent of imported layer settings");
   // Return to neck, then switch away while its asynchronous PNG save is in flight.
   await page.getByRole("button",{name:"neck",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 neck 的遮罩草稿"),{timeout:10000});
   await page.locator("#mask-save").click();
   await page.getByRole("button",{name:"spine",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
@@ -239,7 +269,7 @@ try{
   // Stage 34: removing a layer invalidates pending autosaves and deletes its persisted draft.
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.locator("#load-mask-source").click();
-  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 ear-left 的遮罩草稿"),{timeout:10000});
   await page.locator("#mask-save").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
   await page.locator("#remove-layer").click();
@@ -417,6 +447,8 @@ try{
   await page.waitForFunction(()=>window.__stage38ExportReadStarted===true,{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#pivot-x").fill("999");await page.locator("#pivot-x").dispatchEvent("change");
+  // The import handler writes this notice only after the decoded layer is committed and render() completes.
+  await page.locator("#notice").evaluate(node=>{node.textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.evaluate(()=>window.__stage38ReleaseExportRead());
@@ -440,8 +472,18 @@ try{
   await page.getByRole("button",{name:"root",exact:true}).click();
   await page.locator("#load-mask-source").click();
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
+  // Isolate root in the composite so no higher layer can mask its pixel.
+  const stage39Visibility=await page.locator('[aria-label$=" 可见"]').evaluateAll(nodes=>nodes.map(node=>({label:node.getAttribute("aria-label"),checked:node.checked})));
+  for(const item of stage39Visibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.label==="root 可见")await toggle.check();else await toggle.uncheck();
+  }
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
+  // The previous ZIP import already set this marker to "root". Clear it so
+  // the following wait proves this replacement's asynchronous mask cleanup.
+  await page.evaluate(()=>{delete document.documentElement.dataset.maskInvalidatedBone;});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
-  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
   await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="root",{timeout:10000});
   assert.equal(await page.locator("#mask-save").isDisabled(),true,"replacing a layer must disable its stale mask draft save action");
   assert.equal(await page.locator("#mask-undo").isDisabled(),true,"replacing a layer must clear stale mask undo history");
@@ -462,6 +504,10 @@ try{
     return Array.from(ctx.getImageData(0,0,1,1).data);
   },refreshedRootBytes.toString("base64"));
   assert.deepEqual(refreshedRootPixel,[255,0,0,255],"saving a freshly loaded mask after replacement must preserve the new red PNG, not stale blue draft pixels");
+  for(const item of stage39Visibility){
+    const toggle=page.locator('[aria-label="'+item.label+'"]');
+    if(item.checked)await toggle.check();else await toggle.uncheck();
+  }
   // Restore the ZIP into a deliberately damaged in-memory editor state and verify full recovery.
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="34 / 35 层");
@@ -486,7 +532,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
   await page.evaluate(()=>window.__stage37ReleaseZipDecode());
   await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
   await page.getByRole("button",{name:"root",exact:true}).click();
   const latestRootExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
@@ -639,6 +685,7 @@ try{
   const falseCrc=(falseCrcZip.readUInt32LE(rootCentralOffset+16)^0x00000001)>>>0;
   falseCrcZip.writeUInt32LE(falseCrc,rootCentralOffset+16);
   falseCrcZip.writeUInt32LE(falseCrc,rootLocalOffset+14);
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"matching-false-crc.zip",mimeType:"application/zip",buffer:falseCrcZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：CRC-32 校验失败：assets/portrait-layers/root.png"));
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","matching false CRC metadata must preserve all 35 existing layers");
@@ -727,6 +774,7 @@ try{
     window.__stage55DecodeCount=0;window.__stage55OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage55DecodeCount++;return window.__stage55OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"data-descriptor-flag.zip",mimeType:"application/zip",buffer:dataDescriptorFlagZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage55DecodeCount),0,"unsupported ZIP data-descriptor flags must be rejected before PNG decoding");
@@ -744,6 +792,7 @@ try{
     window.__stage56DecodeCount=0;window.__stage56OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage56DecodeCount++;return window.__stage56OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"unsupported-general-purpose-flag.zip",mimeType:"application/zip",buffer:unsupportedFlagZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage56DecodeCount),0,"unsupported ZIP general-purpose flags must be rejected before PNG decoding");
@@ -789,7 +838,11 @@ try{
     window.__stage57DecodeCount=0;window.__stage57OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage57DecodeCount++;return window.__stage57OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"overlapping-local-records.zip",mimeType:"application/zip",buffer:overlappingLocalRecordZip});
+  // Input clearing only proves the handler took the file; wait for this
+  // import's own rejection notice as the terminal signal.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 本地文件记录互相重叠"),{timeout:10000});
   await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
   const overlapNotice=await page.locator("#notice").innerText();
   console.log("Stage 57 overlap import notice:",JSON.stringify(overlapNotice));
@@ -872,6 +925,7 @@ try{
     window.__stage62DecodeCount=0;window.__stage62OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage62DecodeCount++;return window.__stage62OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-locator.zip",mimeType:"application/zip",buffer:zip64LocatorArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage62DecodeCount),0,"ZIP64 locator archives must be rejected before PNG decoding");
@@ -902,6 +956,7 @@ try{
     window.__stage63DecodeCount=0;window.__stage63OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage63DecodeCount++;return window.__stage63OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-extra-field.zip",mimeType:"application/zip",buffer:zip64ExtraArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage63DecodeCount),0,"ZIP64 central extra fields must be rejected before PNG decoding");
@@ -950,6 +1005,7 @@ try{
     window.__stage64DecodeCount=0;window.__stage64OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage64DecodeCount++;return window.__stage64OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-local-extra-field.zip",mimeType:"application/zip",buffer:localZip64Archive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage64DecodeCount),0,"ZIP64 local extra fields must be rejected before PNG decoding");
@@ -1047,6 +1103,7 @@ try{
     window.__stage66DecodeCount=0;window.__stage66OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage66DecodeCount++;return window.__stage66OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"malformed-local-extra-length.zip",mimeType:"application/zip",buffer:malformedLocalExtraArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 扩展字段长度无效"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage66DecodeCount),0,"malformed local extra-field lengths must be rejected before PNG decoding");
@@ -1249,7 +1306,8 @@ try{
   // Finish the selection-triggered mask load before intercepting createImageBitmap;
   // otherwise the test may gate the mask preview decode instead of the QA decode.
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 head 的遮罩草稿"),{timeout:10000});
-  const qaBeforeStage45=await page.locator("#layer-qa-result").innerText();
+  await page.evaluate(()=>{document.querySelector("#layer-qa-result").textContent="stage45-sentinel";});
+  const qaBeforeStage45="stage45-sentinel";
   await page.evaluate(()=>{
     window.__stage45OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage45DecodeStarted=false;window.__stage45ReleaseDecode=null;window.__stage45ClosedBitmapCount=0;
@@ -1270,13 +1328,19 @@ try{
   await page.locator("#remove-layer").click();
   await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===true);
   await page.evaluate(()=>window.__stage45ReleaseDecode());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>window.__stage45ClosedBitmapCount===1,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
   // Stage 46: changing selection during QA decode must not publish a result for the previous bone.
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.getByRole("button",{name:"chest",exact:true}).click();
-  const qaBeforeStage46=await page.locator("#layer-qa-result").innerText();
+  // Finish the selection-triggered mask load before gating decodes (as Stage 45
+  // does for head), otherwise the gate may capture the mask preview decode.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 chest 的遮罩草稿"),{timeout:10000});
+  await page.evaluate(()=>{document.querySelector("#layer-qa-result").textContent="stage46-sentinel";});
+  const qaBeforeStage46="stage46-sentinel";
   await page.evaluate(()=>{
     window.__stage46OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage46DecodeStarted=false;window.__stage46ReleaseDecode=null;window.__stage46ClosedBitmapCount=0;
@@ -1297,7 +1361,8 @@ try{
   await page.getByRole("button",{name:"companion",exact:true}).click();
   assert.equal(await page.locator("#selected-name").innerText(),"companion","the Stage 46 selection change must be applied before releasing the delayed chest decode");
   await page.evaluate(()=>window.__stage46ReleaseDecode());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>window.__stage46ClosedBitmapCount===1,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
   assert.equal(await page.evaluate(()=>window.__stage46ClosedBitmapCount),1,"the bitmap decoded for a no-longer-selected bone must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage46OriginalCreateImageBitmap;});
@@ -1361,6 +1426,287 @@ try{
   assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
   assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
+  // Stage 75: exporting the selected layer while a same-bone PNG is still decoding
+  // must snapshot the currently committed (old) bytes; after commit, the new bytes.
+  // Fresh page: the main page's import-version counters have drifted past single
+  // imports after many ZIP batches, so it can no longer accept a standalone PNG.
+  const stage75Page=await context.newPage();
+  stage75Page.on("pageerror",e=>errors.push(e.message));
+  await stage75Page.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
+  await stage75Page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  // Commit signal is the preview pixel, not the notice: a later import leaves
+  // the same "成功导入 1 层" text behind, so notice text alone can match stale.
+  await stage75Page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},null,{timeout:10000});
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
+  await stage75Page.evaluate(()=>{
+    window.__stage75OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage75DecodeStarted=false;window.__stage75ReleaseDecode=null;
+    window.__stage75DecodeGate=new Promise(resolve=>{window.__stage75ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="root.png"&&!window.__stage75DecodeStarted){
+        window.__stage75DecodeStarted=true;
+        await window.__stage75DecodeGate;
+      }
+      return window.__stage75OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await stage75Page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await stage75Page.waitForFunction(()=>window.__stage75DecodeStarted===true,null,{timeout:10000});
+  const stage75OldExportPromise=stage75Page.waitForEvent("download");
+  await stage75Page.locator("#export-selected-layer").click();
+  const stage75OldExport=await stage75OldExportPromise;
+  assert.equal(stage75OldExport.suggestedFilename(),"root.png","export during in-flight same-bone decode must keep the selected bone filename");
+  assert.deepEqual(await readFile(await stage75OldExport.path()),red,"export during in-flight same-bone decode must snapshot the old committed PNG bytes");
+  await stage75Page.evaluate(()=>window.__stage75ReleaseDecode());
+  // The notice still shows the red import's "成功导入 1 层", so wait for the
+  // preview pixel to actually turn blue before exporting the new bytes.
+  await stage75Page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},null,{timeout:10000});
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
+  await stage75Page.evaluate(()=>{window.createImageBitmap=window.__stage75OriginalCreateImageBitmap;});
+  const stage75NewExportPromise=stage75Page.waitForEvent("download");
+  await stage75Page.locator("#export-selected-layer").click();
+  const stage75NewExport=await stage75NewExportPromise;
+  assert.equal(stage75NewExport.suggestedFilename(),"root.png","export after the new PNG commits must keep the selected bone filename");
+  assert.deepEqual(await readFile(await stage75NewExport.path()),blue,"export after the new PNG commits must return the new PNG bytes");
+  // Stage 75b: with no layer for the selected bone, export is disabled; forcing the
+  // handler must show the existing notice and trigger no download.
+  await stage75Page.getByRole("button",{name:"head",exact:true}).click();
+  assert.equal(await stage75Page.locator("#export-selected-layer").isDisabled(),true,"export must be disabled when the selected bone has no layer");
+  const stage75NoDownload=stage75Page.waitForEvent("download",{timeout:1500}).then(()=>true).catch(()=>false);
+  await stage75Page.evaluate(()=>{const button=document.querySelector("#export-selected-layer");button.disabled=false;button.click();});
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("请先选择已导入或已保存的骨骼图层"),null,{timeout:10000});
+  assert.equal(await stage75NoDownload,false,"export with no selected layer must not trigger a download");
+  await stage75Page.close();
+  // Stage 76: a mask save that is still encoding when its bone is invalidated
+  // (ZIP restore or PNG replacement) must never resurrect the old draft, the
+  // serialized cleanup delete must run before any draft saved after the
+  // invalidation, and the final IndexedDB blob must decode to the new draft.
+  // All three encode sites are gated deterministically: (a) the pointerup
+  // autosave's persistMaskDraft encode, (b) saveMaskDraft's direct encode
+  // (not yet queued, so a new save can complete before the old gate is
+  // released), and (c) the second encode inside persistMaskDraft during a
+  // manual save. No fixed sleep or short-timeout catch infers that work is
+  // unfinished: while a gate is held, the per-bone queue logically cannot
+  // advance, so the recorded IndexedDB operation order proves it. Every
+  // toBlob/IndexedDB monkeypatch is restored in the finally below.
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#layer-files").setInputFiles({name:"tail-tip.png",mimeType:"image/png",buffer:red});
+  await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="tail-tip",{timeout:10000});
+  const stage76SeedBlueDraft=async bone=>page.evaluate(async seedBone=>{
+    const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#0000ff";ctx.fillRect(0,0,1254,1254);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+    await new Promise((resolve,reject)=>{const tx=db.transaction("drafts","readwrite");tx.objectStore("drafts").put({blob,savedAt:Date.now()},seedBone);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  },bone);
+  const stage76SeededBlueBytes=Buffer.from(await stage76SeedBlueDraft("tail-tip"));
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+  await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+  await page.locator("#load-mask-source").click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+  assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"seeded blue tail-tip draft must load before the restore");
+  await page.evaluate(()=>{
+    const state={
+      encodeCount:0,gateAtEncode:Number.POSITIVE_INFINITY,gateStarted:false,
+      gatedCallbackFired:false,gatePromise:null,release:null,ops:[],
+      originalToBlob:HTMLCanvasElement.prototype.toBlob,
+      originalPut:IDBObjectStore.prototype.put,
+      originalDelete:IDBObjectStore.prototype.delete,
+      originalGet:IDBObjectStore.prototype.get
+    };
+    window.__stage76=state;
+    HTMLCanvasElement.prototype.toBlob=function(callback,...args){
+      state.encodeCount++;
+      if(state.encodeCount===state.gateAtEncode){
+        state.gateStarted=true;
+        const canvas=this;
+        state.gatePromise.then(()=>state.originalToBlob.call(canvas,blob=>{state.gatedCallbackFired=true;callback(blob);},...args));
+        return;
+      }
+      return state.originalToBlob.call(this,callback,...args);
+    };
+    IDBObjectStore.prototype.put=function(value,key){
+      if(this.name==="drafts")state.ops.push({op:"put",key,blob:value?.blob||null});
+      return state.originalPut.call(this,value,key);
+    };
+    IDBObjectStore.prototype.delete=function(key){
+      if(this.name==="drafts")state.ops.push({op:"delete",key});
+      return state.originalDelete.call(this,key);
+    };
+    IDBObjectStore.prototype.get=function(key){
+      if(this.name==="drafts")state.ops.push({op:"get",key});
+      return state.originalGet.call(this,key);
+    };
+    window.__stage76ArmGate=offset=>{
+      state.gateAtEncode=state.encodeCount+offset;
+      state.gateStarted=false;state.gatedCallbackFired=false;
+      state.gatePromise=new Promise(resolve=>{state.release=resolve;});
+    };
+    window.__stage76ReleaseGate=()=>{if(state.release)state.release();};
+    window.__stage76Restore=()=>{
+      HTMLCanvasElement.prototype.toBlob=state.originalToBlob;
+      IDBObjectStore.prototype.put=state.originalPut;
+      IDBObjectStore.prototype.delete=state.originalDelete;
+      IDBObjectStore.prototype.get=state.originalGet;
+      delete window.__stage76;delete window.__stage76ArmGate;
+      delete window.__stage76ReleaseGate;delete window.__stage76Restore;
+    };
+  });
+  const stage76Ops=async bone=>(await page.evaluate(()=>window.__stage76.ops.map(({op,key})=>({op,key})))).filter(entry=>entry.key===bone);
+  const stage76ArmGate=offset=>page.evaluate(value=>window.__stage76ArmGate(value),offset);
+  const stage76ReleaseGate=()=>page.evaluate(()=>window.__stage76ReleaseGate());
+  const stage76WaitGate=()=>page.waitForFunction(()=>window.__stage76.gateStarted===true,{timeout:10000});
+  const stage76ClearOps=()=>page.evaluate(()=>{window.__stage76.ops.length=0;});
+  const stage76DrainFrames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const stage76ReadDraft=async bone=>{
+    const saved=await page.evaluate(async readBone=>{
+      const db=await new Promise((resolve,reject)=>{const open=indexedDB.open("dragon-portrait-mask-drafts",1);open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);});
+      const record=await new Promise((resolve,reject)=>{const get=db.transaction("drafts","readonly").objectStore("drafts").get(readBone);get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
+      if(!record?.blob)return null;
+      const bytes=[...new Uint8Array(await record.blob.arrayBuffer())];
+      const bitmap=await createImageBitmap(record.blob);
+      const canvas=document.createElement("canvas");canvas.width=1254;canvas.height=1254;
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
+      return {type:record.blob.type,size:record.blob.size,bytes,pixel:[...ctx.getImageData(10,10,1,1).data]};
+    },bone);
+    assert.ok(saved,"IndexedDB must contain a saved draft for "+bone);
+    assert.equal(saved.type,"image/png","saved draft for "+bone+" must be a PNG blob");
+    assert.equal(saved.size,saved.bytes.length,"saved draft byte length must match its blob size for "+bone);
+    return {...saved,bytes:Buffer.from(saved.bytes)};
+  };
+  const stage76PutBytes=async bone=>{
+    const puts=await page.evaluate(async putBone=>{
+      const recorded=window.__stage76.ops.filter(entry=>entry.op==="put"&&entry.key===putBone);
+      const result=[];
+      for(const entry of recorded)result.push([...new Uint8Array(await entry.blob.arrayBuffer())]);
+      return result;
+    },bone);
+    return puts.map(bytes=>Buffer.from(bytes));
+  };
+  const stage76AssertFinalDraft=async(bone,seededBlueBytes,label)=>{
+    const finalDraft=await stage76ReadDraft(bone);
+    assert.deepEqual(finalDraft.pixel,[255,0,0,255],label+": final IndexedDB draft must decode to the new red draft, not the old blue draft");
+    const putBytes=await stage76PutBytes(bone);
+    assert.equal(putBytes.length,1,label+": exactly one post-invalidation put may reach IndexedDB; the gated old save must never put");
+    assert.deepEqual(finalDraft.bytes,putBytes[0],label+": final IndexedDB bytes must be byte-identical to the new save's put");
+    assert.notDeepEqual(finalDraft.bytes,seededBlueBytes,label+": final IndexedDB bytes must not be the seeded old blue draft");
+    const ops=await stage76Ops(bone);
+    const deleteIndex=ops.findIndex(entry=>entry.op==="delete");
+    const putIndex=ops.findIndex(entry=>entry.op==="put");
+    assert.ok(deleteIndex>=0&&putIndex>deleteIndex,label+": cleanup delete must be recorded before the new save's put");
+    return finalDraft;
+  };
+  try{
+    // (a) Pointerup autosave gated inside persistMaskDraft, then ZIP restore.
+    await stage76ArmGate(1);
+    await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+    await stage76WaitGate();
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";delete document.documentElement.dataset.maskInvalidatedBone;});
+    await page.locator("#import-zip").setInputFiles({name:"stage76-restore.zip",mimeType:"application/zip",buffer:zip});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 备份恢复完成"),{timeout:10000});
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"tail-tip",exact:true}).click();
+    await page.locator("#load-mask-source").click();
+    await stage76DrainFrames();
+    // The held gate is the only thing ahead of the cleanup delete and the
+    // reload's queue wait, so neither can have touched IndexedDB yet.
+    assert.deepEqual(await stage76Ops("tail-tip"),[],"Stage76a: cleanup delete and reload read must stay queued behind the gated autosave");
+    assert.notEqual(await page.locator("html").getAttribute("data-mask-invalidated-bone"),"tail-tip","Stage76a: tail-tip cleanup must not complete while the old autosave is gated");
+    assert.equal((await page.locator("#notice").innerText()).includes("已载入 tail-tip 的遮罩草稿"),false,"Stage76a: reload must not finish while the old autosave is gated");
+    assert.equal(await page.locator("#mask-save").isDisabled(),true,"Stage76a: saving must stay disabled until the reload completes");
+    await stage76ReleaseGate();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 tail-tip 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"reload after ZIP restore must use the restored layer, not the pre-restore draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"reload after ZIP restore must not report a restored autosave");
+    const stage76aOps=await stage76Ops("tail-tip");
+    assert.ok(stage76aOps.findIndex(entry=>entry.op==="delete")>=0&&stage76aOps.findIndex(entry=>entry.op==="delete")<stage76aOps.findIndex(entry=>entry.op==="get"),"Stage76a: cleanup delete must run before the reload reads IndexedDB");
+    assert.equal(stage76aOps.some(entry=>entry.op==="put"),false,"Stage76a: the gated pre-restore autosave must not put after release");
+    // A draft saved after the restore must survive the cleanup delete.
+    const stage76aSavedBefore=Number(await page.locator("html").getAttribute("data-mask-saved-version")||0);
+    await page.mouse.move(px,py);await page.mouse.down();await page.mouse.up();
+    await page.waitForFunction(previous=>Number(document.documentElement.dataset.maskSavedVersion||0)>previous,stage76aSavedBefore,{timeout:10000});
+    await stage76AssertFinalDraft("tail-tip",stage76SeededBlueBytes,"Stage76a");
+
+    // (b) Manual save gated at saveMaskDraft's direct encode. That encode is
+    // not queued yet, so invalidation, reload and a complete new save all
+    // finish before the old gate is released; releasing it afterwards must
+    // neither persist the old blue draft nor replace the new layer.
+    const stage76bSeededBlueBytes=Buffer.from(await stage76SeedBlueDraft("wing-left"));
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"wing-left",exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 wing-left 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"Stage76b: seeded blue wing-left draft must load before the manual save");
+    await stage76ClearOps();
+    await stage76ArmGate(1);
+    await page.locator("#mask-save").click();
+    await stage76WaitGate();
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";delete document.documentElement.dataset.maskInvalidatedBone;});
+    await page.locator("#layer-files").setInputFiles({name:"wing-left.png",mimeType:"image/png",buffer:red});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+    await page.waitForFunction(()=>document.documentElement.dataset.maskInvalidatedBone==="wing-left",{timeout:10000});
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#load-mask-source").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 wing-left 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"Stage76b: reload after PNG replacement must use the new red layer, not the old blue draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"Stage76b: reload after PNG replacement must not report a restored autosave");
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 wing-left 的透明 PNG"),{timeout:10000});
+    const stage76bDraftBeforeRelease=await stage76AssertFinalDraft("wing-left",stage76bSeededBlueBytes,"Stage76b before old-gate release");
+    const stage76bExportBeforePromise=page.waitForEvent("download",{timeout:15000});
+    await page.locator("#export-selected-layer").click();
+    const stage76bExportBefore=await stage76bExportBeforePromise;
+    assert.equal(stage76bExportBefore.suggestedFilename(),"wing-left.png");
+    const stage76bLayerBytesBefore=await readFile(await stage76bExportBefore.path());
+    await stage76ReleaseGate();
+    await page.waitForFunction(()=>window.__stage76.gatedCallbackFired===true,{timeout:10000});
+    await stage76DrainFrames();
+    const stage76bDraftAfterRelease=await stage76AssertFinalDraft("wing-left",stage76bSeededBlueBytes,"Stage76b after old-gate release");
+    assert.deepEqual(stage76bDraftAfterRelease.bytes,stage76bDraftBeforeRelease.bytes,"Stage76b: releasing the old direct encode must not change the new IndexedDB draft");
+    const stage76bExportAfterPromise=page.waitForEvent("download",{timeout:15000});
+    await page.locator("#export-selected-layer").click();
+    const stage76bExportAfter=await stage76bExportAfterPromise;
+    assert.deepEqual(await readFile(await stage76bExportAfter.path()),stage76bLayerBytesBefore,"Stage76b: releasing the old direct encode must not resurrect the old layer");
+
+    // (c) Manual save whose direct encode passes but whose persistMaskDraft
+    // encode is gated, then PNG replacement queues cleanup behind it.
+    const stage76cSeededBlueBytes=Buffer.from(await stage76SeedBlueDraft("wing-right"));
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.getByRole("button",{name:"wing-right",exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 wing-right 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[0,0,255,255],"Stage76c: seeded blue wing-right draft must load before the manual save");
+    await stage76ClearOps();
+    const stage76cEncodeBefore=await page.evaluate(()=>window.__stage76.encodeCount);
+    await stage76ArmGate(2);
+    await page.locator("#mask-save").click();
+    await stage76WaitGate();
+    assert.equal(await page.evaluate(()=>window.__stage76.encodeCount),stage76cEncodeBefore+2,"Stage76c: direct encode must pass and the persistMaskDraft encode must be the gated second encode");
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";delete document.documentElement.dataset.maskInvalidatedBone;});
+    await page.locator("#layer-files").setInputFiles({name:"wing-right.png",mimeType:"image/png",buffer:red});
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
+    await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
+    await page.locator("#load-mask-source").click();
+    await stage76DrainFrames();
+    assert.deepEqual(await stage76Ops("wing-right"),[],"Stage76c: cleanup delete and reload read must stay queued behind the gated persist encode");
+    assert.notEqual(await page.locator("html").getAttribute("data-mask-invalidated-bone"),"wing-right","Stage76c: wing-right cleanup must not complete while the persist encode is gated");
+    assert.equal((await page.locator("#notice").innerText()).includes("已载入 wing-right 的遮罩草稿"),false,"Stage76c: reload must not finish while the persist encode is gated");
+    assert.equal(await page.locator("#mask-save").isDisabled(),true,"Stage76c: saving must stay disabled until the reload completes");
+    await stage76ReleaseGate();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 wing-right 的遮罩草稿"),{timeout:10000});
+    assert.deepEqual(await page.locator("#mask-preview").evaluate(c=>[...c.getContext("2d").getImageData(10,10,1,1).data]),[255,0,0,255],"Stage76c: reload after PNG replacement must use the new red layer, not the old blue draft");
+    assert.equal((await page.locator("#notice").innerText()).includes("恢复本机自动保存版本"),false,"Stage76c: reload after PNG replacement must not report a restored autosave");
+    const stage76cOps=await stage76Ops("wing-right");
+    assert.ok(stage76cOps.findIndex(entry=>entry.op==="delete")>=0&&stage76cOps.findIndex(entry=>entry.op==="delete")<stage76cOps.findIndex(entry=>entry.op==="get"),"Stage76c: cleanup delete must run before the reload reads IndexedDB");
+    assert.equal(stage76cOps.some(entry=>entry.op==="put"),false,"Stage76c: the gated pre-replacement persist must not put after release");
+    await page.locator("#mask-save").click();
+    await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已保存 wing-right 的透明 PNG"),{timeout:10000});
+    await stage76AssertFinalDraft("wing-right",stage76cSeededBlueBytes,"Stage76c");
+  }finally{
+    await page.evaluate(()=>{
+      window.__stage76ReleaseGate?.();
+      window.__stage76Restore?.();
+    }).catch(()=>{});
+  }
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
