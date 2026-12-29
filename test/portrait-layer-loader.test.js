@@ -305,4 +305,7 @@ test("active dragon portrait viewport stays square for full-canvas pivots", asyn
   assert.match(viewport, /aspect-ratio:\s*1/);
   const layered = css.match(/\.character-rig\.character-portrait\.has-layered-portrait\s*\{[^}]*\}/)?.[0] ?? "";
   assert.match(layered, /height:\s*min\(230px,68vw\)/);
+  const mobile = css.match(/@media\(max-width:380px\)\{\.character-rig\.character-portrait\{[^}]*\}\}/)?.[0] ?? "";
+  assert.match(mobile, /height:min\(210px,66vw\)/);
+  assert.match(mobile, /aspect-ratio:1/);
 });
