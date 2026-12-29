@@ -15,7 +15,7 @@ test("service worker precaches only files that exist in the repository", async (
       `precache entry is missing: ${path}`
     );
   }
-  assert.match(source, /dragon-squish-shell-v16/);
+  assert.match(source, /dragon-squish-shell-v17/);
   assert.match(source, /event\.request\.mode\s*===\s*"navigate"/);
   assert.match(source, /throw error/);
   assert.doesNotMatch(source, /catch\(\)\s*=>\s*caches\.match\("\.\/index\.html"\)/);
@@ -109,7 +109,7 @@ test("fetch reads and writes only the Dragon Squish cache", async () => {
     },
     caches: { keys: async () => [],
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         return {
           match: async request => ownCache.get(typeof request === "string" ? request : request.url) ?? null,
           put: async (request, response) => { ownCache.set(request.url, response); }
@@ -144,7 +144,7 @@ test("fetch serves an app-cache hit without contacting the network", async () =>
     },
     caches: { keys: async () => [],
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         return {
           match: async request => request.url === "https://dragon.test/cached.webp" ? cachedResponse : null,
           put: async () => { throw new Error("put should not run on a cache hit"); }
@@ -292,7 +292,7 @@ test("install does not skip waiting when app-shell precaching fails", async () =
     },
     caches: { keys: async () => [],
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         return {
           addAll: async paths => {
             events.push("addAll");
@@ -310,7 +310,7 @@ test("install does not skip waiting when app-shell precaching fails", async () =
   let installation;
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /app-shell asset unavailable/);
-  assert.deepEqual(events, ["addAll", "delete:dragon-squish-shell-v16"], "failed staging cache must be cleaned without skipping waiting");
+  assert.deepEqual(events, ["addAll", "delete:dragon-squish-shell-v17"], "failed staging cache must be cleaned without skipping waiting");
 });
 
 
@@ -418,7 +418,7 @@ test("install removes a partial app cache when precaching fails", async () => {
     },
     caches: { keys: async () => [],
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         return {
           addAll: async paths => {
             events.push("addAll");
@@ -443,7 +443,7 @@ test("install removes a partial app cache when precaching fails", async () => {
   assert.deepEqual(events, [
     "addAll",
     "partial-write",
-    "delete:dragon-squish-shell-v16"
+    "delete:dragon-squish-shell-v17"
   ], "failed precaching must remove its partial cache and must not skip waiting");
 });
 
@@ -463,7 +463,7 @@ test("install still rejects when partial-cache cleanup also fails", async () => 
         addAll: async () => { throw new Error("precache failed"); }
       }),
       delete: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         deleteCalls++;
         throw new Error("storage cleanup unavailable");
       }
@@ -493,7 +493,7 @@ test("install removes only its new cache after app-shell precaching fails", asyn
     },
     caches: { keys: async () => [],
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         events.push("open:v14");
         return { addAll: async () => { events.push("addAll"); throw failure; } };
       },
@@ -506,7 +506,7 @@ test("install removes only its new cache after app-shell precaching fails", asyn
   let installation;
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /new shell asset unavailable/);
-  assert.deepEqual(events, ["open:v14", "addAll", "delete:dragon-squish-shell-v16"]);
+  assert.deepEqual(events, ["open:v14", "addAll", "delete:dragon-squish-shell-v17"]);
   assert.ok(!events.includes("skipWaiting"));
 });
 
@@ -524,7 +524,7 @@ test("install preserves the precache error if staging-cache rollback also fails"
     caches: { keys: async () => [],
       open: async () => ({ addAll: async () => { throw precacheFailure; } }),
       delete: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         throw new Error("rollback storage failure");
       }
     },
@@ -567,8 +567,8 @@ test("install rolls back its staging cache when CacheStorage.open fails", async 
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /cache storage open failed/);
   assert.deepEqual(events, [
-    "open:dragon-squish-shell-v16",
-    "delete:dragon-squish-shell-v16"
+    "open:dragon-squish-shell-v17",
+    "delete:dragon-squish-shell-v17"
   ], "an unavailable staging cache must not proceed to skip waiting");
 });
 
@@ -585,7 +585,7 @@ test("install preserves a pre-existing same-named cache when precaching fails", 
       skipWaiting: async () => { events.push("skipWaiting"); }
     },
     caches: {
-      keys: async () => ["dragon-squish-shell-v16", "unrelated-cache"],
+      keys: async () => ["dragon-squish-shell-v17", "unrelated-cache"],
       open: async name => {
         events.push("open:" + name);
         return { addAll: async () => { events.push("addAll"); throw failure; } };
@@ -600,7 +600,7 @@ test("install preserves a pre-existing same-named cache when precaching fails", 
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /refresh precache failed/);
   assert.deepEqual(events, [
-    "open:dragon-squish-shell-v16",
+    "open:dragon-squish-shell-v17",
     "addAll"
   ], "an existing cache may belong to the active worker and must not be deleted");
 });
@@ -632,7 +632,7 @@ test("install does not delete a cache when cache enumeration fails", async () =>
   let installation;
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await assert.rejects(installation, /precache failed after key enumeration failure/);
-  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v16", "addAll"],
+  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v17", "addAll"],
     "when existing-cache state is unknown, rollback must fail closed and avoid deletion");
 });
 
@@ -661,7 +661,7 @@ test("install can activate after successful precaching when cache enumeration is
   let installation;
   handlers.install({ waitUntil: promise => { installation = promise; } });
   await installation;
-  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v16", "addAll", "skipWaiting"]);
+  assert.deepEqual(events, ["keys", "open:dragon-squish-shell-v17", "addAll", "skipWaiting"]);
 });
 
 
@@ -713,7 +713,7 @@ test("fetch serves the network when reading the app cache fails", async () => {
     },
     caches: {
       open: async name => {
-        assert.equal(name, "dragon-squish-shell-v16");
+        assert.equal(name, "dragon-squish-shell-v17");
         return { match: async () => { throw cacheFailure; } };
       }
     },

@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v16";
+const CACHE_NAME="dragon-squish-shell-v17";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -10,7 +10,6 @@ const APP_SHELL=[
   "./src/round-rules.js",
   "./src/multi-touch.js",
   "./src/score-store.js",
-  "./src/score-math.js",
   "./src/collection-store.js",
   "./src/storage-coordination.js",
   "./src/portrait-layer-loader.js",

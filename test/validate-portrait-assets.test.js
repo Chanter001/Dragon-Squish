@@ -250,3 +250,12 @@ test("asset validator reports missing root and missing manifest clearly", async 
     assert.ok(result.errors[0].includes("Cannot read portrait manifest"));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("PNG inspector rejects dimensions and chunk lengths above the PNG 2^31-1 limit", () => {
+  assert.deepEqual(inspectPng(pngFixture(0x7fffffff, 1)), { width: 0x7fffffff, height: 1 });
+  assert.equal(inspectPng(pngFixture(0x80000000, 1)), null);
+  assert.equal(inspectPng(pngFixture(1, 0xffffffff)), null);
+  const oversizedLength = pngFixture();
+  oversizedLength.writeUInt32BE(0x80000000, 8);
+  assert.equal(inspectPng(oversizedLength), null);
+});

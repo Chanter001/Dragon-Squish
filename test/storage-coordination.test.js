@@ -263,3 +263,24 @@ test("game storage listener invalidates on removal and clear, not unrelated keys
     /event\.newValue===null&&\(event\.key===STORAGE_KEY\|\|event\.key===COLLECTION_STORAGE_KEY\)\)invalidateStoredFallback\(storage,event\.key\)/
   );
 });
+
+test("incrementStoredScore saturates at MAX_SAFE_INTEGER on the runtime path", async () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const [stored, points] of [[String(max - 2), 2], [String(max), 2], [String(max), max]]) {
+    const storage = createStorage({ "dragon-squish-total-v1": stored });
+    const result = await incrementStoredScore({ locks: null, storage, currentScore: 0, points });
+    assert.equal(result.value, max);
+    assert.equal(storage.getItem("dragon-squish-total-v1"), String(max));
+  }
+});
+
+test("incrementStoredScore rejects invalid points without touching storage", async () => {
+  const storage = createStorage({ "dragon-squish-total-v1": "42" });
+  for (const points of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "2", null, undefined]) {
+    await assert.rejects(
+      incrementStoredScore({ locks: null, storage, currentScore: 42, points }),
+      /non-negative safe integer/
+    );
+  }
+  assert.equal(storage.getItem("dragon-squish-total-v1"), "42");
+});
