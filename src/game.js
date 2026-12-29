@@ -22,7 +22,7 @@ function showTapPoints(){const mark=document.createElement("span");mark.classNam
 ui.character.querySelectorAll("[data-bone]").forEach((element)=>{
   animation.registerBone(element.dataset.bone,element);
 });
-import("./portrait-layer-loader.js").then(({loadPortraitLayers})=>loadPortraitLayers({root:ui.character,controller:animation})).catch(()=>null).finally(()=>animation.startIdleLoop());
+import("./portrait-layer-loader.js?v=20261230-rig-fallback").then(({loadPortraitLayers})=>loadPortraitLayers({root:ui.character,controller:animation})).catch(()=>null).finally(()=>animation.startIdleLoop());
 let storage=null;
 try{storage=window.localStorage}catch{}
 let roundScore=0,totalScore=loadTotalScore(),bestRoundScore=readBestRoundScore(storage),secondsLeft=ROUND_SECONDS,timerId=null,deadline=0,running=false,toastId=null;

@@ -1,4 +1,4 @@
-const CACHE_NAME="dragon-squish-shell-v16";
+const CACHE_NAME="dragon-squish-shell-v17";
 const APP_SHELL=[
   "./",
   "./index.html",
@@ -13,7 +13,7 @@ const APP_SHELL=[
   "./src/best-round-store.js",
   "./src/collection-store.js",
   "./src/save-data.js",
-  "./src/portrait-layer-loader.js",
+  "./src/portrait-layer-loader.js?v=20261230-rig-fallback",
   "./src/portrait-layers.js",
   "./src/rig.js",
   "./assets/portrait-layers.json",

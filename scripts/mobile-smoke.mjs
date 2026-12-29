@@ -117,6 +117,13 @@ try {
   await dispatchTouches(context, page, page.locator("#squish-button"), [[0, 0]]);
   assert.equal((await page.locator("#round-score").innerText()).trim(), "002");
   assert.equal((await page.locator("#total-score").innerText()).replace(/[^0-9]/g, ""), "500");
+  const portraitAfterTap = await page.evaluate(() => ({
+    layers: document.querySelectorAll("#character .portrait-bone-layer").length,
+    masterHidden: document.querySelector("#character .dragon-portrait")?.hidden === true,
+    layered: document.querySelector("#character")?.classList.contains("has-layered-portrait")
+  }));
+  assert.deepEqual(portraitAfterTap, { layers: 0, masterHidden: false, layered: false },
+    "tapping in safe mode must never expose or hide any unreviewed fragments");
   assert.match(await page.locator("#progress-caption").innerText(), /普通版龙姬.*还差 500 分.*约 250 次点击/);
 
   // Keyboard activation must remain available immediately after a touch.
