@@ -105,6 +105,7 @@ try {
   await page.locator('[data-reward="encourage"]').click();
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.waitForFunction(expected => JSON.stringify(JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")) === JSON.stringify(expected), ["encourage"]);
   assert.deepEqual(
     await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
     ["encourage"]
@@ -140,6 +141,7 @@ try {
   assert.match(await page.locator("#reward-dialog-artwork small").innerText(), /正式高清插画完成后/);
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.waitForFunction(expected => JSON.stringify(JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")) === JSON.stringify(expected), ["encourage", "standard"]);
   assert.deepEqual(
     await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
     ["encourage", "standard"]
@@ -165,6 +167,7 @@ try {
   await page.locator('[data-reward="full"]').click();
   await page.locator("#reward-collection-action").click();
   assert.match(await page.locator("#reward-collection-action").innerText(), /已收藏/);
+  await page.waitForFunction(expected => JSON.stringify(JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")) === JSON.stringify(expected), ["encourage", "standard", "full"]);
   assert.deepEqual(
     await page.evaluate(() => JSON.parse(localStorage.getItem("dragon-squish-collection-v1") || "[]")),
     ["encourage", "standard", "full"]
