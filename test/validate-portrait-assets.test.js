@@ -239,6 +239,58 @@ test("asset validator rejects manifest and asset symlink escapes", async () => {
   }
 });
 
+test("all-images-present statuses require every layer available === true", async () => {
+  for (const status of [
+    "all-images-present-pivots-unverified",
+    "all-images-present-pivots-reviewed"
+  ]) {
+    const root = await fixtureRoot(completeManifest(m => {
+      m.status = status;
+      m.layers.forEach(layer => { layer.pivotReviewed = true; });
+      delete m.layers[0].available;
+    }));
+    try {
+      const result = await validatePortraitAssets({ root });
+      assert.equal(result.valid, false, status);
+      assert.ok(result.errors.some(e => e.includes("not explicitly marked available")), status);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }
+  // Legacy manifests without a status remain structurally readable even
+  // when available is absent.
+  const { validatePortraitLayerManifest } = await import("../src/portrait-layers.js");
+  const legacy = completeManifest(m => {
+    delete m.status;
+    m.layers.forEach(layer => { delete layer.available; });
+  });
+  assert.equal(validatePortraitLayerManifest(legacy).valid, true);
+});
+
+test("PNG inspector rejects IHDR chunks whose length is not exactly 13", () => {
+  const valid = pngFixture(10, 10);
+  const ihdrData = valid.subarray(16, 29);
+  for (const data of [ihdrData.subarray(0, 12), Buffer.concat([ihdrData, Buffer.from([0])])]) {
+    const png = Buffer.concat([
+      valid.subarray(0, 8),
+      chunk("IHDR", data),
+      chunk("IDAT", Buffer.from([0])),
+      chunk("IEND", Buffer.alloc(0))
+    ]);
+    assert.equal(inspectPng(png), null, `IHDR length ${data.length}`);
+  }
+});
+
+test("PNG inspector accepts contiguous split IDAT and empty IDAT envelope only", () => {
+  // Multiple contiguous IDAT chunks are legal PNG; inspectPng checks the
+  // chunk envelope/CRC only and does not inflate or validate pixel data,
+  // so an empty IDAT is accepted as an envelope, not as valid pixels.
+  const split = pngFixture(10, 10, {
+    afterData: [chunk("IDAT", Buffer.from([1, 2])), chunk("IDAT", Buffer.alloc(0))]
+  });
+  assert.deepEqual(inspectPng(split), { width: 10, height: 10 });
+  const emptyOnly = pngFixture(10, 10, { includeData: false, afterData: [chunk("IDAT", Buffer.alloc(0))] });
+  assert.deepEqual(inspectPng(emptyOnly), { width: 10, height: 10 });
+});
+
 test("asset validator reports missing root and missing manifest clearly", async () => {
   let result = await validatePortraitAssets({ root: join(tmpdir(), "dragon-no-such-root-xyz") });
   assert.equal(result.valid, false);
