@@ -95,11 +95,14 @@ for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=
 $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};$("solo").onclick=()=>{solo=!solo;$("solo").textContent=solo?"显示全部骨骼":"仅看当前骨骼";redraw()};
 $("previewLayer").onclick=()=>{previewLayer=!previewLayer;previewComposite=false;previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
+function hasValidZOrder(layers){
+ return layers.length===bones.length&&layers.every(layer=>Number.isInteger(layer.zIndex)&&layer.zIndex>=0&&layer.zIndex<bones.length)&&new Set(layers.map(layer=>layer.zIndex)).size===layers.length;
+}
 function buildComposite(){
  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length)throw Error("尚缺少 "+missing.length+" 个骨骼选区："+missing.join(", "));
  const layers=bones.map(([bone])=>({bone,zIndex:state[bone].zIndex})).sort((a,b)=>a.zIndex-b.zIndex);
- if(new Set(layers.map(layer=>layer.zIndex)).size!==layers.length)throw Error("Z 顺序必须全部唯一，无法可靠拼合");
+ if(!hasValidZOrder(layers))throw Error("Z 顺序必须是 0–34 范围内的唯一整数，无法可靠拼合");
  const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");
  for(const layer of layers)c.drawImage(layerCanvas(layer.bone),0,0,W,H);
  return out;
@@ -461,7 +464,7 @@ $("exportAll").onclick=async()=>{
   entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
   const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
   const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
-  const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
+  const uniqueZ=hasValidZOrder(layers);
   const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
   let manifestIncluded=false;
   if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
@@ -481,8 +484,7 @@ $("manifest").onclick=()=>{
  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length){$("status").textContent="尚不能生成正式 Manifest：以下骨骼没有选区："+missing.join(", ");return}
  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
- const z=layers.map(x=>x.zIndex);
- if(new Set(z).size!==z.length){$("status").textContent="尚不能生成 Manifest：Z 顺序必须全部唯一";return}
+ if(!hasValidZOrder(layers)){$("status").textContent="尚不能生成 Manifest：Z 顺序必须是 0–34 范围内的唯一整数";return}
  if(layers.some(x=>!Number.isInteger(x.pivotX)||!Number.isInteger(x.pivotY)||x.pivotX<0||x.pivotX>=W||x.pivotY<0||x.pivotY>=H||!Number.isInteger(x.zIndex))){$("status").textContent="尚不能生成 Manifest：请检查支点和图层顺序";return}
  download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.json");
  $("status").textContent="Manifest 已导出。请将35张PNG放入 assets/portrait-layers/ 后运行 npm run validate:portrait；本工具不会替代图像验收。";
