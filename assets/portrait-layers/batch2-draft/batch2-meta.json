@@ -1,0 +1,82 @@
+{
+  "ear-left": {
+    "file": "ear-left.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "mode": "RGBA",
+    "bytes": 6175,
+    "sha256": "71b4809e58bfa617b24c9132a4eb9dd00da3e88b1c323ef5ba63d8feae82e473",
+    "visible_px": 0,
+    "alpha_bbox": null
+  },
+  "ear-right": {
+    "file": "ear-right.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "mode": "RGBA",
+    "bytes": 12631,
+    "sha256": "a9104234ca7cce4f9bfbfc83fc90cc5c320c627c1b719127be917aaae6450517",
+    "visible_px": 1888,
+    "alpha_bbox": [
+      656,
+      146,
+      738,
+      176
+    ]
+  },
+  "horn-left": {
+    "file": "horn-left.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "mode": "RGBA",
+    "bytes": 17843,
+    "sha256": "0dd17135d713a0a9456bf07e90288e04372c8b8958712755394c66bdf9d27e52",
+    "visible_px": 3213,
+    "alpha_bbox": [
+      507,
+      20,
+      550,
+      145
+    ]
+  },
+  "horn-right": {
+    "file": "horn-right.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "mode": "RGBA",
+    "bytes": 25002,
+    "sha256": "a94244e640f2f98a432808a857c1aceb1b4750a8382c7761348918e8138a565b",
+    "visible_px": 6064,
+    "alpha_bbox": [
+      630,
+      17,
+      695,
+      150
+    ]
+  },
+  "hair-bang-left": {
+    "file": "hair-bang-left.png",
+    "size": [
+      1254,
+      1254
+    ],
+    "mode": "RGBA",
+    "bytes": 21464,
+    "sha256": "ac97469126e9f628f9f306ba8f81ed82b8de71f6e085aaa71b2e5c843233bb12",
+    "visible_px": 4946,
+    "alpha_bbox": [
+      530,
+      57,
+      594,
+      176
+    ]
+  }
+}
