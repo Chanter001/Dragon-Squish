@@ -503,7 +503,7 @@ $("import").onchange=async e=>{try{
  const staged={};const zOrders=new Set();
  for(const [name] of bones){
   const part=data.bones[name];if(!part)throw Error("缺少骨骼数据："+name);
-  if(!Array.isArray(part.polygons)||!Number.isInteger(part.pivotX)||!Number.isInteger(part.pivotY)||part.pivotX<0||part.pivotX>=W||part.pivotY<0||part.pivotY>=H||!Number.isInteger(part.zIndex))throw Error("骨骼参数无效："+name);
+  if(!Array.isArray(part.polygons)||!Number.isInteger(part.pivotX)||!Number.isInteger(part.pivotY)||part.pivotX<0||part.pivotX>=W||part.pivotY<0||part.pivotY>=H||!Number.isInteger(part.zIndex)||part.zIndex<0||part.zIndex>=bones.length)throw Error("骨骼参数无效（pivot 或 Z 顺序必须在有效范围内）："+name);
   if(zOrders.has(part.zIndex))throw Error("Z 顺序重复："+part.zIndex);zOrders.add(part.zIndex);
   for(const poly of part.polygons){if(!Array.isArray(poly)||poly.length<3||poly.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H))throw Error("多边形坐标无效："+name)}
   const brushStrokes=part.brushStrokes??[];if(!Array.isArray(brushStrokes)||brushStrokes.some(st=>!st||!["paint","erase"].includes(st.mode)||!Number.isFinite(st.radius)||st.radius<1||st.radius>200||!Array.isArray(st.points)||!st.points.length||st.points.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H)))throw Error("笔刷数据无效："+name);
