@@ -1361,6 +1361,51 @@ try{
   assert.equal(await page.locator("#batch-qa-result").innerText(),completeBatchReport,"a stale batch scan must not publish a partial report");
   assert.equal(await page.evaluate(()=>window.__stage48ClosedBitmapCount),1,"the bitmap decoded during a cancelled batch scan must be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage48OriginalCreateImageBitmap;});
+  // Stage 75: exporting the selected layer while a same-bone PNG is still decoding
+  // must snapshot the currently committed (old) bytes; after commit, the new bytes.
+  // Fresh page: the main page's import-version counters have drifted past single
+  // imports after many ZIP batches, so it can no longer accept a standalone PNG.
+  const stage75Page=await context.newPage();
+  stage75Page.on("pageerror",e=>errors.push(e.message));
+  await stage75Page.goto("http://127.0.0.1:4173/portrait-editor.html",{waitUntil:"networkidle"});
+  await stage75Page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
+  await stage75Page.evaluate(()=>{
+    window.__stage75OriginalCreateImageBitmap=window.createImageBitmap;
+    window.__stage75DecodeStarted=false;window.__stage75ReleaseDecode=null;
+    window.__stage75DecodeGate=new Promise(resolve=>{window.__stage75ReleaseDecode=resolve;});
+    window.createImageBitmap=async function(source,...args){
+      if(source?.name==="root.png"&&!window.__stage75DecodeStarted){
+        window.__stage75DecodeStarted=true;
+        await window.__stage75DecodeGate;
+      }
+      return window.__stage75OriginalCreateImageBitmap.call(this,source,...args);
+    };
+  });
+  await stage75Page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:blue});
+  await stage75Page.waitForFunction(()=>window.__stage75DecodeStarted===true,null,{timeout:10000});
+  const stage75OldExportPromise=stage75Page.waitForEvent("download");
+  await stage75Page.locator("#export-selected-layer").click();
+  const stage75OldExport=await stage75OldExportPromise;
+  assert.equal(stage75OldExport.suggestedFilename(),"root.png","export during in-flight same-bone decode must keep the selected bone filename");
+  assert.deepEqual(await readFile(await stage75OldExport.path()),red,"export during in-flight same-bone decode must snapshot the old committed PNG bytes");
+  await stage75Page.evaluate(()=>window.__stage75ReleaseDecode());
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),null,{timeout:10000});
+  await stage75Page.evaluate(()=>{window.createImageBitmap=window.__stage75OriginalCreateImageBitmap;});
+  const stage75NewExportPromise=stage75Page.waitForEvent("download");
+  await stage75Page.locator("#export-selected-layer").click();
+  const stage75NewExport=await stage75NewExportPromise;
+  assert.equal(stage75NewExport.suggestedFilename(),"root.png","export after the new PNG commits must keep the selected bone filename");
+  assert.deepEqual(await readFile(await stage75NewExport.path()),blue,"export after the new PNG commits must return the new PNG bytes");
+  // Stage 75b: with no layer for the selected bone, export is disabled; forcing the
+  // handler must show the existing notice and trigger no download.
+  await stage75Page.getByRole("button",{name:"head",exact:true}).click();
+  assert.equal(await stage75Page.locator("#export-selected-layer").isDisabled(),true,"export must be disabled when the selected bone has no layer");
+  const stage75NoDownload=stage75Page.waitForEvent("download",{timeout:1500}).then(()=>true).catch(()=>false);
+  await stage75Page.evaluate(()=>{const button=document.querySelector("#export-selected-layer");button.disabled=false;button.click();});
+  await stage75Page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("请先选择已导入或已保存的骨骼图层"),null,{timeout:10000});
+  assert.equal(await stage75NoDownload,false,"export with no selected layer must not trigger a download");
+  await stage75Page.close();
   assert.deepEqual(errors,[],"portrait editor raised uncaught browser errors");
   console.log("PASS: portrait editor mobile Chromium smoke — 35-bone import, dimension rejection, visibility, z-order, pivot editing, PNG composite export, ZIP packaging and 35-layer manifest export.");
   await context.close();
