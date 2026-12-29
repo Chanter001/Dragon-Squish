@@ -51,8 +51,9 @@ try{
   await page.waitForFunction(()=>window.__stage36FirstImportStarted===true,{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"ear-right.png",mimeType:"image/png",buffer:blue});
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.evaluate(()=>window.__stage36ReleaseFirstImport());
-  await page.waitForTimeout(100);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入"),{timeout:10000});
   const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
@@ -75,6 +76,7 @@ try{
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#layer-files").setInputFiles({name:"root.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   await page.getByRole("button",{name:"ear-right",exact:true}).click();
@@ -149,8 +151,9 @@ try{
   await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false,{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage41MasterFetchCount),1,"concurrent mask loads must share one master artwork fetch");
   await page.evaluate(()=>{window.fetch=window.__stage41OriginalFetch;});
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#load-mask-source").click();
-  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 neck 的遮罩草稿"),{timeout:10000});
   const previewCanvasBefore=await page.locator("#mask-preview").evaluate(c=>c.toDataURL("image/png"));
   await page.locator("button[data-mask-background=light]").click();
   assert.equal(await page.locator(".mask-canvas-wrap").getAttribute("data-mask-background"),"light","light preview background should be selected");
@@ -210,6 +213,7 @@ try{
   assert.equal(await page.locator("#selected-name").innerText(),"尚未选择图层","unimported bone selection remains independent of imported layer settings");
   // Return to neck, then switch away while its asynchronous PNG save is in flight.
   await page.getByRole("button",{name:"neck",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 neck 的遮罩草稿"),{timeout:10000});
   await page.locator("#mask-save").click();
   await page.getByRole("button",{name:"spine",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
@@ -239,7 +243,7 @@ try{
   // Stage 34: removing a layer invalidates pending autosaves and deletes its persisted draft.
   await page.getByRole("button",{name:"ear-left",exact:true}).click();
   await page.locator("#load-mask-source").click();
-  await page.waitForFunction(()=>document.querySelector("#mask-save")?.disabled===false);
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 ear-left 的遮罩草稿"),{timeout:10000});
   await page.locator("#mask-save").click();
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="5 / 35 层",{timeout:10000});
   await page.locator("#remove-layer").click();
@@ -653,6 +657,7 @@ try{
   const falseCrc=(falseCrcZip.readUInt32LE(rootCentralOffset+16)^0x00000001)>>>0;
   falseCrcZip.writeUInt32LE(falseCrc,rootCentralOffset+16);
   falseCrcZip.writeUInt32LE(falseCrc,rootLocalOffset+14);
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"matching-false-crc.zip",mimeType:"application/zip",buffer:falseCrcZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：CRC-32 校验失败：assets/portrait-layers/root.png"));
   assert.equal(await page.locator("#canvas-count").innerText(),"35 / 35 层","matching false CRC metadata must preserve all 35 existing layers");
@@ -741,6 +746,7 @@ try{
     window.__stage55DecodeCount=0;window.__stage55OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage55DecodeCount++;return window.__stage55OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"data-descriptor-flag.zip",mimeType:"application/zip",buffer:dataDescriptorFlagZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage55DecodeCount),0,"unsupported ZIP data-descriptor flags must be rejected before PNG decoding");
@@ -758,6 +764,7 @@ try{
     window.__stage56DecodeCount=0;window.__stage56OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage56DecodeCount++;return window.__stage56OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"unsupported-general-purpose-flag.zip",mimeType:"application/zip",buffer:unsupportedFlagZip});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 条目格式不受支持：assets/portrait-layers/root.png"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage56DecodeCount),0,"unsupported ZIP general-purpose flags must be rejected before PNG decoding");
@@ -886,6 +893,7 @@ try{
     window.__stage62DecodeCount=0;window.__stage62OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage62DecodeCount++;return window.__stage62OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-locator.zip",mimeType:"application/zip",buffer:zip64LocatorArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage62DecodeCount),0,"ZIP64 locator archives must be rejected before PNG decoding");
@@ -916,6 +924,7 @@ try{
     window.__stage63DecodeCount=0;window.__stage63OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage63DecodeCount++;return window.__stage63OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-extra-field.zip",mimeType:"application/zip",buffer:zip64ExtraArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage63DecodeCount),0,"ZIP64 central extra fields must be rejected before PNG decoding");
@@ -964,6 +973,7 @@ try{
     window.__stage64DecodeCount=0;window.__stage64OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage64DecodeCount++;return window.__stage64OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"zip64-local-extra-field.zip",mimeType:"application/zip",buffer:localZip64Archive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：暂不支持 ZIP64 备份"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage64DecodeCount),0,"ZIP64 local extra fields must be rejected before PNG decoding");
@@ -1061,6 +1071,7 @@ try{
     window.__stage66DecodeCount=0;window.__stage66OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage66DecodeCount++;return window.__stage66OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"malformed-local-extra-length.zip",mimeType:"application/zip",buffer:malformedLocalExtraArchive});
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 导入失败：ZIP 扩展字段长度无效"),{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__stage66DecodeCount),0,"malformed local extra-field lengths must be rejected before PNG decoding");
