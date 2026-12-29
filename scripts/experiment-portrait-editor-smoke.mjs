@@ -123,6 +123,9 @@ try{
   const stage73FirstExport=await stage73FirstExportPromise;
   assert.equal(stage73FirstExport.suggestedFilename(),"ear-left.png");
   assert.deepEqual(await readStage73File(await stage73FirstExport.path()),blue,"invalid candidate must not cancel or alter the valid in-flight PNG bytes");
+  // Switch the isolated composite to ear-left before replacing it; root remains blue underneath.
+  await stage73ShowOnly("ear-left");
+  await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===0&&d[1]===0&&d[2]===255&&d[3]===255;},{timeout:10000});
   await page.locator("#layer-files").setInputFiles({name:"ear-left.png",mimeType:"image/png",buffer:red});
   await page.waitForFunction(()=>{const c=document.querySelector("#preview");if(!c)return false;const d=c.getContext("2d").getImageData(0,0,1,1).data;return d[0]===255&&d[1]===0&&d[2]===0&&d[3]===255;},{timeout:10000});
   const stage73SecondExportPromise=page.waitForEvent("download");
