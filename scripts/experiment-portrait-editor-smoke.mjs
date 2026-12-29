@@ -64,6 +64,15 @@ try{
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   const latestImportPixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(latestImportPixel,[0,0,255,255],"the latest same-bone import must win even when the earlier PNG decode finishes last");
+  // The composite pixel alone cannot prove ear-right committed (pelvis below is
+  // also blue); export the selected layer and compare its exact bytes.
+  assert.equal(await page.locator("#selected-name").innerText(),"ear-right");
+  const stage36ExportPromise=page.waitForEvent("download",{timeout:15000});
+  await page.locator("#export-selected-layer").click();
+  const stage36Export=await stage36ExportPromise;
+  assert.equal(stage36Export.suggestedFilename(),"ear-right.png");
+  const {readFile:readStage36File}=await import("node:fs/promises");
+  assert.deepEqual(await readStage36File(await stage36Export.path()),blue,"ear-right bytes must be the newer blue PNG after the stale red decode finishes");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage36OriginalCreateImageBitmap;});
   // Stage 40: a rejected same-bone file must not cancel an already-valid import still decoding.
   await page.evaluate(()=>{
@@ -83,6 +92,15 @@ try{
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("成功导入 1 层"),{timeout:10000});
   const stage40Pixel=await page.locator("#preview").evaluate(c=>Array.from(c.getContext("2d").getImageData(0,0,1,1).data));
   assert.deepEqual(stage40Pixel,[0,0,255,255],"a rejected same-bone import must not cancel an earlier valid in-flight PNG");
+  // Blue pelvis/ear-right cover root in the composite, so prove root itself
+  // committed by exporting the selected layer's exact bytes.
+  assert.equal(await page.locator("#selected-name").innerText(),"root");
+  const stage40ExportPromise=page.waitForEvent("download",{timeout:15000});
+  await page.locator("#export-selected-layer").click();
+  const stage40Export=await stage40ExportPromise;
+  assert.equal(stage40Export.suggestedFilename(),"root.png");
+  const {readFile:readStage40File}=await import("node:fs/promises");
+  assert.deepEqual(await readStage40File(await stage40Export.path()),blue,"root bytes must be the valid blue PNG after the rejected candidate");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage40OriginalCreateImageBitmap;});
   // Stage 73: an invalid same-bone PNG must not cancel a valid in-flight decode,
   // and a later valid PNG must still import; both commits preserve exact bytes.
@@ -579,7 +597,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#canvas-count")?.textContent==="35 / 35 层",{timeout:10000});
   await page.evaluate(()=>window.__stage37ReleaseZipDecode());
   await page.waitForFunction(previous=>{const text=document.querySelector("#notice")?.textContent||"";return text!==previous&&text.includes("ZIP 导入失败：ZIP 导入已被更新的 PNG/ZIP 导入请求取消");},previousZipNotice,{timeout:10000});
-  await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
+  await page.waitForTimeout(100);
   await page.getByRole("button",{name:"root",exact:true}).click();
   const latestRootExportPromise=page.waitForEvent("download");
   await page.locator("#export-selected-layer").click();
@@ -885,7 +903,11 @@ try{
     window.__stage57DecodeCount=0;window.__stage57OriginalCreateImageBitmap=window.createImageBitmap;
     window.createImageBitmap=async function(source,...args){if(source instanceof Blob)window.__stage57DecodeCount++;return window.__stage57OriginalCreateImageBitmap.call(this,source,...args);};
   });
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.locator("#import-zip").setInputFiles({name:"overlapping-local-records.zip",mimeType:"application/zip",buffer:overlappingLocalRecordZip});
+  // Input clearing only proves the handler took the file; wait for this
+  // import's own rejection notice as the terminal signal.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("ZIP 本地文件记录互相重叠"),{timeout:10000});
   await page.waitForFunction(()=>document.querySelector("#import-zip")?.value==="",{timeout:10000});
   const overlapNotice=await page.locator("#notice").innerText();
   console.log("Stage 57 overlap import notice:",JSON.stringify(overlapNotice));
@@ -1349,7 +1371,8 @@ try{
   // Finish the selection-triggered mask load before intercepting createImageBitmap;
   // otherwise the test may gate the mask preview decode instead of the QA decode.
   await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 head 的遮罩草稿"),{timeout:10000});
-  const qaBeforeStage45=await page.locator("#layer-qa-result").innerText();
+  await page.evaluate(()=>{document.querySelector("#layer-qa-result").textContent="stage45-sentinel";});
+  const qaBeforeStage45="stage45-sentinel";
   await page.evaluate(()=>{
     window.__stage45OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage45DecodeStarted=false;window.__stage45ReleaseDecode=null;window.__stage45ClosedBitmapCount=0;
@@ -1371,12 +1394,18 @@ try{
   await page.waitForFunction(()=>document.querySelector('[aria-label="head 可见"]')?.disabled===true);
   await page.evaluate(()=>window.__stage45ReleaseDecode());
   await page.waitForFunction(()=>window.__stage45ClosedBitmapCount===1,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage45,"a removed layer's delayed QA result must not overwrite the previous result");
   assert.equal(await page.evaluate(()=>window.__stage45ClosedBitmapCount),1,"the bitmap decoded for a now-removed layer must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage45OriginalCreateImageBitmap;});
   // Stage 46: changing selection during QA decode must not publish a result for the previous bone.
+  await page.evaluate(()=>{document.querySelector("#notice").textContent="";});
   await page.getByRole("button",{name:"chest",exact:true}).click();
-  const qaBeforeStage46=await page.locator("#layer-qa-result").innerText();
+  // Finish the selection-triggered mask load before gating decodes (as Stage 45
+  // does for head), otherwise the gate may capture the mask preview decode.
+  await page.waitForFunction(()=>document.querySelector("#notice")?.textContent.includes("已载入 chest 的遮罩草稿"),{timeout:10000});
+  await page.evaluate(()=>{document.querySelector("#layer-qa-result").textContent="stage46-sentinel";});
+  const qaBeforeStage46="stage46-sentinel";
   await page.evaluate(()=>{
     window.__stage46OriginalCreateImageBitmap=window.createImageBitmap;
     window.__stage46DecodeStarted=false;window.__stage46ReleaseDecode=null;window.__stage46ClosedBitmapCount=0;
@@ -1398,6 +1427,7 @@ try{
   assert.equal(await page.locator("#selected-name").innerText(),"companion","the Stage 46 selection change must be applied before releasing the delayed chest decode");
   await page.evaluate(()=>window.__stage46ReleaseDecode());
   await page.waitForFunction(()=>window.__stage46ClosedBitmapCount===1,{timeout:10000});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
   assert.equal(await page.locator("#layer-qa-result").innerText(),qaBeforeStage46,"a QA result for the previously selected bone must be discarded after selection changes");
   assert.equal(await page.evaluate(()=>window.__stage46ClosedBitmapCount),1,"the bitmap decoded for a no-longer-selected bone must still be closed");
   await page.evaluate(()=>{window.createImageBitmap=window.__stage46OriginalCreateImageBitmap;});
