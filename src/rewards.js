@@ -1,7 +1,7 @@
 export const REWARDS=[
-  {id:"encourage",threshold:500,title:"再接再厉",description:"专属鼓励反馈",detail:"你已经完成第一阶段挑战！这份专属鼓励属于坚持到这里的你。继续积累积分，下一站是 1000 分的普通版龙娘！",asset:null},
-  {id:"standard",threshold:1000,title:"普通版龙娘",description:"普通版角色插画奖励",detail:"普通版龙娘正式插画已解锁！粉发龙娘的完整单人插画可以在这里查看与收藏。",asset:"./assets/rewards/standard-1000.webp.b64"},
-  {id:"full",threshold:1500,title:"丰满版龙娘",description:"特别版角色插画奖励",detail:"丰满版龙娘特别版正式插画已解锁！同一位粉发龙娘的华丽升级版插画可以在这里查看与收藏。",asset:"./assets/rewards/full-1500.webp.b64"}
+  {id:"encourage",threshold:500,title:"再接再厉",description:"专属鼓励反馈",detail:"你已经完成第一阶段挑战！这份专属鼓励属于坚持到这里的你。继续积累积分，下一站是 1000 分的普通版龙姬！",asset:null},
+  {id:"standard",threshold:1000,title:"普通版龙姬",description:"普通版角色插画奖励",detail:"普通版龙姬正式插画已解锁！银白龙姬的完整单人插画可以在这里查看与收藏。",asset:"./assets/rewards/standard-1000.webp.b64"},
+  {id:"full",threshold:1500,title:"华丽版龙姬",description:"特别版角色插画奖励",detail:"华丽版龙姬特别版正式插画已解锁！同一位银白龙姬的华丽升级版插画可以在这里查看与收藏。",asset:"./assets/rewards/full-1500.webp.b64"}
 ];
 export function getUnlockedRewards(score){return REWARDS.filter(reward=>score>=reward.threshold)}
 export function getNextReward(score){return REWARDS.find(reward=>score<reward.threshold)??null}
