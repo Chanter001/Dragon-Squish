@@ -162,10 +162,15 @@ async function importFiles(files){
     let bitmap;
     try{bitmap=await createImageBitmap(file,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});}catch{if(isLatestImport())ignored.push(file.name+"（无法解码）");continue;}
     if(!isLatestImport()){bitmap.close?.();continue;}
+    // Allocate the replacement URL before releasing the old layer: if allocation
+    // throws, the old layer stays live and only the new bitmap is closed.
+    let url;
+    try{url=URL.createObjectURL(file);}
+    catch{if(isLatestImport())ignored.push(file.name+"（无法分配图层资源）");bitmap.close?.();continue;}
     layerEpochs.set(bone,(layerEpochs.get(bone)||0)+1);maskLayerSaveVersions.set(bone,(maskLayerSaveVersions.get(bone)||0)+1);
     invalidateMaskEditorState(bone);
     const old=layers.get(bone);revoke(old);old?.bitmap.close?.();
-    layers.set(bone,{bone,blob:file,bitmap,url:URL.createObjectURL(file),visible:true,opacity:1,pivotX:627,pivotY:627,pivotReviewed:false});
+    layers.set(bone,{bone,blob:file,bitmap,url,visible:true,opacity:1,pivotX:627,pivotY:627,pivotReviewed:false});
     selected=bone;accepted++;
   }
   $("layer-files").value="";
@@ -249,7 +254,8 @@ async function saveMaskDraft(){
   const bitmap=await createImageBitmap(blob,{resizeWidth:628,resizeHeight:628,resizeQuality:"high"});
   if(!isCurrent()){bitmap.close?.();return;}
   const old=layers.get(bone);
-  const url=URL.createObjectURL(blob);
+  let url;
+  try{url=URL.createObjectURL(blob);}catch(error){bitmap.close?.();throw error;}
   revoke(old);old?.bitmap.close?.();
   layers.set(bone,{bone,blob,bitmap,url,visible:old?.visible??true,opacity:old?.opacity??1,pivotX:old?.pivotX??627,pivotY:old?.pivotY??627,pivotReviewed:false});
   render();
@@ -348,7 +354,12 @@ async function importZipBackup(file){
       if(!isCurrentBatch()){bitmap.close?.();throw new Error("ZIP 导入已被更新的 PNG/ZIP 导入请求取消");}
       if(bitmap.width!==WIDTH||bitmap.height!==HEIGHT){bitmap.close?.();throw new Error("PNG 解码尺寸无效："+bone);}
       const pivotX=meta.pivotX===null?627:meta.pivotX,pivotY=meta.pivotY===null?627:meta.pivotY;
-      staged.set(bone,{bone,blob,bitmap,url:URL.createObjectURL(blob),visible:meta.visible??true,opacity:meta.opacity??1,pivotX,pivotY,pivotReviewed:meta.pivotReviewed===true});stagedOrder.push(bone);
+      // The bitmap is not in `staged` yet, so close it here if URL allocation
+      // throws; the outer catch only releases already-staged resources.
+      let url;
+      try{url=URL.createObjectURL(blob);}
+      catch(error){bitmap.close?.();throw error;}
+      staged.set(bone,{bone,blob,bitmap,url,visible:meta.visible??true,opacity:meta.opacity??1,pivotX,pivotY,pivotReviewed:meta.pivotReviewed===true});stagedOrder.push(bone);
     }
     if(!isCurrentBatch())throw new Error("ZIP 导入已被更新的 PNG/ZIP 导入请求取消");
     // Keep the previous session alive until the staged session has rendered successfully.
