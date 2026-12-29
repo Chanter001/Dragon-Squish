@@ -16,7 +16,7 @@ test("composite preview requires all 35 selections and unique z-order", () => {
   const implementation = html.slice(start, end);
   assert.match(implementation, /const missing=bones\.filter/);
   assert.match(implementation, /if\(missing\.length\)throw Error/);
-  assert.match(implementation, /new Set\(layers\.map\(layer=>layer\.zIndex\)\)/);
+  assert.match(implementation, /hasValidZOrder\(layers\)/);
   assert.match(implementation, /sort\(\(a,b\)=>a\.zIndex-b\.zIndex\)/);
   assert.match(implementation, /c\.drawImage\(layerCanvas\(layer\.bone\),0,0,W,H\)/);
 });
@@ -185,4 +185,46 @@ test("brush strokes are owned by one pointer and ignore unrelated multi-touch ev
   assert.match(implementation, /e\.pointerId!==activeStroke\.pointerId/);
   assert.match(implementation, /function finishStroke\(e\)/);
   assert.match(implementation, /canvas\.addEventListener\("lostpointercapture",finishStroke\)/);
+});
+
+
+test("workbench exports only a draft manifest candidate, never the runtime manifest filename", () => {
+  assert.match(html, /导出候选清单 JSON/);
+  assert.match(html, /portrait-layers\.draft\.json/);
+  assert.doesNotMatch(html, /name:"portrait-layers\.json"/);
+  assert.doesNotMatch(html, /\},"portrait-layers\.json"\)/);
+  assert.match(html, /尚未通过美术验收，不可接入运行时/);
+  assert.match(html, /完成隐藏区域补绘和人工视觉验收后/);
+});
+
+
+test("root is a non-drawing anchor and never requires a visible selection", () => {
+  assert.match(html, /if\(name===\"root\"\)return out/);
+  assert.match(html, /name!==\"root\"&&!state\[name\]\.polygons\.length/);
+  assert.match(html, /const names=\[\"root\",\.\.\.bones/);
+  assert.match(html, /bone!==\"root\"&&!hasSelection/);
+  assert.match(html, /bone===\"root\"&&pixels\.visible>0/);
+  assert.match(html, /current!==\"root\"&&!s\.polygons\.length/);
+  assert.match(html, /全透明 root\.png（非绘制锚点）/);
+});
+
+
+test("workbench constrains every layer zIndex to the runtime-safe 0–34 range", () => {
+  assert.match(html, /id="zIndex" type="number" min="0" max="34" step="1"/);
+  assert.match(html, /function hasValidZOrder\(layers\)/);
+  assert.match(html, /layer\.zIndex>=0&&layer\.zIndex<bones\.length/);
+  assert.match(html, /35 层 Z 顺序必须是 0–34 的唯一整数/);
+  assert.match(html, /validZOrder=hasValidZOrder\(layers\)/);
+  assert.match(html, /if\(!hasValidZOrder\(layers\)\)/);
+  assert.match(html, /z-index-out-of-range/);
+});
+
+
+test("workbench import rejects out-of-range zIndex values as well as duplicates", () => {
+  const start = html.indexOf('$("import").onchange');
+  const end = html.indexOf('document.addEventListener("keydown"', start);
+  const implementation = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(implementation, /part\.zIndex<0\|\|part\.zIndex>=bones\.length/);
+  assert.match(implementation, /zOrders\.has\(part\.zIndex\)/);
 });

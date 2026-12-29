@@ -19,18 +19,18 @@ function chunk(type, data) {
   out.writeUInt32BE(data.length, 0); name.copy(out, 4); data.copy(out, 8); out.writeUInt32BE(crc32(body), data.length + 8);
   return out;
 }
-function png(width, height, { colorType = 6, transparency = false, visibleX = 0 } = {}) {
+function png(width, height, { colorType = 6, transparency = false, visibleX = 0, visible = true } = {}) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = colorType;
   const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
   const scanlines = Buffer.alloc(height * (1 + width * channels));
   for (let y = 0; y < height; y++) {
     const row = y * (1 + width * channels);
-    if (colorType === 6) {
+    if (visible && colorType === 6) {
       scanlines[row + 1 + visibleX * 4 + 3] = 255;
-    } else if (colorType === 3) {
+    } else if (visible && colorType === 3) {
       scanlines[row + 1 + visibleX] = 1;
-    } else {
+    } else if (visible) {
       scanlines[row + 1] = 255;
     }
   }
@@ -53,7 +53,10 @@ async function fixture(run) {
     await writeFile(join(root, "assets/portrait-layers.json"), JSON.stringify(manifest()));
     for (let index = 0; index < DRAGON_GIRL_SKELETON.length; index++) {
       const bone = DRAGON_GIRL_SKELETON[index];
-      await writeFile(join(root, "assets/portrait-layers", bone.name + ".png"), png(1254, 1254, { visibleX: index }));
+      const image = bone.name === "root"
+        ? png(1254, 1254, { visible: false })
+        : png(1254, 1254, { visibleX: index });
+      await writeFile(join(root, "assets/portrait-layers", bone.name + ".png"), image);
     }
     await run(root);
   } finally {

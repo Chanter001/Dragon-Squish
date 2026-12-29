@@ -72,13 +72,15 @@ async function createAssetProject() {
   }));
   for (let index = 0; index < layers.length; index++) {
     const layer = layers[index];
-    const png = rgbaPng({ visibleRect: { x: 627 + index, y: 627, width: 1, height: 1 } });
+    const png = layer.bone === "root"
+      ? rgbaPng({ visible: false })
+      : rgbaPng({ visibleRect: { x: 627 + index, y: 627, width: 1, height: 1 } });
     await writeFile(join(assetDir, `${layer.bone}.png`), png);
   }
   return { root, assetDir };
 }
 
-test("portrait asset validator accepts complete RGBA layers with visible and transparent pixels", async () => {
+test("portrait asset validator accepts drawable RGBA layers and a fully transparent root anchor", async () => {
   const { root } = await createAssetProject();
   try {
     const result = await validatePortraitAssets({ root });
@@ -86,16 +88,15 @@ test("portrait asset validator accepts complete RGBA layers with visible and tra
     assert.equal(result.layerCount, DRAGON_GIRL_SKELETON.length);
     assert.deepEqual(result.canvas, { width: WIDTH, height: HEIGHT });
     assert.equal(result.layerQuality.length, DRAGON_GIRL_SKELETON.length);
-    assert.deepEqual(result.layerQuality[0].visibleBounds, {
-      minX: 627, minY: 627, maxX: 627, maxY: 627, width: 1, height: 1
-    });
-    assert.equal(result.layerQuality[0].visiblePixels, 1);
-    assert.equal(result.layerQuality[0].visibleRatio, 1 / (WIDTH * HEIGHT));
-    assert.equal(result.layerQuality[0].boundsAreaRatio, 1 / (WIDTH * HEIGHT));
+    assert.equal(result.layerQuality[0].bone, "root");
+    assert.equal(result.layerQuality[0].visiblePixels, 0);
+    assert.equal(result.layerQuality[0].visibleBounds, null);
+    assert.equal(result.layerQuality[0].visibleRatio, 0);
+    assert.equal(result.layerQuality[0].boundsAreaRatio, 0);
     assert.deepEqual(result.layerQuality[0].touchesCanvasEdge, {
       left: false, top: false, right: false, bottom: false
     });
-    assert.equal(result.warnings.length, DRAGON_GIRL_SKELETON.length);
+    assert.equal(result.warnings.length, DRAGON_GIRL_SKELETON.length - 1);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -117,7 +118,22 @@ test("portrait asset validator rejects duplicated alpha silhouettes across bones
   }
 });
 
-test("portrait asset validator rejects a fully transparent layer", async () => {
+
+test("portrait asset validator rejects visible pixels in the root anchor", async () => {
+  const { root, assetDir } = await createAssetProject();
+  try {
+    await writeFile(join(assetDir, "root.png"), rgbaPng());
+    const result = await validatePortraitAssets({ root });
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error =>
+      error.includes("Bone root PNG must be fully transparent")
+    ), result.errors.join("\\n"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("portrait asset validator rejects a fully transparent drawable layer", async () => {
   const { root, assetDir } = await createAssetProject();
   try {
     await writeFile(join(assetDir, "head.png"), rgbaPng({ visible: false }));

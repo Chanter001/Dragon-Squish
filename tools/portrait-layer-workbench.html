@@ -25,7 +25,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <p>在原图上为当前骨骼勾勒一个或多个多边形区域。导出保持 1254×1254 原画布坐标的透明 PNG。请逐层检查边缘；本工具不会补画被遮挡区域。</p>
 <label for="bone">当前骨骼</label><select id="bone"></select>
 <div class="row"><div><label for="pivotX">Pivot X</label><input id="pivotX" type="number" min="0" max="1253" value="627"></div><div><label for="pivotY">Pivot Y</label><input id="pivotY" type="number" min="0" max="1253" value="627"></div></div>
-<div class="row"><div><label for="zIndex">Z 顺序</label><input id="zIndex" type="number" value="1"></div><div><label for="opacity">底图透明度</label><input id="opacity" type="range" min="10" max="100" value="100"></div></div>
+<div class="row"><div><label for="zIndex">Z 顺序</label><input id="zIndex" type="number" min="0" max="34" step="1" value="1"></div><div><label for="opacity">底图透明度</label><input id="opacity" type="range" min="10" max="100" value="100"></div></div>
 <div class="row"><button id="toolPolygon" class="primary">多边形</button><button id="toolBrush">画笔</button><button id="toolEraser">橡皮擦</button></div>
 <label for="brushSize">笔刷半径 <span id="brushSizeValue">18px</span></label><input id="brushSize" type="range" min="4" max="80" value="18">
 <button class="primary" id="finish">结束当前多边形</button>
@@ -34,7 +34,7 @@ canvas{width:min( min(90vw, calc(100vw - 340px)), 900px);height:auto;max-height:
 <button id="export">导出当前骨骼 PNG</button>
 <button class="primary" id="exportAll">打包导出已绘制图层 ZIP</button>
 <button id="project">导出工作进度 JSON</button>
-<button id="manifest">导出正式 Manifest JSON</button>
+<button id="manifest">导出候选清单 JSON</button>
 <label for="import">导入工作进度 JSON</label><input id="import" type="file" accept="application/json">
 <p class="hint">操作：点击逐点描边；“结束当前多边形”闭合。可为同一骨骼画多个区域。切换骨骼会自动保存当前输入。拖动/缩放浏览器页面可放大细节。</p>
 <p class="hint">注意：选区只复制原图已有像素。头发下的脸、关节内侧等隐藏区域必须在图像编辑器中补画后，才能作为正式动画素材。</p>
@@ -95,11 +95,14 @@ for(const id of ["pivotX","pivotY","zIndex"]){$(id).addEventListener("focus",()=
 $("opacity").oninput=redraw;
 $("showAll").onclick=()=>{show=true;redraw()};$("hideAll").onclick=()=>{show=false;redraw()};$("solo").onclick=()=>{solo=!solo;$("solo").textContent=solo?"显示全部骨骼":"仅看当前骨骼";redraw()};
 $("previewLayer").onclick=()=>{previewLayer=!previewLayer;previewComposite=false;previewHeatmap=false;$("toggleHeatmap").setAttribute("aria-pressed","false");$("previewComposite").setAttribute("aria-pressed","false");$("previewLayer").textContent=previewLayer?"返回原图工作视图":"预览当前图层";$("previewLayer").setAttribute("aria-pressed",String(previewLayer));$("status").textContent=previewLayer?"当前骨骼透明 PNG 预览：棋盘区域表示透明像素。":"已返回原图选区工作视图。";redraw()};
+function hasValidZOrder(layers){
+ return layers.length===bones.length&&layers.every(layer=>Number.isInteger(layer.zIndex)&&layer.zIndex>=0&&layer.zIndex<bones.length)&&new Set(layers.map(layer=>layer.zIndex)).size===layers.length;
+}
 function buildComposite(){
- const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+ const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
  if(missing.length)throw Error("尚缺少 "+missing.length+" 个骨骼选区："+missing.join(", "));
  const layers=bones.map(([bone])=>({bone,zIndex:state[bone].zIndex})).sort((a,b)=>a.zIndex-b.zIndex);
- if(new Set(layers.map(layer=>layer.zIndex)).size!==layers.length)throw Error("Z 顺序必须全部唯一，无法可靠拼合");
+ if(!hasValidZOrder(layers))throw Error("Z 顺序必须是 0–34 的 35 个唯一整数，且保留表情覆盖层的 1000 层级");
  const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");
  for(const layer of layers)c.drawImage(layerCanvas(layer.bone),0,0,W,H);
  return out;
@@ -152,8 +155,9 @@ function buildLayerQualityReport(){
   const hasSelection=s.polygons.length>0||paintStrokes>0;
   const pixels=hasSelection?auditLayerPixels(bone):{visible:0,opaque:0,partial:0,ratio:0,bounds:null,boundsAreaRatio:0,touches:{left:false,top:false,right:false,bottom:false}};
   const warnings=[];
-  if(!hasSelection)warnings.push("missing-selection");
-  if(hasSelection&&pixels.visible===0)warnings.push("no-visible-pixels-after-mask");
+  if(bone!=="root"&&!hasSelection)warnings.push("missing-selection");
+  if(bone!=="root"&&hasSelection&&pixels.visible===0)warnings.push("no-visible-pixels-after-mask");
+  if(bone==="root"&&pixels.visible>0)warnings.push("root-must-remain-transparent");
   if(pixels.visible>0&&pixels.visible<32)warnings.push("sparse-visible-pixels");
   const touched=Object.entries(pixels.touches).filter(([,yes])=>yes).map(([edge])=>edge);
   if(touched.length)warnings.push("touches-canvas-edge:"+touched.join(","));
@@ -179,6 +183,7 @@ function buildLayerQualityReport(){
  for(const layer of layers)zCounts.set(String(layer.zIndex),(zCounts.get(String(layer.zIndex))||0)+1);
  for(const layer of layers){
   if(zCounts.get(String(layer.zIndex))>1)layer.warnings.push("duplicate-z-index");
+  if(!Number.isInteger(layer.zIndex)||layer.zIndex<0||layer.zIndex>=bones.length)layer.warnings.push("z-index-out-of-range");
   const {x,y}=layer.pivot;
   if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=W||y<0||y>=H)layer.warnings.push("pivot-out-of-canvas");
  }
@@ -232,7 +237,7 @@ function auditCompositeOverlap(){
  sourceContext.drawImage(source,0,0,W,H);
  const sourceAlpha=sourceContext.getImageData(0,0,W,H).data;
  const layers=bones.map(([bone])=>({bone,zIndex:state[bone].zIndex})).sort((a,b)=>a.zIndex-b.zIndex);
- if(new Set(layers.map(layer=>layer.zIndex)).size!==layers.length)throw Error("Z 顺序必须全部唯一，无法可靠审计");
+ if(!hasValidZOrder(layers))throw Error("Z 顺序必须是 0–34 的 35 个唯一整数，无法可靠审计");
  for(const layer of layers){
   const pixels=layerCanvas(layer.bone).getContext("2d",{willReadFrequently:true}).getImageData(0,0,W,H).data;
   for(let i=0,p=0;i<pixels.length;i+=4,p++)if(pixels[i+3]>0&&coverage[p]<255)coverage[p]++;
@@ -446,12 +451,14 @@ function layerMaskCanvas(name){
  return mask;
 }
 function layerCanvas(name){
- const out=document.createElement("canvas");out.width=W;out.height=H;const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(layerMaskCanvas(name),0,0);return out;
+ const out=document.createElement("canvas");out.width=W;out.height=H;
+ if(name==="root")return out; // root is a non-drawing transform anchor: export a fully transparent PNG.
+ const c=out.getContext("2d");c.drawImage(source,0,0,W,H);c.globalCompositeOperation="destination-in";c.drawImage(layerMaskCanvas(name),0,0);return out;
 }
 $("exportAll").onclick=async()=>{
  try{
   saveFields();
-  const names=bones.map(([name])=>name).filter(name=>state[name].polygons.length||(state[name].brushStrokes||[]).some(st=>st.mode==="paint"));
+  const names=["root",...bones.map(([name])=>name).filter(name=>name!=="root"&&(state[name].polygons.length||(state[name].brushStrokes||[]).some(st=>st.mode==="paint")))];
   if(!names.length){$("status").textContent="没有可导出的图层";return}
   $("exportAll").disabled=true;
   $("status").textContent="正在打包 "+names.length+" 个图层，请稍候……";
@@ -459,33 +466,33 @@ $("exportAll").onclick=async()=>{
   for(const name of names){const blob=await canvasBlob(layerCanvas(name));entries.push({name:"portrait-layers/"+name+".png",data:new Uint8Array(await blob.arrayBuffer())})}
   const project={width:W,height:H,source:"approved-master",bones:state};
   entries.push({name:"portrait-layer-work.json",data: new TextEncoder().encode(JSON.stringify(project,null,2))});
-  const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+  const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
   const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
-  const uniqueZ=new Set(layers.map(x=>x.zIndex)).size===layers.length;
-  const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H&&Number.isInteger(x.zIndex));
+  const validZOrder=hasValidZOrder(layers);
+  const validPivots=layers.every(x=>Number.isInteger(x.pivotX)&&Number.isInteger(x.pivotY)&&x.pivotX>=0&&x.pivotX<W&&x.pivotY>=0&&x.pivotY<H);
   let manifestIncluded=false;
-  if(!missing.length&&uniqueZ&&validPivots){entries.push({name:"portrait-layers.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
-  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers combine polygon selections and ordered brush/eraser mask strokes copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Manifest included.":"Manifest omitted: complete all 35 selections and validate unique Z order and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
+  if(!missing.length&&validZOrder&&validPivots){entries.push({name:"portrait-layers.draft.json",data:new TextEncoder().encode(JSON.stringify({width:W,height:H,layers},null,2))});manifestIncluded=true}
+  const readme="Dragon Squish portrait layer export\nCanvas: 1254x1254\nPNG layers combine polygon selections and ordered brush/eraser mask strokes copied from the flattened source image. They are NOT production-ready until hidden areas are repainted and every layer is visually reviewed.\n"+(manifestIncluded?"Draft candidate manifest included; not approved for runtime.":"Draft candidate manifest omitted: complete all 35 selections and validate Z order (0–34, unique) and pivots first.")+"\nCopy reviewed PNG files into assets/portrait-layers/.";
   entries.push({name:"README-layer-review.txt",data:new TextEncoder().encode(readme)});
   download(zipStore(entries),"dragon-squish-portrait-layers.zip");
-  $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含正式 Manifest。":"未包含 Manifest（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
+  $("status").textContent="ZIP 已生成："+names.length+" 张 PNG；"+(manifestIncluded?"包含候选清单（尚未通过美术验收，不可接入运行时）。":"未包含候选清单（尚有未完成或无效图层）。")+" 仍需人工补画和视觉验收。";
  }catch(err){$("status").textContent="打包失败："+err.message}
  finally{$("exportAll").disabled=false}
 };
 
-$("export").onclick=()=>{saveFields();const s=state[current];if(!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent="已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
+$("export").onclick=()=>{saveFields();const s=state[current];if(current!=="root"&&!s.polygons.length&&!(s.brushStrokes||[]).some(st=>st.mode==="paint")){$("status").textContent="当前骨骼没有可导出选区";return}const out=layerCanvas(current);out.toBlob(b=>download(b,current+".png"),"image/png");$("status").textContent=current==="root"?"已导出全透明 root.png（非绘制锚点）":"已导出 "+current+".png（仍需人工检查与补画隐藏区域）"};
 function pathOn(c,points){c.beginPath();c.moveTo(...points[0]);for(let i=1;i<points.length;i++)c.lineTo(...points[i]);c.closePath()}
 $("project").onclick=()=>{saveFields();download(new Blob([JSON.stringify({width:W,height:H,source:"approved-master",current,draft:draft.map(p=>[p[0],p[1]]),bones:state},null,2)],{type:"application/json"}),"portrait-layer-work.json");$("status").textContent="工作进度已导出：包含35层状态、当前骨骼与未闭合选区草稿。"};
 $("manifest").onclick=()=>{
  saveFields();
- const missing=bones.filter(([name])=>!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
- if(missing.length){$("status").textContent="尚不能生成正式 Manifest：以下骨骼没有选区："+missing.join(", ");return}
+ const missing=bones.filter(([name])=>name!=="root"&&!state[name].polygons.length&&!(state[name].brushStrokes||[]).some(st=>st.mode==="paint")).map(([name])=>name);
+ if(missing.length){$("status").textContent="尚不能生成候选清单：以下骨骼没有选区："+missing.join(", ");return}
  const layers=bones.map(([bone])=>({bone,src:"./assets/portrait-layers/"+bone+".png",width:W,height:H,zIndex:state[bone].zIndex,pivotX:state[bone].pivotX,pivotY:state[bone].pivotY}));
  const z=layers.map(x=>x.zIndex);
- if(new Set(z).size!==z.length){$("status").textContent="尚不能生成 Manifest：Z 顺序必须全部唯一";return}
- if(layers.some(x=>!Number.isInteger(x.pivotX)||!Number.isInteger(x.pivotY)||x.pivotX<0||x.pivotX>=W||x.pivotY<0||x.pivotY>=H||!Number.isInteger(x.zIndex))){$("status").textContent="尚不能生成 Manifest：请检查支点和图层顺序";return}
- download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.json");
- $("status").textContent="Manifest 已导出。请将35张PNG放入 assets/portrait-layers/ 后运行 npm run validate:portrait；本工具不会替代图像验收。";
+ if(!hasValidZOrder(layers)){$("status").textContent="尚不能生成 Manifest：35 层 Z 顺序必须是 0–34 的唯一整数（表情覆盖层保留 1000）";return}
+ if(layers.some(x=>!Number.isInteger(x.pivotX)||!Number.isInteger(x.pivotY)||x.pivotX<0||x.pivotX>=W||x.pivotY<0||x.pivotY>=H)){$("status").textContent="尚不能生成 Manifest：请检查支点和图层顺序";return}
+ download(new Blob([JSON.stringify({width:W,height:H,layers},null,2)],{type:"application/json"}),"portrait-layers.draft.json");
+ $("status").textContent="候选清单已导出为 portrait-layers.draft.json。完成隐藏区域补绘和人工视觉验收后，才可由负责人改名为 portrait-layers.json 并运行 npm run validate:portrait；本工具不会自动批准或接入素材。";
 };
 $("import").onchange=async e=>{try{
  const file=e.target.files?.[0];if(!file)throw Error("没有选择文件");
@@ -496,7 +503,7 @@ $("import").onchange=async e=>{try{
  const staged={};const zOrders=new Set();
  for(const [name] of bones){
   const part=data.bones[name];if(!part)throw Error("缺少骨骼数据："+name);
-  if(!Array.isArray(part.polygons)||!Number.isInteger(part.pivotX)||!Number.isInteger(part.pivotY)||part.pivotX<0||part.pivotX>=W||part.pivotY<0||part.pivotY>=H||!Number.isInteger(part.zIndex))throw Error("骨骼参数无效："+name);
+  if(!Array.isArray(part.polygons)||!Number.isInteger(part.pivotX)||!Number.isInteger(part.pivotY)||part.pivotX<0||part.pivotX>=W||part.pivotY<0||part.pivotY>=H||!Number.isInteger(part.zIndex)||part.zIndex<0||part.zIndex>=bones.length)throw Error("骨骼参数无效（pivot 或 Z 顺序必须在有效范围内）："+name);
   if(zOrders.has(part.zIndex))throw Error("Z 顺序重复："+part.zIndex);zOrders.add(part.zIndex);
   for(const poly of part.polygons){if(!Array.isArray(poly)||poly.length<3||poly.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H))throw Error("多边形坐标无效："+name)}
   const brushStrokes=part.brushStrokes??[];if(!Array.isArray(brushStrokes)||brushStrokes.some(st=>!st||!["paint","erase"].includes(st.mode)||!Number.isFinite(st.radius)||st.radius<1||st.radius>200||!Array.isArray(st.points)||!st.points.length||st.points.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<0||p[0]>=W||p[1]<0||p[1]>=H)))throw Error("笔刷数据无效："+name);

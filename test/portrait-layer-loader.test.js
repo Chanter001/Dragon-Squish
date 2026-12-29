@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { loadPortraitLayers } from "../src/portrait-layer-loader.js";
 import { DRAGON_GIRL_SKELETON } from "../src/rig.js";
@@ -293,4 +294,18 @@ test("integrates all portrait layers with the real animation controller and faci
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
+});
+
+
+test("active dragon portrait viewport stays square for full-canvas pivots", async () => {
+  const css = await readFile(new URL("../src/style.css", import.meta.url), "utf8");
+  const viewport = css.match(/\.character-rig\.character-portrait\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(viewport, /width:\s*min\(230px,68vw\)/);
+  assert.match(viewport, /height:\s*min\(230px,68vw\)/);
+  assert.match(viewport, /aspect-ratio:\s*1/);
+  const layered = css.match(/\.character-rig\.character-portrait\.has-layered-portrait\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(layered, /height:\s*min\(230px,68vw\)/);
+  const mobile = css.match(/@media\(max-width:380px\)\{\.character-rig\.character-portrait\{[^}]*\}\}/)?.[0] ?? "";
+  assert.match(mobile, /height:min\(210px,66vw\)/);
+  assert.match(mobile, /aspect-ratio:1/);
 });

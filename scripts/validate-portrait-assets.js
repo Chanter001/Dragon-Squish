@@ -248,7 +248,15 @@ export async function validatePortraitAssets({ root = process.cwd(), manifestPat
       touchesCanvasEdge: decoded.touchesCanvasEdge,
       visibleBounds: decoded.visibleBounds
     });
-    if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
+    // root is a transform anchor, not a drawable artwork layer. Requiring a
+    // visible pixel here would force an artificial speck into the composite.
+    // It must therefore be fully transparent; every drawable bone still needs
+    // both transparent and visible pixels.
+    if (layer.bone === "root") {
+      if (decoded.visiblePixels !== 0) {
+        errors.push("Bone root PNG must be fully transparent because root is a non-drawing transform anchor.");
+      }
+    } else if (decoded.transparentPixels === 0 || decoded.visiblePixels === 0) {
       errors.push(`Bone ${String(layer.bone)} PNG must contain both transparent and visible pixels (found ${decoded.transparentPixels} transparent, ${decoded.visiblePixels} visible).`);
     } else if (decoded.visiblePixels < 32) {
       warnings.push(`Bone ${String(layer.bone)} has only ${decoded.visiblePixels} visible pixel(s); review this layer for accidental specks or an incomplete selection.`);
