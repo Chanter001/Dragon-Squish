@@ -62,6 +62,9 @@ test("1000/1500 rewards ship finished illustration assets that decode to WebP", 
   for (const [id, name] of Object.entries(expected)) {
     const reward = REWARDS.find(item => item.id === id);
     assert.match(reward.detail, /正式插画已解锁/);
+    assert.match(reward.detail, /粉色长发/ , `${id} copy must describe the approved pink-haired dragon girl`);
+    assert.match(reward.detail, /紫色龙角/ , `${id} copy must preserve the approved purple-horn character design`);
+    assert.doesNotMatch(reward.detail, /银白龙姬/ , `${id} copy must not refer to the obsolete silver-white character concept`);
     assert.ok(reward.asset.startsWith(`./assets/rewards/${name}.webp.b64?v=${version}`));
     for (const suffix of [".webp.b64", "-source.webp.b64"]) {
       const encoded = await readFile(new URL(`../assets/rewards/${name}${suffix}`, import.meta.url), "utf8");
